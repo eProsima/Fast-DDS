@@ -31,6 +31,7 @@ namespace eprosima {
 namespace fastdds {
 namespace rtps {
 
+class MulticastTransportInterface;
 class RTPSParticipantAttributes;
 
 /**
@@ -358,6 +359,18 @@ public:
             bool is_multicast) const;
 
 private:
+
+    /**
+     * Get the multicast interface of a transport.
+     * Chaining transports don't implement MulticastTransportInterface, so the chain is walked down until reaching
+     * the underlying transport.
+     *
+     * @param transport Registered transport.
+     * @return Pointer to the multicast interface of the underlying transport, or nullptr if it doesn't support
+     * multicast.
+     */
+    static const MulticastTransportInterface* get_multicast_transport(
+            const TransportInterface* transport);
 
     std::vector<std::unique_ptr<fastdds::rtps::TransportInterface>> mRegisteredTransports;
 
