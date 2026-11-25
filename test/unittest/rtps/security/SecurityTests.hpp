@@ -84,6 +84,24 @@ public:
 
 typedef HandleImpl<MockParticipantCrypto, SecurityTest> MockParticipantCryptoHandle;
 
+class MockDatawriterCrypto
+{
+public:
+
+    static const char* const class_id_;
+};
+
+typedef HandleImpl<MockDatawriterCrypto, SecurityTest> MockDatawriterCryptoHandle;
+
+class MockDatareaderCrypto
+{
+public:
+
+    static const char* const class_id_;
+};
+
+typedef HandleImpl<MockDatareaderCrypto, SecurityTest> MockDatareaderCryptoHandle;
+
 struct SecurityTestsGlobalDefaultValues
 {
     // Default Values

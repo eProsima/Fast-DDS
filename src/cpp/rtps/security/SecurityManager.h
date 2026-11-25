@@ -25,11 +25,13 @@
 #include <map>
 #include <memory>
 #include <mutex>
+#include <set>
 #include <thread>
 
 #include <fastdds/rtps/attributes/HistoryAttributes.hpp>
 #include <fastdds/rtps/common/SequenceNumber.hpp>
 #include <fastdds/rtps/common/SerializedPayload.hpp>
+#include <fastdds/rtps/interfaces/IReaderDataFilter.hpp>
 #include <fastdds/rtps/reader/ReaderListener.hpp>
 #include <fastdds/rtps/writer/WriterListener.hpp>
 
@@ -72,7 +74,8 @@ struct EndpointSecurityAttributes;
  *
  * @ingroup SECURITY_MODULE
  */
-class SecurityManager : private WriterListener, public AuthenticationListener, public AccessControlListener
+class SecurityManager : private WriterListener, private IReaderDataFilter, public AuthenticationListener,
+    public AccessControlListener
 {
     static constexpr std::size_t PARTICIPANT_STATELESS_MESSAGE_PAYLOAD_DEFAULT_SIZE = 8192;
     static constexpr std::size_t PARTICIPANT_VOLATILE_MESSAGE_PAYLOAD_DEFAULT_SIZE = 1024;
@@ -918,6 +921,10 @@ private:
     // Maximum allowed size for the collection of discovered participants.
     const size_t max_discovered_participants_;
 
+    // Maximum number of remote writers (readers) per participant with crypto tokens pending discovery.
+    const std::size_t max_remote_writers_;
+    const std::size_t max_remote_readers_;
+
     GUID_t auth_source_guid;
 
     /**
@@ -973,6 +980,10 @@ private:
             RTPSWriter* writer,
             CacheChange_t* change) override;
 
+    bool is_relevant(
+            const CacheChange_t& change,
+            const GUID_t& reader_guid) const override;
+
     /**
      * Syncronization object for plugin initialization, <tt>mutex_</tt> protection is not necessary to guarantee plugin
      * availability.
@@ -1022,6 +1033,7 @@ private:
     std::map<GUID_t, DataHolderSeq> remote_participant_pending_messages_;
     std::map<std::pair<GUID_t, GUID_t>, DataHolderSeq> remote_writer_pending_messages_;
     std::map<std::pair<GUID_t, GUID_t>, DataHolderSeq> remote_reader_pending_messages_;
+    std::set<GuidPrefix_t> pending_messages_limit_warned_;
     std::list<std::tuple<ReaderProxyData, GUID_t, GUID_t>> remote_reader_pending_discovery_messages_;
     std::list<std::tuple<WriterProxyData, GUID_t, GUID_t>> remote_writer_pending_discovery_messages_;
 
