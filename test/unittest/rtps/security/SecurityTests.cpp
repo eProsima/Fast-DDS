@@ -35,6 +35,11 @@ void SecurityTest::initialization_ok()
     EXPECT_CALL(participant_, createWriter_mock(_, _, _, _, _, _)).Times(2).
             WillOnce(DoAll(SetArgPointee<0>(stateless_writer_), Return(true))).
             WillOnce(DoAll(SaveArg<3>(&volatile_writer_->listener_), SetArgPointee<0>(volatile_writer_), Return(true)));
+    EXPECT_CALL(*static_cast<RTPSWriter*>(volatile_writer_), reader_data_filter(_)).Times(1).
+            WillOnce(Invoke([this](eprosima::fastdds::rtps::IReaderDataFilter* filter)
+            {
+                volatile_writer_->reader_data_filter(filter);
+            }));
     EXPECT_CALL(participant_, createReader_mock(_, _, _, _, _, _, _)).Times(2).
             WillOnce(DoAll(SetArgPointee<0>(stateless_reader_), Return(true))).
             WillOnce(DoAll(SetArgPointee<0>(volatile_reader_), Return(true)));
@@ -268,9 +273,10 @@ void SecurityTest::expect_kx_exchange(
         CacheChange_t* kx_change_to_remove)
 {
     EXPECT_CALL(*volatile_writer_, new_change(_, _, _)).Times(1).WillOnce(
-        DoAll(Invoke([&kx_change_to_add](const std::function<uint32_t()>& f, ChangeKind_t, InstanceHandle_t)
+        DoAll(Invoke([&kx_change_to_add](const std::function<uint32_t()>& f, ChangeKind_t, InstanceHandle_t handle)
         {
             kx_change_to_add.serializedPayload.reserve(f());
+            kx_change_to_add.instanceHandle = handle;
         }),
         Return(&kx_change_to_add)));
     EXPECT_CALL(*volatile_writer_->history_, add_change_mock(&kx_change_to_add)).Times(1).

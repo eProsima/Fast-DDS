@@ -6368,6 +6368,66 @@ TEST(Security, DatagramInjection_24565_gmac_body_length_oob)
     writer.destroy();
 }
 
+// Regression test: crypto tokens filtered by destination still reach every participant they are addressed to.
+TEST_P(Security, CryptoTokens_ThreeParticipants_EveryDestinationGetsItsTokens)
+{
+    const std::string governance_file("governance_helloworld_all_enable.smime");
+    const std::string permissions_file("permissions_helloworld.smime");
+    constexpr std::chrono::seconds timeout(10);
+
+    PubSubWriter<HelloWorldPubSubType> writer("HelloWorldTopic");
+    PubSubReader<HelloWorldPubSubType> reader_1("HelloWorldTopic");
+    PubSubReader<HelloWorldPubSubType> reader_2("HelloWorldTopic");
+    CommonPermissionsConfigure(reader_1, writer, governance_file, permissions_file);
+    CommonPermissionsConfigureReader(reader_2, governance_file, permissions_file, PropertyPolicy());
+
+    writer.history_depth(10).reliability(eprosima::fastdds::dds::RELIABLE_RELIABILITY_QOS).init();
+    reader_1.history_depth(10).reliability(eprosima::fastdds::dds::RELIABLE_RELIABILITY_QOS).init();
+    reader_2.history_depth(10).reliability(eprosima::fastdds::dds::RELIABLE_RELIABILITY_QOS).init();
+    ASSERT_TRUE(writer.isInitialized() && reader_1.isInitialized() && reader_2.isInitialized());
+
+    reader_1.wait_authorized();
+    reader_2.wait_authorized();
+    writer.wait_authorized();
+    writer.wait_discovery(2u, timeout);
+    ASSERT_EQ(2u, writer.get_matched());
+
+    auto send_and_check = [&](std::vector<PubSubReader<HelloWorldPubSubType>*> readers)
+            {
+                auto data = default_helloworld_data_generator(3);
+                for (auto r : readers)
+                {
+                    r->startReception(data);
+                }
+                writer.send(data);
+                ASSERT_TRUE(data.empty());
+                for (auto r : readers)
+                {
+                    EXPECT_EQ(3u, r->block_for_all(timeout));
+                    r->stopReception();
+                }
+            };
+    send_and_check({&reader_1, &reader_2});
+
+    // A third reader participant joins and leaves: its tokens are filtered out for reader_1 and reader_2.
+    for (unsigned int i = 0; i < 10; ++i)
+    {
+        {
+            PubSubReader<HelloWorldPubSubType> reader_3("HelloWorldTopic");
+            CommonPermissionsConfigureReader(reader_3, governance_file, permissions_file, PropertyPolicy());
+            reader_3.history_depth(10).reliability(eprosima::fastdds::dds::RELIABLE_RELIABILITY_QOS).init();
+            ASSERT_TRUE(reader_3.isInitialized());
+            reader_3.wait_authorized();
+            writer.wait_discovery(3u, timeout);
+            ASSERT_EQ(3u, writer.get_matched()) << "loop " << i;
+            send_and_check({&reader_1, &reader_2, &reader_3});
+        }
+        writer.wait_discovery(2u, timeout);
+        ASSERT_EQ(2u, writer.get_matched()) << "loop " << i;
+    }
+
+    send_and_check({&reader_1, &reader_2});
+}
 
 #ifdef INSTANTIATE_TEST_SUITE_P
 #define GTEST_INSTANTIATE_TEST_MACRO(x, y, z, w) INSTANTIATE_TEST_SUITE_P(x, y, z, w)
