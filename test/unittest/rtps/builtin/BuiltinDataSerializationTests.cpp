@@ -2600,9 +2600,9 @@ TEST(BuiltinDataSerializationTests, deserialization_of_big_parameters)
             ParticipantProxyData out({});
             EXPECT_NO_THROW(
                 if (!out.readFromCDRMessage(&msg, true, network, false, false))
-                        {
-                            failed_for_data_p.insert(pid);
-                        }
+                {
+                    failed_for_data_p.insert(pid);
+                }
                 );
         }
 
@@ -2617,9 +2617,9 @@ TEST(BuiltinDataSerializationTests, deserialization_of_big_parameters)
             WriterProxyData out(max_unicast_locators, max_multicast_locators, limits);
             EXPECT_NO_THROW(
                 if (!out.readFromCDRMessage(&msg, network, true, false))
-                        {
-                            failed_for_data_w.insert(pid);
-                        }
+                {
+                    failed_for_data_w.insert(pid);
+                }
                 );
         }
 
@@ -2634,9 +2634,9 @@ TEST(BuiltinDataSerializationTests, deserialization_of_big_parameters)
             ReaderProxyData out(max_unicast_locators, max_multicast_locators, limits);
             EXPECT_NO_THROW(
                 if (!out.readFromCDRMessage(&msg, network, true, false))
-                        {
-                            failed_for_data_r.insert(pid);
-                        }
+                {
+                    failed_for_data_r.insert(pid);
+                }
                 );
         }
     }
@@ -3028,31 +3028,6 @@ TEST(BuiltinDataSerializationTests, regressions)
         CDRMessage_t msg(0);
         read_cdr_message_from_regression_file(test_file, selector, msg);
 
-<<<<<<< HEAD
-        // Dispatch on the same selector used by fuzz_proxy_cdr, exercising the exact
-        // deserialization path used when receiving PDP/SEDP discovery data.
-        switch (selector)
-        {
-            case 0:
-            {
-                ParticipantProxyData pdata(RTPSParticipantAllocationAttributes{});
-                EXPECT_NO_THROW(pdata.readFromCDRMessage(&msg, true, network, false, false, c_VendorId_eProsima));
-                break;
-            }
-            case 1:
-            {
-                ReaderProxyData pdata(max_unicast_locators, max_multicast_locators);
-                EXPECT_NO_THROW(pdata.readFromCDRMessage(&msg, network, false, false, c_VendorId_eProsima));
-                break;
-            }
-            default:
-            {
-                WriterProxyData pdata(max_unicast_locators, max_multicast_locators);
-                EXPECT_NO_THROW(pdata.readFromCDRMessage(&msg, network, false, false, c_VendorId_eProsima));
-                break;
-            }
-        }
-=======
         eprosima::thread worker(regression_stack_size, [&]()
                 {
                     SCOPED_TRACE(test_file);
@@ -3064,26 +3039,25 @@ TEST(BuiltinDataSerializationTests, regressions)
                         case 0:
                         {
                             ParticipantProxyData pdata(RTPSParticipantAllocationAttributes{});
-                            EXPECT_NO_THROW(pdata.read_from_cdr_message(&msg, true, network, false,
+                            EXPECT_NO_THROW(pdata.readFromCDRMessage(&msg, true, network, false, false,
                             c_VendorId_eProsima));
                             break;
                         }
                         case 1:
                         {
                             ReaderProxyData pdata(max_unicast_locators, max_multicast_locators);
-                            EXPECT_NO_THROW(pdata.read_from_cdr_message(&msg, c_VendorId_eProsima));
+                            EXPECT_NO_THROW(pdata.readFromCDRMessage(&msg, network, false, false, c_VendorId_eProsima));
                             break;
                         }
                         default:
                         {
                             WriterProxyData pdata(max_unicast_locators, max_multicast_locators);
-                            EXPECT_NO_THROW(pdata.read_from_cdr_message(&msg, c_VendorId_eProsima));
+                            EXPECT_NO_THROW(pdata.readFromCDRMessage(&msg, network, false, false, c_VendorId_eProsima));
                             break;
                         }
                     }
                 });
         worker.join();
->>>>>>> 0f1fcd3 (Add test for nesting depth limit in type deserialization (#6643))
     }
 }
 
