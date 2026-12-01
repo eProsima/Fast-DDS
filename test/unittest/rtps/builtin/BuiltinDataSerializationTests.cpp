@@ -39,6 +39,8 @@
 
 #include <rtps/network/NetworkFactory.h>
 
+#include <utils/thread.hpp>
+
 namespace eprosima {
 namespace fastrtps {
 namespace rtps {
@@ -2598,9 +2600,9 @@ TEST(BuiltinDataSerializationTests, deserialization_of_big_parameters)
             ParticipantProxyData out({});
             EXPECT_NO_THROW(
                 if (!out.readFromCDRMessage(&msg, true, network, false, false))
-                        {
-                            failed_for_data_p.insert(pid);
-                        }
+                {
+                    failed_for_data_p.insert(pid);
+                }
                 );
         }
 
@@ -2615,9 +2617,9 @@ TEST(BuiltinDataSerializationTests, deserialization_of_big_parameters)
             WriterProxyData out(max_unicast_locators, max_multicast_locators, limits);
             EXPECT_NO_THROW(
                 if (!out.readFromCDRMessage(&msg, network, true, false))
-                        {
-                            failed_for_data_w.insert(pid);
-                        }
+                {
+                    failed_for_data_w.insert(pid);
+                }
                 );
         }
 
@@ -2632,9 +2634,9 @@ TEST(BuiltinDataSerializationTests, deserialization_of_big_parameters)
             ReaderProxyData out(max_unicast_locators, max_multicast_locators, limits);
             EXPECT_NO_THROW(
                 if (!out.readFromCDRMessage(&msg, network, true, false))
-                        {
-                            failed_for_data_r.insert(pid);
-                        }
+                {
+                    failed_for_data_r.insert(pid);
+                }
                 );
         }
     }
@@ -3009,8 +3011,14 @@ void read_cdr_message_from_regression_file(
 TEST(BuiltinDataSerializationTests, regressions)
 {
     std::vector<std::string> test_files = {
-        "./regressions/25507.bin"           // Redmine issue #25507
+        "./regressions/25507.bin",          // Redmine issue #25507
+        "./regressions/25626.bin"           // Redmine issue #25626
     };
+
+    // Discovery data may be processed on threads with a small stack (e.g. the 1 MiB default on Windows,
+    // or a user-configured ThreadSettings::stack_size). Process each file on a thread with such a stack,
+    // so that inputs exhausting the stack are detected on every platform and build type.
+    constexpr int32_t regression_stack_size = 1024 * 1024;
 
     uint8_t selector = 0;
     std::vector<uint8_t> payload;
@@ -3020,29 +3028,36 @@ TEST(BuiltinDataSerializationTests, regressions)
         CDRMessage_t msg(0);
         read_cdr_message_from_regression_file(test_file, selector, msg);
 
-        // Dispatch on the same selector used by fuzz_proxy_cdr, exercising the exact
-        // deserialization path used when receiving PDP/SEDP discovery data.
-        switch (selector)
-        {
-            case 0:
-            {
-                ParticipantProxyData pdata(RTPSParticipantAllocationAttributes{});
-                EXPECT_NO_THROW(pdata.readFromCDRMessage(&msg, true, network, false, false, c_VendorId_eProsima));
-                break;
-            }
-            case 1:
-            {
-                ReaderProxyData pdata(max_unicast_locators, max_multicast_locators);
-                EXPECT_NO_THROW(pdata.readFromCDRMessage(&msg, network, false, false, c_VendorId_eProsima));
-                break;
-            }
-            default:
-            {
-                WriterProxyData pdata(max_unicast_locators, max_multicast_locators);
-                EXPECT_NO_THROW(pdata.readFromCDRMessage(&msg, network, false, false, c_VendorId_eProsima));
-                break;
-            }
-        }
+        eprosima::thread worker(regression_stack_size, [&]()
+                {
+                    SCOPED_TRACE(test_file);
+
+                    // Dispatch on the same selector used by fuzz_proxy_cdr, exercising the exact
+                    // deserialization path used when receiving PDP/SEDP discovery data.
+                    switch (selector)
+                    {
+                        case 0:
+                        {
+                            ParticipantProxyData pdata(RTPSParticipantAllocationAttributes{});
+                            EXPECT_NO_THROW(pdata.readFromCDRMessage(&msg, true, network, false, false,
+                            c_VendorId_eProsima));
+                            break;
+                        }
+                        case 1:
+                        {
+                            ReaderProxyData pdata(max_unicast_locators, max_multicast_locators);
+                            EXPECT_NO_THROW(pdata.readFromCDRMessage(&msg, network, false, false, c_VendorId_eProsima));
+                            break;
+                        }
+                        default:
+                        {
+                            WriterProxyData pdata(max_unicast_locators, max_multicast_locators);
+                            EXPECT_NO_THROW(pdata.readFromCDRMessage(&msg, network, false, false, c_VendorId_eProsima));
+                            break;
+                        }
+                    }
+                });
+        worker.join();
     }
 }
 
