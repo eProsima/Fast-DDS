@@ -106,7 +106,14 @@ target_link_libraries(DynamicTypesTests
     $<$<BOOL:${WIN32}>:ws2_32>
     $<$<BOOL:${QNX}>:socket>
     )
-gtest_discover_tests(DynamicTypesTests)
+set(DYNAMIC_TYPES_TESTS_PROPERTIES "")
+if(CMAKE_CXX_FLAGS MATCHES "sanitize=address")
+    set(DYNAMIC_TYPES_TESTS_PROPERTIES
+        PROPERTIES ENVIRONMENT_MODIFICATION
+        "ASAN_OPTIONS=string_append: max_allocation_size_mb=256 allocator_may_return_null=0"
+        )
+endif()
+gtest_discover_tests(DynamicTypesTests ${DYNAMIC_TYPES_TESTS_PROPERTIES})
 
 add_executable(DynamicTypesDDSTypesTest ${DYNAMIC_TYPES_DDS_TYPES_TEST_SOURCE})
 target_compile_definitions(DynamicTypesDDSTypesTest PRIVATE

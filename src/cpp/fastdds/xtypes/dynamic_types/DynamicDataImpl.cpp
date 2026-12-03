@@ -95,6 +95,31 @@ bool is_complex_kind(
     }
 }
 
+/*!
+ * @brief Deserialize one element of a collection, rejecting the sample when it consumes nothing.
+ *
+ * An aggregate carries no bytes of its own, so Fast CDR decodes one read at the end of the buffer as
+ * an empty one, taking no bytes and raising no exception. That happens for two reasons: the sender
+ * omitted the trailing members of an appendable type, which is valid, or the sample is malformed,
+ * which is not. Fast CDR cannot tell them apart, so we determine it here. An element that reads nothing
+ * never advances towards the announced length, it only loops until the count is reached. Reading
+ * every element here keeps that length reachable only by consuming the stream.
+ */
+static void deserialize_collection_element(
+        eprosima::fastcdr::Cdr& cdr,
+        traits<DynamicDataImpl>::ref_type& element)
+{
+    const auto position_before {cdr.get_current_position()};
+
+    cdr.deserialize(element);
+
+    if (position_before == cdr.get_current_position())
+    {
+        throw eprosima::fastcdr::exception::NotEnoughMemoryException(
+                  eprosima::fastcdr::exception::NotEnoughMemoryException::NOT_ENOUGH_MEMORY_MESSAGE_DEFAULT);
+    }
+}
+
 void fill_vector_with_dynamic_data(
         std::shared_ptr<std::vector<traits<DynamicDataImpl>::ref_type>>& vector,
         const traits<DynamicTypeImpl>::ref_type& sequence_type)
@@ -6298,212 +6323,232 @@ bool DynamicDataImpl::deserialize(
             uint32_t length {0};
             cdr >> length;
 
+            auto max_bound = type->get_descriptor().bound().at(0);
+            uint32_t entries_to_keep {length};
+
+            if (static_cast<uint32_t>(LENGTH_UNLIMITED) != max_bound && length > max_bound)
+            {
+                entries_to_keep = max_bound;
+                EPROSIMA_LOG_WARNING(DYN_TYPES, "Map length " << length
+                                                              << " exceeds the maximum bound of " << max_bound
+                                                              << ". Only "
+                                                              << entries_to_keep << " entries will be deserialized.");
+            }
+
+            // Every entry is read, so the announced length is only reachable by consuming the stream,
+            // but only the first entries_to_keep ones are kept in the map.
             for (uint32_t count {0};
                     (is_primitive || eprosima::fastcdr::CdrVersion::XCDRv2 != cdr.get_cdr_version() ||
                     static_cast<uint32_t>(cdr.get_current_position() - offset) < dheader) && count < length; ++count)
             {
-                if (static_cast<uint32_t>(LENGTH_UNLIMITED) == type->get_descriptor().bound().at(0) ||
-                        type->get_descriptor().bound().at(0) > key_to_id_.size())
+                std::string key;
+                switch (key_kind)
                 {
-                    std::string key;
-                    switch (key_kind)
+                    case TK_INT32:
                     {
-                        case TK_INT32:
-                        {
-                            TypeForKind<TK_INT32> value {0};
-                            cdr >> value;
-                            key = std::to_string(value);
-                        }
-                        break;
-                        case TK_UINT32:
-                        {
-                            TypeForKind<TK_UINT32> value {0};
-                            cdr >> value;
-                            key = std::to_string(value);
-                        }
-                        break;
-                        case TK_INT8:
-                        {
-                            TypeForKind<TK_INT8> value {0};
-                            cdr >> value;
-                            key = std::to_string(value);
-                        }
-                        break;
-                        case TK_INT16:
-                        {
-                            TypeForKind<TK_INT16> value {0};
-                            cdr >> value;
-                            key = std::to_string(value);
-                        }
-                        break;
-                        case TK_UINT16:
-                        {
-                            TypeForKind<TK_UINT16> value {0};
-                            cdr >> value;
-                            key = std::to_string(value);
-                        }
-                        break;
-                        case TK_INT64:
-                        {
-                            TypeForKind<TK_INT64> value {0};
-                            cdr >> value;
-                            key = std::to_string(value);
-                        }
-                        break;
-                        case TK_UINT64:
-                        {
-                            TypeForKind<TK_UINT64> value {0};
-                            cdr >> value;
-                            key = std::to_string(value);
-                        }
-                        break;
-                        case TK_FLOAT32:
-                        {
-                            TypeForKind<TK_FLOAT32> value {0};
-                            cdr >> value;
-                            key = std::to_string(value);
-                        }
-                        break;
-                        case TK_FLOAT64:
-                        {
-                            TypeForKind<TK_FLOAT64> value {0};
-                            cdr >> value;
-                            key = std::to_string(value);
-                        }
-                        break;
-                        case TK_FLOAT128:
-                        {
-                            TypeForKind<TK_FLOAT128> value {0};
-                            cdr >> value;
-                            key = std::to_string(value);
-                        }
-                        break;
-                        case TK_CHAR8:
-                        {
-                            TypeForKind<TK_CHAR8> value {0};
-                            cdr >> value;
-                            key = std::to_string(value);
-                        }
-                        break;
-                        case TK_CHAR16:
-                        {
-                            TypeForKind<TK_CHAR16> value {0};
-                            cdr >> value;
-                            key = std::to_string(value);
-                        }
-                        break;
-                        case TK_BOOLEAN:
-                        {
-                            TypeForKind<TK_BOOLEAN> value {0};
-                            cdr >> value;
-                            key = std::to_string(value);
-                        }
-                        break;
-                        case TK_BYTE:
-                        {
-                            TypeForKind<TK_BYTE> value {0};
-                            cdr >> value;
-                            key = std::to_string(value);
-                        }
-                        break;
-                        case TK_UINT8:
-                        {
-                            TypeForKind<TK_UINT8> value {0};
-                            cdr >> value;
-                            key = std::to_string(value);
-                        }
-                        break;
-                        case TK_STRING8:
-                        {
-                            cdr >> key;
-                        }
-                        break;
-                        case TK_STRING16:
-                            EPROSIMA_LOG_ERROR(DYN_TYPES, "Map's key type cannot be WString. Not supported");
-                            assert(false);
-                            break;
-                        default:
-                            assert(false);
-                            break;
-
+                        TypeForKind<TK_INT32> value {0};
+                        cdr >> value;
+                        key = std::to_string(value);
                     }
-                    MemberId id = next_map_member_id_++;
+                    break;
+                    case TK_UINT32:
+                    {
+                        TypeForKind<TK_UINT32> value {0};
+                        cdr >> value;
+                        key = std::to_string(value);
+                    }
+                    break;
+                    case TK_INT8:
+                    {
+                        TypeForKind<TK_INT8> value {0};
+                        cdr >> value;
+                        key = std::to_string(value);
+                    }
+                    break;
+                    case TK_INT16:
+                    {
+                        TypeForKind<TK_INT16> value {0};
+                        cdr >> value;
+                        key = std::to_string(value);
+                    }
+                    break;
+                    case TK_UINT16:
+                    {
+                        TypeForKind<TK_UINT16> value {0};
+                        cdr >> value;
+                        key = std::to_string(value);
+                    }
+                    break;
+                    case TK_INT64:
+                    {
+                        TypeForKind<TK_INT64> value {0};
+                        cdr >> value;
+                        key = std::to_string(value);
+                    }
+                    break;
+                    case TK_UINT64:
+                    {
+                        TypeForKind<TK_UINT64> value {0};
+                        cdr >> value;
+                        key = std::to_string(value);
+                    }
+                    break;
+                    case TK_FLOAT32:
+                    {
+                        TypeForKind<TK_FLOAT32> value {0};
+                        cdr >> value;
+                        key = std::to_string(value);
+                    }
+                    break;
+                    case TK_FLOAT64:
+                    {
+                        TypeForKind<TK_FLOAT64> value {0};
+                        cdr >> value;
+                        key = std::to_string(value);
+                    }
+                    break;
+                    case TK_FLOAT128:
+                    {
+                        TypeForKind<TK_FLOAT128> value {0};
+                        cdr >> value;
+                        key = std::to_string(value);
+                    }
+                    break;
+                    case TK_CHAR8:
+                    {
+                        TypeForKind<TK_CHAR8> value {0};
+                        cdr >> value;
+                        key = std::to_string(value);
+                    }
+                    break;
+                    case TK_CHAR16:
+                    {
+                        TypeForKind<TK_CHAR16> value {0};
+                        cdr >> value;
+                        key = std::to_string(value);
+                    }
+                    break;
+                    case TK_BOOLEAN:
+                    {
+                        TypeForKind<TK_BOOLEAN> value {0};
+                        cdr >> value;
+                        key = std::to_string(value);
+                    }
+                    break;
+                    case TK_BYTE:
+                    {
+                        TypeForKind<TK_BYTE> value {0};
+                        cdr >> value;
+                        key = std::to_string(value);
+                    }
+                    break;
+                    case TK_UINT8:
+                    {
+                        TypeForKind<TK_UINT8> value {0};
+                        cdr >> value;
+                        key = std::to_string(value);
+                    }
+                    break;
+                    case TK_STRING8:
+                    {
+                        cdr >> key;
+                    }
+                    break;
+                    case TK_STRING16:
+                        EPROSIMA_LOG_ERROR(DYN_TYPES, "Map's key type cannot be WString. Not supported");
+                        assert(false);
+                        break;
+                    default:
+                        assert(false);
+                        break;
+
+                }
+                MemberId id = next_map_member_id_++;
+                bool keep_entry {count < entries_to_keep};
+
+                if (keep_entry)
+                {
                     key_to_id_[key] = id;
-                    std::map<MemberId, std::shared_ptr<void>>::iterator insert_it {value_.end()};
+                }
 
-                    if (!is_complex_kind(element_kind))
-                    {
-                        insert_it = add_value(element_kind, id);
-                    }
-                    else
-                    {
-                        traits<DynamicData>::ref_type data = DynamicDataFactory::get_instance()->create_data(
-                            type->get_descriptor().element_type());
-                        insert_it = value_.emplace(id, data).first;
-                    }
+                std::map<MemberId, std::shared_ptr<void>>::iterator insert_it {value_.end()};
 
-                    switch (element_kind)
-                    {
-                        case TK_INT32:
-                            cdr >> *std::static_pointer_cast<TypeForKind<TK_INT32>>(insert_it->second);
-                            break;
-                        case TK_UINT32:
-                            cdr >> *std::static_pointer_cast<TypeForKind<TK_UINT32>>(insert_it->second);
-                            break;
-                        case TK_INT8:
-                            cdr >> *std::static_pointer_cast<TypeForKind<TK_INT8>>(insert_it->second);
-                            break;
-                        case TK_INT16:
-                            cdr >> *std::static_pointer_cast<TypeForKind<TK_INT16>>(insert_it->second);
-                            break;
-                        case TK_UINT16:
-                            cdr >> *std::static_pointer_cast<TypeForKind<TK_UINT16>>(insert_it->second);
-                            break;
-                        case TK_INT64:
-                            cdr >> *std::static_pointer_cast<TypeForKind<TK_INT64>>(insert_it->second);
-                            break;
-                        case TK_UINT64:
-                            cdr >> *std::static_pointer_cast<TypeForKind<TK_UINT64>>(insert_it->second);
-                            break;
-                        case TK_FLOAT32:
-                            cdr >> *std::static_pointer_cast<TypeForKind<TK_FLOAT32>>(insert_it->second);
-                            break;
-                        case TK_FLOAT64:
-                            cdr >> *std::static_pointer_cast<TypeForKind<TK_FLOAT64>>(insert_it->second);
-                            break;
-                        case TK_FLOAT128:
-                            cdr >> *std::static_pointer_cast<TypeForKind<TK_FLOAT128>>(insert_it->second);
-                            break;
-                        case TK_CHAR8:
-                            cdr >> *std::static_pointer_cast<TypeForKind<TK_CHAR8>>(insert_it->second);
-                            break;
-                        case TK_CHAR16:
-                            cdr >> *std::static_pointer_cast<TypeForKind<TK_CHAR16>>(insert_it->second);
-                            break;
-                        case TK_BOOLEAN:
-                            cdr >> *std::static_pointer_cast<TypeForKind<TK_BOOLEAN>>(insert_it->second);
-                            break;
-                        case TK_BYTE:
-                            cdr >> *std::static_pointer_cast<TypeForKind<TK_BYTE>>(insert_it->second);
-                            break;
-                        case TK_UINT8:
-                            cdr >> *std::static_pointer_cast<TypeForKind<TK_UINT8>>(insert_it->second);
-                            break;
-                        case TK_STRING8:
-                            cdr >> *std::static_pointer_cast<TypeForKind<TK_STRING8>>(insert_it->second);
-                            break;
-                        case TK_STRING16:
-                            cdr >> *std::static_pointer_cast<TypeForKind<TK_STRING16>>(insert_it->second);
-                            break;
-                        default:
-                            traits<DynamicDataImpl>::ref_type member_data =
-                                    std::static_pointer_cast<DynamicDataImpl>(
-                                insert_it->second);
-                            cdr >> member_data;
-                            break;
+                if (!is_complex_kind(element_kind))
+                {
+                    insert_it = add_value(element_kind, id);
+                }
+                else
+                {
+                    traits<DynamicData>::ref_type data = DynamicDataFactory::get_instance()->create_data(
+                        type->get_descriptor().element_type());
+                    insert_it = value_.emplace(id, data).first;
+                }
 
-                    }
+                switch (element_kind)
+                {
+                    case TK_INT32:
+                        cdr >> *std::static_pointer_cast<TypeForKind<TK_INT32>>(insert_it->second);
+                        break;
+                    case TK_UINT32:
+                        cdr >> *std::static_pointer_cast<TypeForKind<TK_UINT32>>(insert_it->second);
+                        break;
+                    case TK_INT8:
+                        cdr >> *std::static_pointer_cast<TypeForKind<TK_INT8>>(insert_it->second);
+                        break;
+                    case TK_INT16:
+                        cdr >> *std::static_pointer_cast<TypeForKind<TK_INT16>>(insert_it->second);
+                        break;
+                    case TK_UINT16:
+                        cdr >> *std::static_pointer_cast<TypeForKind<TK_UINT16>>(insert_it->second);
+                        break;
+                    case TK_INT64:
+                        cdr >> *std::static_pointer_cast<TypeForKind<TK_INT64>>(insert_it->second);
+                        break;
+                    case TK_UINT64:
+                        cdr >> *std::static_pointer_cast<TypeForKind<TK_UINT64>>(insert_it->second);
+                        break;
+                    case TK_FLOAT32:
+                        cdr >> *std::static_pointer_cast<TypeForKind<TK_FLOAT32>>(insert_it->second);
+                        break;
+                    case TK_FLOAT64:
+                        cdr >> *std::static_pointer_cast<TypeForKind<TK_FLOAT64>>(insert_it->second);
+                        break;
+                    case TK_FLOAT128:
+                        cdr >> *std::static_pointer_cast<TypeForKind<TK_FLOAT128>>(insert_it->second);
+                        break;
+                    case TK_CHAR8:
+                        cdr >> *std::static_pointer_cast<TypeForKind<TK_CHAR8>>(insert_it->second);
+                        break;
+                    case TK_CHAR16:
+                        cdr >> *std::static_pointer_cast<TypeForKind<TK_CHAR16>>(insert_it->second);
+                        break;
+                    case TK_BOOLEAN:
+                        cdr >> *std::static_pointer_cast<TypeForKind<TK_BOOLEAN>>(insert_it->second);
+                        break;
+                    case TK_BYTE:
+                        cdr >> *std::static_pointer_cast<TypeForKind<TK_BYTE>>(insert_it->second);
+                        break;
+                    case TK_UINT8:
+                        cdr >> *std::static_pointer_cast<TypeForKind<TK_UINT8>>(insert_it->second);
+                        break;
+                    case TK_STRING8:
+                        cdr >> *std::static_pointer_cast<TypeForKind<TK_STRING8>>(insert_it->second);
+                        break;
+                    case TK_STRING16:
+                        cdr >> *std::static_pointer_cast<TypeForKind<TK_STRING16>>(insert_it->second);
+                        break;
+                    default:
+                        traits<DynamicDataImpl>::ref_type member_data =
+                                std::static_pointer_cast<DynamicDataImpl>(
+                            insert_it->second);
+                        cdr >> member_data;
+                        break;
 
+                }
+
+                if (!keep_entry)
+                {
+                    value_.erase(id);
                 }
             }
 
@@ -6610,23 +6655,40 @@ bool DynamicDataImpl::deserialize(
                                         << ". Only " << bounded_length << " elements will be deserialized.");
                             }
 
-                            vector_t->resize(bounded_length);
-
-                            for (size_t pos = 0; pos < vector_t->size(); ++pos)
+                            // An unbounded sequence has no bound to clamp the length against, so the announced
+                            // length is never used to size the vector. The elements already held are reused and
+                            // the vector only grows as elements are read, which keeps the allocation driven by
+                            // the payload and not by the wire length.
+                            if (vector_t->size() > bounded_length)
                             {
-                                if (!vector_t->at(pos))
-                                {
-                                    vector_t->at(pos) = traits<DynamicData>::narrow<DynamicDataImpl>(
-                                        DynamicDataFactory::get_instance()->create_data(element_type));
-                                }
+                                vector_t->resize(bounded_length);
                             }
 
                             uint32_t count {0};
                             while ((static_cast<uint32_t>(cdr.get_current_position() - offset) < dheader) &&
                                     (count < bounded_length))
                             {
-                                cdr.deserialize(vector_t->data()[count]);
+                                if (count == vector_t->size())
+                                {
+                                    vector_t->push_back(traits<DynamicData>::narrow<DynamicDataImpl>(
+                                                DynamicDataFactory::get_instance()->create_data(element_type)));
+                                }
+                                else if (!vector_t->at(count))
+                                {
+                                    vector_t->at(count) = traits<DynamicData>::narrow<DynamicDataImpl>(
+                                        DynamicDataFactory::get_instance()->create_data(element_type));
+                                }
+
+                                deserialize_collection_element(cdr, vector_t->data()[count]);
                                 ++count;
+                            }
+
+                            // Without pre-sizing the vector, a DHEADER ending before the declared elements can
+                            // no longer be padded with default ones.
+                            if (count != bounded_length)
+                            {
+                                throw fastcdr::exception::BadParamException(
+                                          "Member size differs from the size specified by DHEADER");
                             }
 
                             if (bounded_length < sequence_length)
@@ -6637,7 +6699,7 @@ bool DynamicDataImpl::deserialize(
                                 while ((static_cast<uint32_t>(cdr.get_current_position() - offset) < dheader) &&
                                         (count < sequence_length))
                                 {
-                                    cdr.deserialize(tmp_data);
+                                    deserialize_collection_element(cdr, tmp_data);
                                     ++count;
                                 }
                             }
@@ -6677,16 +6739,30 @@ bool DynamicDataImpl::deserialize(
                                             << bounded_length << " elements will be deserialized.");
                                 }
 
-                                vector_t->resize(bounded_length);
-                                for (size_t pos = 0; pos < vector_t->size(); ++pos)
+                                // An unbounded sequence has no bound to clamp the length against, so the
+                                // announced length is never used to size the vector. The elements already held
+                                // are reused and the vector only grows as elements are read, which keeps the
+                                // allocation driven by the payload and not by the wire length.
+                                if (vector_t->size() > bounded_length)
                                 {
-                                    if (!vector_t->at(pos))
+                                    vector_t->resize(bounded_length);
+                                }
+
+                                for (std::uint32_t pos = 0; pos < bounded_length; ++pos)
+                                {
+                                    if (pos == vector_t->size())
+                                    {
+                                        vector_t->push_back(traits<DynamicData>::narrow<DynamicDataImpl>(
+                                                    DynamicDataFactory::get_instance()->create_data(element_type)));
+                                    }
+                                    else if (!vector_t->at(pos))
                                     {
                                         vector_t->at(pos) = traits<DynamicData>::narrow<DynamicDataImpl>(
                                             DynamicDataFactory::get_instance()->create_data(element_type));
                                     }
+
+                                    deserialize_collection_element(cdr, vector_t->data()[pos]);
                                 }
-                                cdr.deserialize_array(vector_t->data(), vector_t->size());
 
                                 if (bounded_length < sequence_length)
                                 {
@@ -6695,7 +6771,7 @@ bool DynamicDataImpl::deserialize(
                                     // Skip remaining elements if sequence length exceeds maximum bound
                                     for (uint32_t count = bounded_length; count < sequence_length; ++count)
                                     {
-                                        cdr.deserialize(tmp_data);
+                                        deserialize_collection_element(cdr, tmp_data);
                                     }
                                 }
                             }

@@ -13,6 +13,7 @@
 // limitations under the License.
 
 #include <array>
+#include <cstring>
 #include <functional>
 #include <string>
 
@@ -14550,6 +14551,214 @@ TEST_F(DynamicTypesTests, SequenceBoundsEnforced)
     }
 
 }
+
+namespace {
+
+/*! Build a FINAL struct named `name` with a single member "m" of type `member_type` and TryConstruct `kind`. */
+static DynamicType::_ref_type build_struct_with_member(
+        const std::string& name,
+        const DynamicType::_ref_type& member_type,
+        TryConstructKind kind = TryConstructKind::DISCARD)
+{
+    DynamicTypeBuilderFactory::_ref_type factory {DynamicTypeBuilderFactory::get_instance()};
+
+    TypeDescriptor::_ref_type type_descriptor {traits<TypeDescriptor>::make_shared()};
+    type_descriptor->kind(TK_STRUCTURE);
+    type_descriptor->name(name);
+    type_descriptor->extensibility_kind(ExtensibilityKind::FINAL);
+    DynamicTypeBuilder::_ref_type builder {factory->create_type(type_descriptor)};
+
+    MemberDescriptor::_ref_type member {traits<MemberDescriptor>::make_shared()};
+    member->name("m");
+    member->type(member_type);
+    member->try_construct_kind(kind);
+    EXPECT_EQ(RETCODE_OK, builder->add_member(member));
+
+    return builder->build();
+}
+
+} // namespace
+
+
+#if defined(__SANITIZE_ADDRESS__)
+/**
+ * @test Regression for GHSA-f35h-2wm9-2864.
+ *
+ * An unbounded sequence has no finite bound, so if the wire length reaches `resize()` unchecked a single
+ * small sample could exhaust memory. Check that a sequence length that the remaining payload bytes
+ * cannot back is rejected before anything is allocated for it and deserialization is stopped if no data
+ * is available.
+ * Only FINAL and APPENDABLE are exercised so it can be forged by overwriting the trailing four bytes of the payload.
+ *
+ * Run this test under AddressSanitizer to detect the resulting memory exhaustion.
+ */
+TEST_F(DynamicTypesTests, UnboundedSequenceWireLengthNotTrusted)
+{
+    /*
+     * IDL:
+     * struct InnerStruct
+     * {
+     *     long value;
+     * };
+     *
+     * struct UnboundedSequenceStruct
+     * {
+     *     sequence<InnerStruct> seq;
+     * };
+     */
+
+    traits<DynamicTypeBuilderFactory>::ref_type factory{ DynamicTypeBuilderFactory::get_instance() };
+
+    const ExtensibilityKind extensibilities[] =
+    {
+        ExtensibilityKind::FINAL, ExtensibilityKind::APPENDABLE
+    };
+
+    // Forged length. If trusted, it would allocate ~4e9 DynamicData elements.
+    const uint32_t forged_length = 0xF0000000u;
+
+    for (ExtensibilityKind extensibility : extensibilities)
+    {
+        // Create the InnerStruct type
+        TypeDescriptor::_ref_type inner_struct_descriptor{ traits<TypeDescriptor>::make_shared() };
+        inner_struct_descriptor->extensibility_kind(extensibility);
+        inner_struct_descriptor->kind(TK_STRUCTURE);
+        inner_struct_descriptor->name("InnerStruct");
+        DynamicTypeBuilder::_ref_type inner_struct_builder{ factory->create_type(inner_struct_descriptor) };
+        MemberDescriptor::_ref_type member_descriptor{ traits<MemberDescriptor>::make_shared() };
+        member_descriptor->type(factory->get_primitive_type(TK_INT32));
+        member_descriptor->name("value");
+        inner_struct_builder->add_member(member_descriptor);
+        DynamicType::_ref_type inner_type{ inner_struct_builder->build() };
+
+        // Create the UnboundedSequenceStruct type
+        TypeDescriptor::_ref_type struct_descriptor{ traits<TypeDescriptor>::make_shared() };
+        struct_descriptor->extensibility_kind(extensibility);
+        struct_descriptor->kind(TK_STRUCTURE);
+        struct_descriptor->name("UnboundedSequenceStruct");
+        DynamicTypeBuilder::_ref_type struct_builder{ factory->create_type(struct_descriptor) };
+        DynamicTypeBuilder::_ref_type sequence_builder{ factory->create_sequence_type(inner_type,
+                                                                static_cast<uint32_t>(LENGTH_UNLIMITED)) };
+        member_descriptor = traits<MemberDescriptor>::make_shared();
+        member_descriptor->type(sequence_builder->build());
+        member_descriptor->name("seq");
+        struct_builder->add_member(member_descriptor);
+        DynamicType::_ref_type struct_type{ struct_builder->build() };
+
+        TypeSupport pubsubType{ new DynamicPubSubType(struct_type) };
+
+        for (auto encoding : encodings)
+        {
+            DynamicData::_ref_type input_data{ DynamicDataFactory::get_instance()->create_data(struct_type) };
+            uint32_t payload_size{ static_cast<uint32_t>(pubsubType.calculate_serialized_size(&input_data,
+                                   encoding)) };
+
+            // An empty sequence serializes to a zero length as the last field of the payload
+            SerializedPayload_t valid_payload(payload_size);
+            ASSERT_TRUE(pubsubType.serialize(&input_data, valid_payload, encoding));
+            ASSERT_GE(valid_payload.length, 4u);
+            uint32_t wire_length{ 0 };
+            std::memcpy(&wire_length, valid_payload.data + valid_payload.length - 4, sizeof(wire_length));
+            ASSERT_EQ(0u, wire_length);
+
+            // The valid sample is accepted
+            {
+                DynamicData::_ref_type output_data{ DynamicDataFactory::get_instance()->create_data(struct_type) };
+                EXPECT_TRUE(pubsubType.deserialize(valid_payload, &output_data));
+            }
+
+            // The same sample with a forged length and no element data must be rejected without
+            // reserving room for the announced elements
+            SerializedPayload_t forged_payload(payload_size);
+            ASSERT_TRUE(pubsubType.serialize(&input_data, forged_payload, encoding));
+            std::memcpy(forged_payload.data + forged_payload.length - 4, &forged_length, sizeof(forged_length));
+
+            DynamicData::_ref_type output_data{ DynamicDataFactory::get_instance()->create_data(struct_type) };
+            EXPECT_FALSE(pubsubType.deserialize(forged_payload, &output_data));
+        }
+    }
+}
+#endif // defined(__SANITIZE_ADDRESS__)
+
+/**
+ * @test Regression for GHSA-fx2p-9q5v-5vfp, issue 2.
+ *
+ * The map loop ran up to the length announced on the wire, but only read a pair while fewer keys than
+ * the bound were stored. Once a bounded map was full the remaining iterations read nothing, so a
+ * forged length spun for about 2^32 iterations and then reported the sample as valid. A length the
+ * payload cannot back has to be rejected, whatever TryConstruct kind the member has.
+ */
+TEST_F(DynamicTypesTests, BoundedMapWireLengthNotTrusted)
+{
+    /*
+     * IDL:
+     * struct BoundedMapStruct
+     * {
+     *     map<long, long, 1> m;
+     * };
+     */
+
+    DynamicTypeBuilderFactory::_ref_type factory{ DynamicTypeBuilderFactory::get_instance() };
+    DynamicType::_ref_type int32_type{ factory->get_primitive_type(TK_INT32) };
+
+    // Announced entries. If trusted, the loop iterates about 2^32 times without reading a single byte.
+    const uint32_t forged_length{ 0xFFFFFFFFu };
+
+    // A map of one primitive entry serializes to its length, the key and the value, with no DHEADER in
+    // either encoding, so the length sits right after the encapsulation.
+    const uint32_t length_offset{ 4 };
+    const uint32_t expected_payload_size{ 16 };
+
+    for (TryConstructKind kind : {TryConstructKind::DISCARD, TryConstructKind::USE_DEFAULT,
+                                  TryConstructKind::TRIM})
+    {
+        DynamicType::_ref_type struct_type{ build_struct_with_member("BoundedMapStruct",
+                                                    factory->create_map_type(int32_type, int32_type, 1)->build(),
+                                                    kind) };
+        TypeSupport pubsubType{ new DynamicPubSubType(struct_type) };
+
+        // A single entry, which is all the bound holds
+        DynamicData::_ref_type input_data{ DynamicDataFactory::get_instance()->create_data(struct_type) };
+        DynamicData::_ref_type map_data{ input_data->loan_value(input_data->get_member_id_by_name("m")) };
+        ASSERT_TRUE(map_data);
+        ASSERT_EQ(RETCODE_OK, map_data->set_int32_value(map_data->get_member_id_by_name("1"), 2));
+        ASSERT_EQ(RETCODE_OK, input_data->return_loaned_value(map_data));
+
+        for (auto encoding : encodings)
+        {
+            uint32_t payload_size{ static_cast<uint32_t>(pubsubType.calculate_serialized_size(&input_data,
+                                   encoding)) };
+
+            SerializedPayload_t valid_payload(payload_size);
+            ASSERT_TRUE(pubsubType.serialize(&input_data, valid_payload, encoding));
+            ASSERT_EQ(expected_payload_size, valid_payload.length);
+            uint32_t wire_length{ 0 };
+            std::memcpy(&wire_length, valid_payload.data + length_offset, sizeof(wire_length));
+            ASSERT_EQ(1u, wire_length);
+
+            // The valid sample is accepted and keeps its single entry
+            {
+                DynamicData::_ref_type output_data{ DynamicDataFactory::get_instance()->create_data(struct_type) };
+                ASSERT_TRUE(pubsubType.deserialize(valid_payload, &output_data));
+                DynamicData::_ref_type output_map{ output_data->loan_value(
+                                                       output_data->get_member_id_by_name("m")) };
+                ASSERT_TRUE(output_map);
+                EXPECT_EQ(1u, output_map->get_item_count());
+                EXPECT_EQ(RETCODE_OK, output_data->return_loaned_value(output_map));
+            }
+
+            // The same sample announcing more entries than the payload holds must be rejected
+            SerializedPayload_t forged_payload(payload_size);
+            ASSERT_TRUE(pubsubType.serialize(&input_data, forged_payload, encoding));
+            std::memcpy(forged_payload.data + length_offset, &forged_length, sizeof(forged_length));
+
+            DynamicData::_ref_type output_data{ DynamicDataFactory::get_instance()->create_data(struct_type) };
+            EXPECT_FALSE(pubsubType.deserialize(forged_payload, &output_data));
+        }
+    }
+}
+
+// }}}
 
 int main(
         int argc,
