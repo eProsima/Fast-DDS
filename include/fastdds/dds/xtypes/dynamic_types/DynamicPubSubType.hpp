@@ -34,7 +34,7 @@ class DynamicPubSubType : public virtual eprosima::fastdds::dds::TopicDataType
 {
     traits<DynamicType>::ref_type dynamic_type_;
 
-    unsigned char* key_buffer_ {nullptr};
+    std::size_t max_key_serialized_size_ {0};
 
     MD5 md5_;
 

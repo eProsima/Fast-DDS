@@ -14,6 +14,8 @@
 
 #include <fastdds/dds/xtypes/dynamic_types/DynamicPubSubType.hpp>
 
+#include <vector>
+
 #include <fastcdr/Cdr.h>
 
 #include <fastdds/dds/log/Log.hpp>
@@ -67,10 +69,6 @@ DynamicPubSubType::DynamicPubSubType(
 
 DynamicPubSubType::~DynamicPubSubType()
 {
-    if (key_buffer_ != nullptr)
-    {
-        free(key_buffer_);
-    }
 }
 
 void* DynamicPubSubType::create_data()
@@ -162,32 +160,28 @@ bool DynamicPubSubType::compute_key(
     size_t keyBufferSize =
             static_cast<uint32_t>((*data_ptr)->calculate_key_serialized_size(calculator, current_alignment));
 
-    if (nullptr == key_buffer_)
-    {
-        key_buffer_ = reinterpret_cast<unsigned char*>(malloc(keyBufferSize > 16 ? keyBufferSize : 16));
-        memset(key_buffer_, 0, keyBufferSize > 16 ? keyBufferSize : 16);
-    }
+    std::vector<unsigned char> key_buffer(keyBufferSize > 16 ? keyBufferSize : 16, 0);
 
-    eprosima::fastcdr::FastBuffer fastbuffer(reinterpret_cast<char*>(key_buffer_), keyBufferSize);
+    eprosima::fastcdr::FastBuffer fastbuffer(reinterpret_cast<char*>(key_buffer.data()), keyBufferSize);
     eprosima::fastcdr::Cdr ser(fastbuffer, eprosima::fastcdr::Cdr::BIG_ENDIANNESS,
             eprosima::fastcdr::CdrVersion::XCDRv2);  // Object that serializes the data.
     ser.set_encoding_flag(eprosima::fastcdr::EncodingAlgorithmFlag::PLAIN_CDR2);
     (*data_ptr)->serialize_key(ser);
-    if (force_md5 || keyBufferSize > 16)
+    if (force_md5 || 16 < max_key_serialized_size_)
     {
-        md5_.init();
-        md5_.update(key_buffer_, (unsigned int)ser.get_serialized_data_length());
-        md5_.finalize();
+        MD5 md5;
+        md5.update(key_buffer.data(), (unsigned int)ser.get_serialized_data_length());
+        md5.finalize();
         for (uint8_t i = 0; i < 16; ++i)
         {
-            handle.value[i] = md5_.digest[i];
+            handle.value[i] = md5.digest[i];
         }
     }
     else
     {
         for (uint8_t i = 0; i < 16; ++i)
         {
-            handle.value[i] = key_buffer_[i];
+            handle.value[i] = key_buffer[i];
         }
     }
     return true;
@@ -307,6 +301,7 @@ void DynamicPubSubType::register_type_object_representation()
 void DynamicPubSubType::update_dynamic_type()
 {
     is_compute_key_provided = false;
+    max_key_serialized_size_ = 0;
 
     if (nullptr == dynamic_type_)
     {
@@ -336,6 +331,11 @@ void DynamicPubSubType::update_dynamic_type()
                 }
             }
         }
+    }
+
+    if (is_compute_key_provided)
+    {
+        max_key_serialized_size_ = DynamicDataImpl::calculate_max_key_serialized_size(dynamic_type_, 0, 16);
     }
 }
 
