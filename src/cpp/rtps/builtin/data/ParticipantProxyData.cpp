@@ -951,6 +951,10 @@ bool ParticipantProxyData::read_from_cdr_message(
     {
         std::cerr << "bad_alloc caught: " << ba.what() << '\n';
     }
+    catch (const std::exception& e)
+    {
+        EPROSIMA_LOG_ERROR(RTPS_PROXY_DATA, "Exception caught: " << e.what());
+    }
 
     return false;
 }

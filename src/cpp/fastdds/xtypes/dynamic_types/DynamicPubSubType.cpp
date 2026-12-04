@@ -118,6 +118,10 @@ bool DynamicPubSubType::deserialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
     return true;
 }
 
@@ -213,6 +217,10 @@ uint32_t DynamicPubSubType::calculate_serialized_size(
     {
         return 0;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return 0;
+    }
 }
 
 bool DynamicPubSubType::serialize(
@@ -250,6 +258,10 @@ bool DynamicPubSubType::serialize(
         ser << *data_ptr;
     }
     catch (eprosima::fastcdr::exception::Exception& /*exception*/)
+    {
+        return false;
+    }
+    catch (const std::exception& /*exception*/)
     {
         return false;
     }

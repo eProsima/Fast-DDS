@@ -71,6 +71,10 @@ uint32_t parse_value_and_units(
         throw std::invalid_argument("Failed to parse value from string." \
                       " The number is too large to be converted to bytes (Max: (2^32)-1 Bytes).");
     }
+    catch (const std::exception&)
+    {
+        throw eprosima::invalid_argument("Failed to parse value from string.");
+    }
 
     to_uppercase(units);
 
@@ -79,7 +83,7 @@ uint32_t parse_value_and_units(
     {
         magnitude = magnitudes.at(units);
     }
-    catch (std::out_of_range&)
+    catch (const std::exception&)
     {
         throw std::invalid_argument(
                   "The units are not in the expected format. Use: {B, KB, MG, GB, KIB, MIB, GIB}.");
