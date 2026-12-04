@@ -49,6 +49,7 @@
 #include <rtps/reader/StatelessReader.hpp>
 #include <rtps/resources/TimedEvent.h>
 #include <rtps/writer/BaseWriter.hpp>
+#include <rtps/writer/StatefulWriter.hpp>
 #include <rtps/writer/StatelessWriter.hpp>
 
 namespace eprosima {
@@ -85,6 +86,29 @@ static HistoryAttributes pdp_writer_history_attributes(
     hatt.maximumReservedCaches = 1;
 
     return hatt;
+}
+
+static bool is_matched_with_remote_edp_endpoints(
+        const EDPSimple& edp,
+        const GuidPrefix_t& remote_prefix)
+{
+    auto is_matched_writer = [&remote_prefix](
+        StatefulWriter* writer,
+        const EntityId_t& remote_reader_id)
+            {
+                return nullptr != writer && writer->matched_reader_is_matched(GUID_t(remote_prefix, remote_reader_id));
+            };
+    auto is_matched_reader = [&remote_prefix](
+        StatefulReader* reader,
+        const EntityId_t& remote_writer_id)
+            {
+                return nullptr != reader && reader->matched_writer_is_matched(GUID_t(remote_prefix, remote_writer_id));
+            };
+
+    return is_matched_writer(edp.publications_writer_.first, c_EntityId_SEDPPubReader) ||
+           is_matched_writer(edp.subscriptions_writer_.first, c_EntityId_SEDPSubReader) ||
+           is_matched_reader(edp.publications_reader_.first, c_EntityId_SEDPPubWriter) ||
+           is_matched_reader(edp.subscriptions_reader_.first, c_EntityId_SEDPSubWriter);
 }
 
 PDPSimple::PDPSimple (
@@ -583,6 +607,37 @@ void PDPSimple::assignRemoteEndpoints(
             match_pdp_remote_endpoints(*pdata, false, false);
             assign_low_level_remote_endpoints(*pdata, false);
         }
+    }
+}
+
+void PDPSimple::update_remote_builtin_locators(
+        const ParticipantProxyData& pdata)
+{
+#if HAVE_SECURITY
+    if (nullptr != dynamic_cast<fastdds::rtps::SimplePDPEndpointsSecure*>(builtin_endpoints_.get()))
+    {
+        // Not handled when the local participant has security enabled
+        return;
+    }
+#endif // HAVE_SECURITY
+
+    // Update the destination of our SPDP writer, only if the remote SPDP reader is already matched with it.
+    // StatelessWriter::matched_reader_add_edp updates the locators of an existing ReaderLocator.
+    auto endpoints = static_cast<fastdds::rtps::SimplePDPEndpoints*>(builtin_endpoints_.get());
+    GUID_t remote_reader_guid(pdata.guid.guidPrefix, c_EntityId_SPDPReader);
+    if (endpoints->writer.writer_->matched_reader_is_matched(remote_reader_guid))
+    {
+        match_pdp_remote_endpoints(pdata, false, true);
+    }
+
+    // Matching the remote builtin EDP endpoints again updates the locators of the existing proxies without
+    // resetting their reliability state. This is only done once they are matched, so that the first matching
+    // stays with PDPSimple::assignRemoteEndpoints, after the new participant has been notified (and maybe ignored).
+    // EDPStatic is not affected, as it already reassigns its remote endpoints on every update.
+    EDPSimple* edp = dynamic_cast<EDPSimple*>(mp_EDP);
+    if (nullptr != edp && is_matched_with_remote_edp_endpoints(*edp, pdata.guid.guidPrefix))
+    {
+        mp_EDP->assignRemoteEndpoints(pdata, false);
     }
 }
 
