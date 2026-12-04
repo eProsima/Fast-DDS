@@ -73,7 +73,7 @@ uint32_t parse_value_and_units(
     }
     catch (const std::exception&)
     {
-        throw eprosima::invalid_argument("Failed to parse value from string.");
+        throw std::invalid_argument("Failed to parse value from string.");
     }
 
     to_uppercase(units);
