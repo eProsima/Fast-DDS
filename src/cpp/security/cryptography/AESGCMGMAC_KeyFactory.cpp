@@ -187,7 +187,7 @@ std::shared_ptr<ParticipantCryptoHandle> AESGCMGMAC_KeyFactory::register_local_p
                         maxblockspersession = tmp;
                     }
                 }
-                catch (std::invalid_argument&)
+                catch (const std::exception&)
                 {
                 }
             }
@@ -398,7 +398,7 @@ DatawriterCryptoHandle* AESGCMGMAC_KeyFactory::register_local_datawriter(
                         maxblockspersession = tmp;
                     }
                 }
-                catch (std::invalid_argument&)
+                catch (const std::exception&)
                 {
                 }
             }
@@ -620,7 +620,7 @@ DatareaderCryptoHandle* AESGCMGMAC_KeyFactory::register_local_datareader(
                         maxblockspersession = tmp;
                     }
                 }
-                catch (std::invalid_argument&)
+                catch (const std::exception&)
                 {
                 }
             }
@@ -788,6 +788,10 @@ void AESGCMGMAC_KeyFactory::release_participant(
                     catch (std::bad_weak_ptr&)
                     {
                         return true;
+                    }
+                    catch (const std::exception&)
+                    {
+                        return false;
                     }
                     return false;
                 }

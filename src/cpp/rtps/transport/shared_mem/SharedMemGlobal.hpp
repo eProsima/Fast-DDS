@@ -695,9 +695,9 @@ public:
                 }
                 node_->empty_cv.notify_all();
             }
-            catch (const boost::interprocess::interprocess_exception& /*e*/)
+            catch (const std::exception&)
             {
-                // Timeout when locking
+                // Any failure while waiting on the shared-memory mutex
             }
 
         }
@@ -820,9 +820,9 @@ public:
                     }
                 }
             }
-            catch (const boost::interprocess::interprocess_exception& /*e*/)
+            catch (const std::exception&)
             {
-                // Timeout when locking
+                // Any failure while waiting on the shared-memory mutex
             }
 
             return false;
@@ -844,9 +844,9 @@ public:
                 node_->listeners_status[listener_index].descriptor = buffer_descriptor;
                 node_->listeners_status[listener_index].is_processing = true;
             }
-            catch (const boost::interprocess::interprocess_exception& /*e*/)
+            catch (const std::exception&)
             {
-                // Timeout when locking
+                // Any failure while waiting on the shared-memory mutex
             }
         }
 
@@ -863,9 +863,9 @@ public:
 
                 node_->listeners_status[listener_index].is_processing = false;
             }
-            catch (const boost::interprocess::interprocess_exception& /*e*/)
+            catch (const std::exception&)
             {
-                // Timeout when locking
+                // Any failure while waiting on the shared-memory mutex
             }
         }
 

@@ -69,7 +69,7 @@ ReturnCode_t TypeObjectRegistry::register_type_object(
     {
         TypeObjectUtils::complete_type_object_consistency(complete_type_object);
     }
-    catch (eprosima::fastdds::dds::xtypes::InvalidArgumentError& exception)
+    catch (const std::exception& exception)
     {
         EPROSIMA_LOG_ERROR(
             XTYPES_TYPE_REPRESENTATION,
@@ -139,7 +139,7 @@ ReturnCode_t TypeObjectRegistry::register_type_identifier(
     {
         TypeObjectUtils::type_identifier_consistency(type_identifier.type_identifier1());
     }
-    catch (eprosima::fastdds::dds::xtypes::InvalidArgumentError& exception)
+    catch (const std::exception& exception)
     {
         EPROSIMA_LOG_ERROR(
             XTYPES_TYPE_REPRESENTATION,

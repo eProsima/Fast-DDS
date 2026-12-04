@@ -503,7 +503,7 @@ bool UDPv6Transport::OpenInputChannel(
                                 ip.scope_id()));
                     }
                 }
-                catch (asio::system_error const& e)
+                catch (const std::exception& e)
                 {
                     EPROSIMA_LOG_WARNING(TRANSPORT_UDPV6,
                             "UDPTransport Error binding " << locatorAddressStr << " at port: ("
@@ -533,7 +533,7 @@ bool UDPv6Transport::OpenInputChannel(
                             channelResource->socket()->set_option(ip::multicast::join_group(locatorAddress,
                                     ip.scope_id()));
                         }
-                        catch (std::system_error& ex)
+                        catch (const std::exception& ex)
                         {
                             (void)ex;
                             EPROSIMA_LOG_WARNING(TRANSPORT_UDPV6,
@@ -548,7 +548,7 @@ bool UDPv6Transport::OpenInputChannel(
                     {
                         channelResource->socket()->set_option(ip::multicast::join_group(locatorAddress, ip.scope_id()));
                     }
-                    catch (std::system_error& ex)
+                    catch (const std::exception& ex)
                     {
                         (void)ex;
                         EPROSIMA_LOG_WARNING(TRANSPORT_UDPV6,

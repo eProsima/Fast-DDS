@@ -22,6 +22,7 @@
 #include "TestIncludeRegression3361PubSubTypes.hpp"
 
 #include <algorithm>
+#include <cstring>
 #include <mutex>
 
 #include <fastdds/dds/log/Log.hpp>

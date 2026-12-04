@@ -73,6 +73,10 @@ const TypeObjectHashId TypeObjectUtils::build_type_object_hash_id(
     {
         throw InvalidArgumentError(e.what());
     }
+    catch (const std::exception& e)
+    {
+        throw InvalidArgumentError(e.what());
+    }
     return type_object_hash_id;
 }
 
