@@ -185,7 +185,7 @@ TopicPayloadPool::PayloadNode* TopicPayloadPool::do_allocate(
     {
         payload = new PayloadNode(size);
     }
-    catch (const std::bad_alloc&)
+    catch (const std::exception&)
     {
     }
 

@@ -111,6 +111,10 @@ void TCPAcceptorSecure::accept(
     {
         EPROSIMA_LOG_ERROR(RTCP_TLS, "Exception accepting: " << error.message());
     }
+    catch (const std::exception& e)
+    {
+        EPROSIMA_LOG_ERROR(RTCP_TLS, "Exception accepting: " << e.what());
+    }
 }
 
 } // namespace rtps
