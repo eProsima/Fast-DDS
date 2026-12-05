@@ -89,8 +89,11 @@ static void configure_current_thread_scheduler(
 
         //
         // Sched OTHER has a nice value, that we pull from the priority parameter.
-        // - Requires priorty value to be zero (0).
+        // - Unlike on Linux, sched_priority is the thread's scheduling priority here, and zero (0) is the lowest one.
+        //   Keep the current priority, or use the default (middle of the range) when coming from another class.
         //
+        param.sched_priority = (current_class == SCHED_OTHER) ? current_param.sched_priority :
+                (sched_get_priority_min(SCHED_OTHER) + sched_get_priority_max(SCHED_OTHER)) / 2;
         result = pthread_setschedparam(self_tid, sched_class, &param);
         if (0 == result && change_priority)
         {
