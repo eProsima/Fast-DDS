@@ -1403,6 +1403,62 @@ TEST(PubSubHistory, ReliableUnmatchWithFutureChanges)
     reader.block_for_all();
 }
 
+/*
+ * Regression test for intraprocess reliable KEEP_ALL recovery when a reader's
+ * history resource limits reject an incoming sample.
+ */
+TEST(PubSubHistory, IntraprocessReliableKeepAllSampleRejectionRecovery)
+{
+    PubSubReader<HelloWorldPubSubType> reader(TEST_TOPIC_NAME);
+    PubSubWriter<HelloWorldPubSubType> writer(TEST_TOPIC_NAME);
+
+    // Force intraprocess delivery (same participant, DataSharing disabled)
+    reader.set_xml_filename("intraprocess_dds_profile.xml");
+    writer.set_xml_filename("intraprocess_dds_profile.xml");
+
+    // Configure reliable KEEP_ALL with small reader resource limits so the 3rd sample is rejected
+    reader
+            .history_kind(eprosima::fastdds::dds::KEEP_ALL_HISTORY_QOS)
+            .reliability(eprosima::fastdds::dds::RELIABLE_RELIABILITY_QOS)
+            .durability_kind(eprosima::fastdds::dds::TRANSIENT_LOCAL_DURABILITY_QOS)
+            .resource_limits_max_samples(2)
+            .resource_limits_max_instances(1)
+            .resource_limits_max_samples_per_instance(2)
+            .datasharing_off()
+            .init();
+
+    ASSERT_TRUE(reader.isInitialized());
+
+    writer
+            .history_kind(eprosima::fastdds::dds::KEEP_ALL_HISTORY_QOS)
+            .reliability(eprosima::fastdds::dds::RELIABLE_RELIABILITY_QOS)
+            .durability_kind(eprosima::fastdds::dds::TRANSIENT_LOCAL_DURABILITY_QOS)
+            .datasharing_off()
+            .init();
+
+    ASSERT_TRUE(writer.isInitialized());
+
+    // Wait for discovery
+    writer.wait_discovery();
+    reader.wait_discovery();
+
+    // Send 3 samples BEFORE starting reception so the reader's listener does not drain them.
+    // With max_samples = 2, samples 1 and 2 enter the reader history and sample 3 is rejected.
+    auto data = default_helloworld_data_generator(3);
+    auto remaining_data = data;
+    writer.send(remaining_data);
+    ASSERT_TRUE(remaining_data.empty());
+
+    // Give the initial delivery pass a brief moment to hit the full reader history
+    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+
+    // Now start reception: the reader drains samples 1 and 2, NACKs sample 3,
+    // and receives the re-delivered 3rd sample.
+    reader.startReception(data);
+    reader.block_for_all(std::chrono::seconds(5));
+    EXPECT_TRUE(reader.data_not_received().empty());
+    EXPECT_TRUE(writer.waitForAllAcked(std::chrono::seconds(5)));
+}
 
 
 #ifdef INSTANTIATE_TEST_SUITE_P
