@@ -19,6 +19,7 @@
 #include <cassert>
 #include <functional>
 #include <iterator>
+#include <limits>
 #include <map>
 #include <memory>
 #include <numeric>
@@ -1973,6 +1974,117 @@ size_t DynamicDataImpl::calculate_max_serialized_size(
     }
 
     return current_alignment - initial_alignment;
+}
+
+namespace {
+
+/*!
+ * @brief Checks whether a type contains an unbounded sequence or map.
+ * @param [in] type Type to check.
+ * @return true if @p type contains an unbounded sequence or map, false otherwise.
+ */
+bool has_unbounded_collection(
+        traits<DynamicTypeImpl>::ref_type type)
+{
+    type = type->resolve_alias_enclosed_type();
+    const auto& descriptor = type->get_descriptor();
+
+    switch (type->get_kind())
+    {
+        case TK_SEQUENCE:
+        case TK_MAP:
+            if (static_cast<std::uint32_t>(LENGTH_UNLIMITED) == descriptor.bound().at(0))
+            {
+                return true;
+            }
+            if (TK_MAP == type->get_kind() &&
+                    has_unbounded_collection(traits<DynamicType>::narrow<DynamicTypeImpl>(
+                        descriptor.key_element_type())))
+            {
+                return true;
+            }
+            return has_unbounded_collection(traits<DynamicType>::narrow<DynamicTypeImpl>(descriptor.element_type()));
+        case TK_ARRAY:
+            return has_unbounded_collection(traits<DynamicType>::narrow<DynamicTypeImpl>(descriptor.element_type()));
+        case TK_STRUCTURE:
+        case TK_UNION:
+            for (auto& member : type->get_all_members_by_index())
+            {
+                auto member_impl = traits<DynamicTypeMember>::narrow<DynamicTypeMemberImpl>(member);
+                if (member_impl && has_unbounded_collection(traits<DynamicType>::narrow<DynamicTypeImpl>(
+                            member_impl->get_descriptor().type())))
+                {
+                    return true;
+                }
+            }
+            return false;
+        default:
+            return false;
+    }
+}
+
+} // namespace
+
+std::size_t DynamicDataImpl::calculate_max_key_serialized_size(
+        traits<DynamicType>::ref_type type,
+        std::size_t current_alignment,
+        std::size_t stop_above)
+{
+    auto type_impl = get_enclosing_type(traits<DynamicType>::narrow<DynamicTypeImpl>(type));
+
+    if (TK_STRUCTURE == type_impl->get_kind())
+    {
+        // Key members, or all members except maps if there are no key members
+        bool there_is_keyed_member {false};
+        for (auto& member : type_impl->get_all_members())
+        {
+            auto member_impl = traits<DynamicTypeMember>::narrow<DynamicTypeMemberImpl>(member.second);
+            if (member_impl && member_impl->get_descriptor().is_key())
+            {
+                there_is_keyed_member = true;
+                break;
+            }
+        }
+
+        std::size_t initial_alignment {current_alignment};
+        for (auto& member : type_impl->get_all_members())
+        {
+            auto member_impl = traits<DynamicTypeMember>::narrow<DynamicTypeMemberImpl>(member.second);
+            if (!member_impl)
+            {
+                continue;
+            }
+            const auto& descriptor = member_impl->get_descriptor();
+            if (there_is_keyed_member ? !descriptor.is_key() :
+                    TK_MAP == traits<DynamicType>::narrow<DynamicTypeImpl>(
+                        descriptor.type())->resolve_alias_enclosed_type()->get_kind())
+            {
+                continue;
+            }
+
+            std::size_t key_size {current_alignment - initial_alignment};
+            std::size_t member_size = calculate_max_key_serialized_size(
+                descriptor.type(), current_alignment, stop_above - key_size);
+            if ((std::numeric_limits<std::size_t>::max)() == member_size)
+            {
+                return member_size;    // Unbounded
+            }
+            if (member_size > stop_above - key_size)
+            {
+                return key_size + member_size;    // stop_above exceeded
+            }
+            current_alignment += member_size;
+        }
+
+        return current_alignment - initial_alignment;
+    }
+
+    if (has_unbounded_collection(type_impl))
+    {
+        return (std::numeric_limits<std::size_t>::max)();
+    }
+
+    return calculate_max_serialized_size(type_impl, current_alignment);
 }
 
 size_t DynamicDataImpl::calculate_serialized_size(

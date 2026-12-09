@@ -12983,6 +12983,171 @@ TEST_F(DynamicTypesTests, DynamicType_KeyHash_standard_example_3)
     DomainParticipantFactory::get_instance()->delete_participant(participant);
 }
 
+TEST_F(DynamicTypesTests, DynamicType_KeyHash_keys_of_different_sizes)
+{
+    DynamicTypeBuilderFactory::_ref_type factory {DynamicTypeBuilderFactory::get_instance()};
+
+    // struct <name> { @key string<bound> color; };
+    auto make_type = [&factory](const std::string& name, uint32_t bound) -> DynamicType::_ref_type
+            {
+                TypeDescriptor::_ref_type type_descriptor {traits<TypeDescriptor>::make_shared()};
+                type_descriptor->kind(TK_STRUCTURE);
+                type_descriptor->name(name);
+                DynamicTypeBuilder::_ref_type builder {factory->create_type(type_descriptor)};
+                EXPECT_TRUE(builder);
+
+                MemberDescriptor::_ref_type member_descriptor {traits<MemberDescriptor>::make_shared()};
+                member_descriptor->type(factory->create_string_type(bound)->build());
+                member_descriptor->name("color");
+                member_descriptor->is_key(true);
+                EXPECT_EQ(builder->add_member(member_descriptor), RETCODE_OK);
+
+                return builder->build();
+            };
+
+    auto key_hash = [](TypeSupport& type_support, const DynamicType::_ref_type& type,
+            const std::string& color) -> eprosima::fastdds::rtps::InstanceHandle_t
+            {
+                DynamicData::_ref_type data {DynamicDataFactory::get_instance()->create_data(type)};
+                EXPECT_EQ(RETCODE_OK, data->set_string_value(0, color));
+                eprosima::fastdds::rtps::InstanceHandle_t instance_handle;
+                EXPECT_TRUE(type_support.compute_key(&data, instance_handle));
+                EXPECT_EQ(DynamicDataFactory::get_instance()->delete_data(data), RETCODE_OK);
+                return instance_handle;
+            };
+    // The handle given by a type support that has computed no other key
+    auto first_key_hash = [&key_hash](const DynamicType::_ref_type& type,
+            const std::string& color) -> eprosima::fastdds::rtps::InstanceHandle_t
+            {
+                TypeSupport type_support {new DynamicPubSubType(type)};
+                return key_hash(type_support, type, color);
+            };
+
+    // An unbounded string can make the key longer than 16 bytes: every key is hashed with MD5. RED gets the handle
+    // the code generated for `struct ShapeType { @key string color; ... };` gives it.
+    DynamicType::_ref_type unbounded_type {make_type("ShapeType", static_cast<uint32_t>(LENGTH_UNLIMITED))};
+    ASSERT_TRUE(unbounded_type);
+    TypeSupport unbounded {new DynamicPubSubType(unbounded_type)};
+    const uint8_t expected_red_key_hash[] {
+        0xd3, 0x6d, 0xe8, 0x65,
+        0xfa, 0xc2, 0x95, 0x15,
+        0x5f, 0x18, 0xdf, 0x71,
+        0x57, 0xb2, 0x17, 0xe6
+    };
+    const eprosima::fastdds::rtps::InstanceHandle_t red {key_hash(unbounded, unbounded_type, "RED")};
+    ASSERT_EQ(0, memcmp(expected_red_key_hash, &red, 16));
+    EXPECT_EQ(key_hash(unbounded, unbounded_type, "GREEN"), first_key_hash(unbounded_type, "GREEN"));
+    EXPECT_EQ(key_hash(unbounded, unbounded_type, "RED"), red);
+    // A key longer than every previous one is hashed whole (with AddressSanitizer, it must not overflow)
+    const std::string long_color(200, 'A');
+    EXPECT_EQ(key_hash(unbounded, unbounded_type, long_color), first_key_hash(unbounded_type, long_color));
+    EXPECT_EQ(key_hash(unbounded, unbounded_type, "RED"), red);
+
+    // A string<10> key is at most 4 + 10 + 1 = 15 bytes: the handle is the serialized key padded with zeros
+    DynamicType::_ref_type bounded_type {make_type("BoundedShapeType", 10)};
+    ASSERT_TRUE(bounded_type);
+    TypeSupport bounded {new DynamicPubSubType(bounded_type)};
+    const uint8_t expected_bounded_red_key_hash[] {
+        0x00, 0x00, 0x00, 0x04,
+        0x52, 0x45, 0x44, 0x00,
+        0x00, 0x00, 0x00, 0x00,
+        0x00, 0x00, 0x00, 0x00
+    };
+    const eprosima::fastdds::rtps::InstanceHandle_t bounded_red {key_hash(bounded, bounded_type, "RED")};
+    ASSERT_EQ(0, memcmp(expected_bounded_red_key_hash, &bounded_red, 16));
+    // A longer key leaves none of its bytes in the handle of a shorter one
+    EXPECT_EQ(key_hash(bounded, bounded_type, "MAGENTA123"), first_key_hash(bounded_type, "MAGENTA123"));
+    EXPECT_EQ(key_hash(bounded, bounded_type, "RED"), bounded_red);
+}
+
+TEST_F(DynamicTypesTests, DynamicType_KeyHash_nested_struct_without_key)
+{
+    DynamicTypeBuilderFactory::_ref_type factory {DynamicTypeBuilderFactory::get_instance()};
+    DynamicType::_ref_type long_type {factory->get_primitive_type(TK_INT32)};
+
+    // @nested struct InnerInner { @key long a; <b_type> b; };
+    // @nested struct Inner { InnerInner i_a; long c; };
+    // struct Data { @key Inner i; long d; };
+    auto make_type = [&factory, &long_type](ExtensibilityKind extensibility,
+            const DynamicType::_ref_type& b_type) -> DynamicType::_ref_type
+            {
+                auto make_struct = [&factory, extensibility](const std::string& name,
+                        bool is_nested) -> DynamicTypeBuilder::_ref_type
+                        {
+                            TypeDescriptor::_ref_type type_descriptor {traits<TypeDescriptor>::make_shared()};
+                            type_descriptor->kind(TK_STRUCTURE);
+                            type_descriptor->name(name);
+                            type_descriptor->extensibility_kind(extensibility);
+                            type_descriptor->is_nested(is_nested);
+                            DynamicTypeBuilder::_ref_type builder {factory->create_type(type_descriptor)};
+                            EXPECT_TRUE(builder);
+                            return builder;
+                        };
+                auto add_member = [](const DynamicTypeBuilder::_ref_type& builder, const std::string& name,
+                        const DynamicType::_ref_type& type, bool is_key)
+                        {
+                            MemberDescriptor::_ref_type member_descriptor {traits<MemberDescriptor>::make_shared()};
+                            member_descriptor->type(type);
+                            member_descriptor->name(name);
+                            member_descriptor->is_key(is_key);
+                            EXPECT_EQ(builder->add_member(member_descriptor), RETCODE_OK);
+                        };
+
+                DynamicTypeBuilder::_ref_type inner_inner {make_struct("InnerInner", true)};
+                add_member(inner_inner, "a", long_type, true);
+                add_member(inner_inner, "b", b_type, false);
+                DynamicTypeBuilder::_ref_type inner {make_struct("Inner", true)};
+                add_member(inner, "i_a", inner_inner->build(), false);
+                add_member(inner, "c", long_type, false);
+                DynamicTypeBuilder::_ref_type data {make_struct("Data", false)};
+                add_member(data, "i", inner->build(), true);
+                add_member(data, "d", long_type, false);
+                return data->build();
+            };
+
+    // Key hash of { i: { i_a: { a: 1 }, c: 3 }, d: 4 }
+    auto key_hash = [](const DynamicType::_ref_type& type) -> eprosima::fastdds::rtps::InstanceHandle_t
+            {
+                DynamicData::_ref_type data {DynamicDataFactory::get_instance()->create_data(type)};
+                DynamicData::_ref_type inner {data->loan_value(data->get_member_id_by_name("i"))};
+                DynamicData::_ref_type inner_inner {inner->loan_value(inner->get_member_id_by_name("i_a"))};
+                EXPECT_EQ(RETCODE_OK, inner_inner->set_int32_value(inner_inner->get_member_id_by_name("a"), 1));
+                EXPECT_EQ(RETCODE_OK, inner->return_loaned_value(inner_inner));
+                EXPECT_EQ(RETCODE_OK, inner->set_int32_value(inner->get_member_id_by_name("c"), 3));
+                EXPECT_EQ(RETCODE_OK, data->return_loaned_value(inner));
+                EXPECT_EQ(RETCODE_OK, data->set_int32_value(data->get_member_id_by_name("d"), 4));
+
+                TypeSupport type_support {new DynamicPubSubType(type)};
+                eprosima::fastdds::rtps::InstanceHandle_t instance_handle;
+                EXPECT_TRUE(type_support.compute_key(&data, instance_handle));
+                EXPECT_EQ(DynamicDataFactory::get_instance()->delete_data(data), RETCODE_OK);
+                return instance_handle;
+            };
+
+    // Inner has no key member, so all its members are part of the key, each reduced to its own key: the key of Data
+    // is i.i_a.a and i.c, serialized as FINAL structures (DDS-XTypes 1.3, 7.2.2.4.4.4.8 and 7.6.8). It is at most 8
+    // bytes, so the handle is the serialized key padded with zeros.
+    const uint8_t expected_key_hash[] {
+        0x00, 0x00, 0x00, 0x01,
+        0x00, 0x00, 0x00, 0x03,
+        0x00, 0x00, 0x00, 0x00,
+        0x00, 0x00, 0x00, 0x00
+    };
+
+    // The DHEADERs of the APPENDABLE structures are not part of the key
+    DynamicType::_ref_type appendable_type {make_type(ExtensibilityKind::APPENDABLE, long_type)};
+    ASSERT_TRUE(appendable_type);
+    const eprosima::fastdds::rtps::InstanceHandle_t appendable {key_hash(appendable_type)};
+    EXPECT_EQ(0, memcmp(expected_key_hash, &appendable, 16));
+
+    // Neither is b, even when it alone would make the key longer than 16 bytes
+    DynamicType::_ref_type final_type {make_type(ExtensibilityKind::FINAL,
+                                               factory->create_array_type(long_type, {4})->build())};
+    ASSERT_TRUE(final_type);
+    const eprosima::fastdds::rtps::InstanceHandle_t final_handle {key_hash(final_type)};
+    EXPECT_EQ(0, memcmp(expected_key_hash, &final_handle, 16));
+}
+
 TEST_F(DynamicTypesTests, DynamicType_XML_struct_with_enum)
 {
     ASSERT_EQ(RETCODE_OK,
