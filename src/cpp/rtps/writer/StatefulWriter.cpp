@@ -1968,16 +1968,19 @@ void StatefulWriter::perform_nack_response()
     std::unique_lock<RecursiveTimedMutex> lock(mp_mutex);
 
     uint32_t changes_to_resend = 0;
-    for (ReaderProxy* reader : matched_remote_readers_)
-    {
-        changes_to_resend += reader->perform_acknack_response([&](ChangeForReader_t& change)
+    for_matched_readers(matched_local_readers_, matched_remote_readers_,
+            [this, &changes_to_resend](ReaderProxy* reader)
+            {
+                changes_to_resend += reader->perform_acknack_response([&](ChangeForReader_t& change)
                         {
-                            // This labmda is called if the ChangeForReader_t pass from REQUESTED to UNSENT.
+                            // This lambda is called if the ChangeForReader_t pass from REQUESTED to UNSENT.
                             assert(nullptr != change.getChange());
                             flow_controller_->add_old_sample(this, change.getChange());
                         }
-                        );
-    }
+                );
+                return false;
+            }
+    );
 
     lock.unlock();
 

@@ -19,6 +19,7 @@
 
 #include <rtps/reader/StatefulReader.hpp>
 
+#include <algorithm>
 #include <cassert>
 #include <mutex>
 #include <thread>
@@ -40,6 +41,7 @@
 #include <rtps/messages/RTPSMessageGroup.hpp>
 #include <rtps/participant/RTPSParticipantImpl.hpp>
 #include <rtps/reader/WriterProxy.h>
+#include <rtps/writer/BaseWriter.hpp>
 #include <rtps/writer/LivelinessManager.hpp>
 #ifdef FASTDDS_STATISTICS
 #include <statistics/types/monitorservice_types.hpp>
@@ -1669,7 +1671,7 @@ void StatefulReader::send_acknack(
         bool heartbeat_was_final)
 {
     // Protect reader
-    std::lock_guard<RecursiveTimedMutex> guard(mp_mutex);
+    std::unique_lock<RecursiveTimedMutex> lock(mp_mutex);
 
     if (!writer->is_alive())
     {
@@ -1684,6 +1686,27 @@ void StatefulReader::send_acknack(
     }
 
     SequenceNumberSet_t missing_changes = writer->missing_changes();
+
+    if (writer->is_on_same_process())
+    {
+        if (!missing_changes.empty())
+        {
+            acknack_count_ = std::max<uint32_t>(acknack_count_ + 1, 2);
+            uint32_t ack_count = acknack_count_;
+            GUID_t writer_guid = writer->guid();
+
+            lock.unlock();
+
+            BaseWriter* base_writer = RTPSDomainImpl::get_instance()->find_writer(writer_guid);
+            if (base_writer)
+            {
+                bool tmp;
+                base_writer->process_acknack(
+                    writer_guid, m_guid, ack_count, missing_changes, false, tmp, c_VendorId_eProsima);
+            }
+        }
+        return;
+    }
 
     try
     {
