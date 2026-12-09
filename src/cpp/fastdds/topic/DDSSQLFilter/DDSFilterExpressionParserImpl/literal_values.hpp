@@ -65,7 +65,7 @@ struct literal_value_processor
         {
             const ParseNode& content_node = n->left();
             size_t str_len = content_node.m_end.byte - content_node.m_begin.byte;
-            if (n->value->string_value.max_size < str_len)
+            if (DDSFilterValue::max_string_literal_size < str_len)
             {
                 throw parse_error("string constant has more than 255 characters", n->end());
             }

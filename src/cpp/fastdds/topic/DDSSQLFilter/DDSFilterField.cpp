@@ -119,12 +119,8 @@ bool DDSFilterField::set_value_using_member_id(
         case eprosima::fastdds::dds::xtypes::TK_STRING8:
         case eprosima::fastdds::dds::xtypes::TI_STRING8_SMALL:
         case eprosima::fastdds::dds::xtypes::TI_STRING8_LARGE:
-        {
-            std::string tmp;
-            ret = RETCODE_OK == data->get_string_value(tmp, member_id);
-            string_value = tmp.c_str();
-        }
-        break;
+            ret = RETCODE_OK == data->get_string_value(string_value, member_id);
+            break;
 
         case eprosima::fastdds::dds::xtypes::TK_INT8:
         {

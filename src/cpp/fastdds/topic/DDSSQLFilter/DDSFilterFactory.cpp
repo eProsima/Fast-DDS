@@ -55,7 +55,7 @@ namespace DDSSQLFilter {
 static ReturnCode_t transform_enum(
         std::shared_ptr<DDSFilterValue>& value,
         const std::shared_ptr<xtypes::TypeIdentifier>& type,
-        const eprosima::fastcdr::string_255& string_value)
+        const std::string& string_value)
 {
     const char* str_value = string_value.c_str();
     std::shared_ptr<xtypes::TypeObject> type_obj = std::make_shared<xtypes::TypeObject>();
