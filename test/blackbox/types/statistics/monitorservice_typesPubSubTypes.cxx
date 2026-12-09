@@ -22,6 +22,7 @@
 #include "monitorservice_typesPubSubTypes.hpp"
 
 #include <algorithm>
+#include <cstring>
 #include <mutex>
 
 #include <fastdds/dds/log/Log.hpp>
@@ -82,6 +83,10 @@ bool ConnectionPubSubType::serialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     // Get the serialized length
     payload.length = static_cast<uint32_t>(ser.get_serialized_data_length());
@@ -115,6 +120,10 @@ bool ConnectionPubSubType::deserialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     return true;
 }
@@ -135,6 +144,10 @@ uint32_t ConnectionPubSubType::calculate_serialized_size(
         return static_cast<uint32_t>(calc_size) + 4u /*encapsulation*/;
     }
     catch (eprosima::fastcdr::exception::Exception& /*exception*/)
+    {
+        return 0;
+    }
+    catch (const std::exception& /*exception*/)
     {
         return 0;
     }
@@ -225,6 +238,10 @@ bool QosPolicyCount_sPubSubType::serialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     // Get the serialized length
     payload.length = static_cast<uint32_t>(ser.get_serialized_data_length());
@@ -258,6 +275,10 @@ bool QosPolicyCount_sPubSubType::deserialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     return true;
 }
@@ -278,6 +299,10 @@ uint32_t QosPolicyCount_sPubSubType::calculate_serialized_size(
         return static_cast<uint32_t>(calc_size) + 4u /*encapsulation*/;
     }
     catch (eprosima::fastcdr::exception::Exception& /*exception*/)
+    {
+        return 0;
+    }
+    catch (const std::exception& /*exception*/)
     {
         return 0;
     }
@@ -368,6 +393,10 @@ bool BaseStatus_sPubSubType::serialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     // Get the serialized length
     payload.length = static_cast<uint32_t>(ser.get_serialized_data_length());
@@ -401,6 +430,10 @@ bool BaseStatus_sPubSubType::deserialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     return true;
 }
@@ -421,6 +454,10 @@ uint32_t BaseStatus_sPubSubType::calculate_serialized_size(
         return static_cast<uint32_t>(calc_size) + 4u /*encapsulation*/;
     }
     catch (eprosima::fastcdr::exception::Exception& /*exception*/)
+    {
+        return 0;
+    }
+    catch (const std::exception& /*exception*/)
     {
         return 0;
     }
@@ -511,6 +548,10 @@ bool IncompatibleQoSStatus_sPubSubType::serialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     // Get the serialized length
     payload.length = static_cast<uint32_t>(ser.get_serialized_data_length());
@@ -544,6 +585,10 @@ bool IncompatibleQoSStatus_sPubSubType::deserialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     return true;
 }
@@ -564,6 +609,10 @@ uint32_t IncompatibleQoSStatus_sPubSubType::calculate_serialized_size(
         return static_cast<uint32_t>(calc_size) + 4u /*encapsulation*/;
     }
     catch (eprosima::fastcdr::exception::Exception& /*exception*/)
+    {
+        return 0;
+    }
+    catch (const std::exception& /*exception*/)
     {
         return 0;
     }
@@ -654,6 +703,10 @@ bool LivelinessChangedStatus_sPubSubType::serialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     // Get the serialized length
     payload.length = static_cast<uint32_t>(ser.get_serialized_data_length());
@@ -687,6 +740,10 @@ bool LivelinessChangedStatus_sPubSubType::deserialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     return true;
 }
@@ -707,6 +764,10 @@ uint32_t LivelinessChangedStatus_sPubSubType::calculate_serialized_size(
         return static_cast<uint32_t>(calc_size) + 4u /*encapsulation*/;
     }
     catch (eprosima::fastcdr::exception::Exception& /*exception*/)
+    {
+        return 0;
+    }
+    catch (const std::exception& /*exception*/)
     {
         return 0;
     }
@@ -797,6 +858,10 @@ bool DeadlineMissedStatus_sPubSubType::serialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     // Get the serialized length
     payload.length = static_cast<uint32_t>(ser.get_serialized_data_length());
@@ -830,6 +895,10 @@ bool DeadlineMissedStatus_sPubSubType::deserialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     return true;
 }
@@ -850,6 +919,10 @@ uint32_t DeadlineMissedStatus_sPubSubType::calculate_serialized_size(
         return static_cast<uint32_t>(calc_size) + 4u /*encapsulation*/;
     }
     catch (eprosima::fastcdr::exception::Exception& /*exception*/)
+    {
+        return 0;
+    }
+    catch (const std::exception& /*exception*/)
     {
         return 0;
     }
@@ -940,6 +1013,10 @@ bool ExtendedIncompatibleQoSStatus_sPubSubType::serialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     // Get the serialized length
     payload.length = static_cast<uint32_t>(ser.get_serialized_data_length());
@@ -973,6 +1050,10 @@ bool ExtendedIncompatibleQoSStatus_sPubSubType::deserialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     return true;
 }
@@ -993,6 +1074,10 @@ uint32_t ExtendedIncompatibleQoSStatus_sPubSubType::calculate_serialized_size(
         return static_cast<uint32_t>(calc_size) + 4u /*encapsulation*/;
     }
     catch (eprosima::fastcdr::exception::Exception& /*exception*/)
+    {
+        return 0;
+    }
+    catch (const std::exception& /*exception*/)
     {
         return 0;
     }
@@ -1092,6 +1177,10 @@ bool MonitorServiceStatusDataPubSubType::serialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     // Get the serialized length
     payload.length = static_cast<uint32_t>(ser.get_serialized_data_length());
@@ -1125,6 +1214,10 @@ bool MonitorServiceStatusDataPubSubType::deserialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     return true;
 }
@@ -1145,6 +1238,10 @@ uint32_t MonitorServiceStatusDataPubSubType::calculate_serialized_size(
         return static_cast<uint32_t>(calc_size) + 4u /*encapsulation*/;
     }
     catch (eprosima::fastcdr::exception::Exception& /*exception*/)
+    {
+        return 0;
+    }
+    catch (const std::exception& /*exception*/)
     {
         return 0;
     }
@@ -1189,6 +1286,12 @@ bool MonitorServiceStatusDataPubSubType::compute_key(
     {
         return false;
     }
+
+    // The key buffer is reused between calls, so clear it before serializing the key.
+    // Fast CDR skips alignment padding without writing it, and the non-MD5 path copies 16 bytes even when the
+    // serialized key is shorter. Without this, bytes from previously serialized keys would leak into the
+    // instance handle, and the same key could get different handles.
+    std::memset(key_buffer, 0, (std::max)(eprosima_fastdds_statistics_MonitorServiceStatusData_max_key_cdr_typesize, 16u));
 
     // Object that manages the raw buffer.
     eprosima::fastcdr::FastBuffer fastbuffer(reinterpret_cast<char*>(key_buffer),

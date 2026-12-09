@@ -6592,6 +6592,11 @@ bool DynamicDataImpl::deserialize(
                                 cdr.set_state(state_before_error);
                                 ex.raise();
                             }
+                            catch (const std::exception&)
+                            {
+                                cdr.set_state(state_before_error);
+                                throw;
+                            }
                         }
                     }
                 }
@@ -7303,6 +7308,11 @@ void DynamicDataImpl::serialize(
                             cdr.set_state(dheader_state);
                             ex.raise();
                         }
+                        catch (const std::exception&)
+                        {
+                            cdr.set_state(dheader_state);
+                            throw;
+                        }
 
                         cdr.set_xcdrv2_dheader(dheader_state);
                     }
@@ -7319,6 +7329,11 @@ void DynamicDataImpl::serialize(
                         {
                             cdr.set_state(state_before_error);
                             ex.raise();
+                        }
+                        catch (const std::exception&)
+                        {
+                            cdr.set_state(state_before_error);
+                            throw;
                         }
 
                     }

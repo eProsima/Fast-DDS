@@ -180,7 +180,7 @@ traits<DynamicTypeBuilder>::ref_type DynamicTypeBuilderFactoryImpl::create_type_
                 break;
         }
     }
-    catch (const xtypes::InvalidArgumentError& e)
+    catch (const std::exception& e)
     {
         EPROSIMA_LOG_ERROR(DYN_TYPES, "Inconsistent TypeObject: " << e.what());
         ret_val.reset();

@@ -657,7 +657,7 @@ XMLP_ret XMLParser::parseXMLSocketTransportData(
                 p_transport->netmask_filter = fastdds::rtps::network::netmask_filter::string_to_netmask_filter_kind(
                     netmask_filter_str);
             }
-            catch (const std::invalid_argument& e)
+            catch (const std::exception& e)
             {
                 EPROSIMA_LOG_ERROR(XMLPARSER, "Invalid element found into 'netmask_filter' : " << e.what());
                 return XMLP_ret::XML_ERROR;
@@ -774,7 +774,7 @@ XMLP_ret XMLParser::parseXMLAllowlist(
                     netmask_filter = fastdds::rtps::network::netmask_filter::string_to_netmask_filter_kind(
                         netmask_filter_attr->Value());
                 }
-                catch (const std::invalid_argument& e)
+                catch (const std::exception& e)
                 {
                     EPROSIMA_LOG_ERROR(XMLPARSER,
                             "Failed to parse 'allowlist' element. Invalid value found in 'netmask_filter' : "
@@ -2429,7 +2429,7 @@ XMLP_ret XMLParser::fillDataNode(
                 participant_node.get()->rtps.netmaskFilter =
                         fastdds::rtps::network::netmask_filter::string_to_netmask_filter_kind(netmask_filter_str);
             }
-            catch (const std::invalid_argument& e)
+            catch (const std::exception& e)
             {
                 EPROSIMA_LOG_ERROR(XMLPARSER, "Invalid element found into 'netmask_filter' : " << e.what());
                 return XMLP_ret::XML_ERROR;

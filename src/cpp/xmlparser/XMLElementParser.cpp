@@ -4654,6 +4654,13 @@ XMLP_ret XMLParser::getXMLThreadSettingsWithPort(
                 ret = XMLP_ret::XML_ERROR;
                 break;
             }
+            catch (const std::exception& e)
+            {
+                EPROSIMA_LOG_ERROR(XMLPARSER,
+                        "Failed to parse port attribute value " << attrib->Value() << ". " << e.what());
+                ret = XMLP_ret::XML_ERROR;
+                break;
+            }
         }
         else
         {
@@ -4846,6 +4853,13 @@ XMLP_ret XMLParser::getXMLBuiltinTransports(
                 ret = XMLP_ret::XML_ERROR;
                 break;
             }
+            catch (const std::exception& e)
+            {
+                EPROSIMA_LOG_ERROR(XMLPARSER,
+                        "Failed to parse max_msg_size attribute value " << attrib->Value() << ". " << e.what());
+                ret = XMLP_ret::XML_ERROR;
+                break;
+            }
         }
         else if (strcmp(attrib->Name(), SOCKETS_SIZE_LARGE_DATA) == 0)
         {
@@ -4878,6 +4892,13 @@ XMLP_ret XMLParser::getXMLBuiltinTransports(
                 ret = XMLP_ret::XML_ERROR;
                 break;
             }
+            catch (const std::exception& e)
+            {
+                EPROSIMA_LOG_ERROR(XMLPARSER,
+                        "Failed to parse sockets_size attribute value " << attrib->Value() << ". " << e.what());
+                ret = XMLP_ret::XML_ERROR;
+                break;
+            }
         }
         else if (strcmp(attrib->Name(), NON_BLOCKING_LARGE_DATA) == 0)
         {
@@ -4900,6 +4921,13 @@ XMLP_ret XMLParser::getXMLBuiltinTransports(
                 EPROSIMA_LOG_ERROR(XMLPARSER,
                         "Found wrong value " << attrib->Value() << " for non_blocking attribute. "
                                              << except.what());
+                ret = XMLP_ret::XML_ERROR;
+                break;
+            }
+            catch (const std::exception& e)
+            {
+                EPROSIMA_LOG_ERROR(XMLPARSER,
+                        "Failed to parse non_blocking attribute value " << attrib->Value() << ". " << e.what());
                 ret = XMLP_ret::XML_ERROR;
                 break;
             }
