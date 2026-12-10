@@ -20,6 +20,7 @@
 
 #include <cassert>
 #include <chrono>
+#include <limits>
 #include <mutex>
 #include <thread>
 
@@ -35,6 +36,7 @@
 #include <rtps/builtin/data/WriterProxyData.hpp>
 #include <rtps/builtin/discovery/endpoint/EDP.h>
 #include <rtps/builtin/discovery/participant/PDP.h>
+#include <rtps/builtin/liveliness/WLP.hpp>
 #include <rtps/messages/CDRMessage.hpp>
 #include <rtps/history/TopicPayloadPoolRegistry.hpp>
 #include <rtps/network/NetworkFactory.hpp>
@@ -87,7 +89,80 @@ static CacheChange_t* create_change_for_message(
     uint32_t cdr_size = static_cast<uint32_t>(ParticipantGenericMessageHelper::serialized_size(message));
     cdr_size += (4 - (cdr_size % 4)) & (4 - 1); // Align to 4 bytes
     cdr_size += 4; // Encapsulation
-    return history->create_change(cdr_size, ALIVE, c_InstanceHandle_Unknown);
+    return history->create_change(cdr_size, ALIVE, InstanceHandle_t(message.destination_participant_key()));
+}
+
+using PendingMessages = std::map<std::pair<GUID_t, GUID_t>, DataHolderSeq>;
+
+// Remote endpoints per participant whose tokens may wait for discovery when no allocation limit is configured.
+constexpr std::size_t DEFAULT_MAX_PENDING_REMOTE_ENDPOINTS = 64;
+
+static std::size_t pending_endpoints_limit(
+        std::size_t configured)
+{
+    return (std::numeric_limits<std::size_t>::max dummy_avoid_winmax () == configured) ?
+           DEFAULT_MAX_PENDING_REMOTE_ENDPOINTS : configured;
+}
+
+static PendingMessages::iterator first_pending_message_from(
+        PendingMessages& pending,
+        const GuidPrefix_t& remote_prefix)
+{
+    return pending.lower_bound({GUID_t(remote_prefix, c_EntityId_Unknown), GUID_t::unknown()});
+}
+
+static bool has_room_for_pending_message(
+        PendingMessages& pending,
+        const GUID_t& remote_endpoint,
+        std::size_t max_remote_endpoints)
+{
+    std::size_t remote_endpoints = 0;
+    GUID_t last_remote_endpoint;
+
+    for (auto it = first_pending_message_from(pending, remote_endpoint.guidPrefix);
+            it != pending.end() && it->first.first.guidPrefix == remote_endpoint.guidPrefix; ++it)
+    {
+        if (it->first.first == remote_endpoint)
+        {
+            return true;
+        }
+
+        if (it->first.first != last_remote_endpoint)
+        {
+            last_remote_endpoint = it->first.first;
+            ++remote_endpoints;
+        }
+    }
+
+    return remote_endpoints < max_remote_endpoints;
+}
+
+static void erase_pending_messages_from(
+        PendingMessages& pending,
+        const GuidPrefix_t& remote_prefix)
+{
+    auto it = first_pending_message_from(pending, remote_prefix);
+    while (it != pending.end() && it->first.first.guidPrefix == remote_prefix)
+    {
+        it = pending.erase(it);
+    }
+}
+
+static void erase_pending_messages_to(
+        PendingMessages& pending,
+        const GUID_t& local_endpoint)
+{
+    for (auto it = pending.begin(); it != pending.end();)
+    {
+        if (it->first.second == local_endpoint)
+        {
+            it = pending.erase(it);
+        }
+        else
+        {
+            ++it;
+        }
+    }
 }
 
 SecurityManager::SecurityManager(
@@ -100,6 +175,8 @@ SecurityManager::SecurityManager(
     , factory_(plugin_factory)
     , domain_id_(0)
     , max_discovered_participants_(pattr.allocation.participants.maximum)
+    , max_remote_writers_(pending_endpoints_limit(pattr.allocation.writers.maximum))
+    , max_remote_readers_(pending_endpoints_limit(pattr.allocation.readers.maximum))
     , auth_last_sequence_number_(1)
     , crypto_last_sequence_number_(1)
     , temp_reader_proxies_({
@@ -263,6 +340,10 @@ bool SecurityManager::init(
                 if (access_plugin_ != nullptr)
                 {
                     access_plugin_->set_logger(logging_plugin_, exception);
+                    access_plugin_->set_listener(this, exception);
+
+                    // Before validate_local_permissions, so the local grant timer can be armed
+                    access_plugin_->set_event_resource(participant_->getEventResource());
 
                     local_permissions_handle_ = access_plugin_->validate_local_permissions(
                         *authentication_plugin_, *local_identity_handle_,
@@ -373,6 +454,11 @@ bool SecurityManager::init(
                 if ((access_plugin_ == nullptr || local_permissions_handle_ != nullptr) &&
                         (crypto_plugin_ == nullptr || local_participant_crypto_handle_))
                 {
+                    if (access_plugin_ != nullptr)
+                    {
+                        access_plugin_->arm_permissions_expiry(*local_permissions_handle_);
+                    }
+
                     // Should be activated here, to enable encription buffer on created entities
                     throw true;
                 }
@@ -657,6 +743,11 @@ bool SecurityManager::discovered_participant(
         return false;
     }
 
+    if (local_revoked_)
+    {
+        return false;
+    }
+
     // Early return when ParticipantSecurityInfo does not match
     auto& sec_attrs = participant_->security_attributes();
     if (!sec_attrs.match(participant_data.security_attributes_, participant_data.plugin_security_attributes_))
@@ -906,6 +997,11 @@ bool SecurityManager::remove_participant_unlocked(
             }
         }
 
+        remote_participant_pending_messages_.erase(remote_guid);
+        erase_pending_messages_from(remote_writer_pending_messages_, remote_guid.guidPrefix);
+        erase_pending_messages_from(remote_reader_pending_messages_, remote_guid.guidPrefix);
+        pending_messages_limit_warned_.erase(remote_guid.guidPrefix);
+
         discovered_participants_.erase(remote_guid);
     }
 
@@ -945,6 +1041,11 @@ bool SecurityManager::on_process_handshake(
 {
     auto sentry = is_security_manager_initialized();
     if (!sentry)
+    {
+        return false;
+    }
+
+    if (local_revoked_)
     {
         return false;
     }
@@ -1402,6 +1503,10 @@ bool SecurityManager::create_participant_volatile_message_secure_writer()
     {
         participant_->set_endpoint_rtps_protection_supports(wout, false);
         participant_volatile_message_secure_writer_ = dynamic_cast<StatefulWriter*>(wout);
+        {
+            std::lock_guard<RecursiveTimedMutex> guard(wout->getMutex());
+            wout->reader_data_filter(this);
+        }
         return true;
     }
 
@@ -1798,6 +1903,11 @@ void SecurityManager::process_participant_volatile_message_secure(
         return;
     }
 
+    if (local_revoked_)
+    {
+        return;
+    }
+
     // Deserialize message
     ParticipantGenericMessage message;
     CDRMessage_t aux_msg(0);
@@ -1828,6 +1938,12 @@ void SecurityManager::process_participant_volatile_message_secure(
     if (false == CDRMessage::readParticipantGenericMessage(&aux_msg, message))
     {
         EPROSIMA_LOG_INFO(SECURITY, "Cannot deserialize ParticipantGenericMessage");
+        return;
+    }
+
+    if (message.message_identity().source_guid().guidPrefix != change->writerGUID.guidPrefix)
+    {
+        EPROSIMA_LOG_INFO(SECURITY, "Bad ParticipantGenericMessage. message_identity.source_guid is not the sender");
         return;
     }
 
@@ -1911,11 +2027,6 @@ void SecurityManager::process_participant_volatile_message_secure(
                 }
             }
         }
-        else
-        {
-            std::lock_guard<shared_mutex> _(mutex_);
-            remote_participant_pending_messages_.emplace(remote_participant_key, std::move(message.message_data()));
-        }
 
         if (remote_participant_info)
         {
@@ -1943,6 +2054,11 @@ void SecurityManager::process_participant_volatile_message_secure(
         if (message.source_endpoint_key() == GUID_t::unknown())
         {
             EPROSIMA_LOG_INFO(SECURITY, "Bad ParticipantGenericMessage. source_endpoint_key is GUID_t::unknown()");
+            return;
+        }
+        if (message.source_endpoint_key().guidPrefix != change->writerGUID.guidPrefix)
+        {
+            EPROSIMA_LOG_INFO(SECURITY, "Bad ParticipantGenericMessage. source_endpoint_key is not from the sender");
             return;
         }
 
@@ -1978,11 +2094,24 @@ void SecurityManager::process_participant_volatile_message_secure(
                                 << message.source_endpoint_key() << ") - (" << exception.what() << ")");
                     }
                 }
-                else
+                else if (discovered_participants_.end() == discovered_participants_.find(
+                            GUID_t(change->writerGUID.guidPrefix, c_EntityId_RTPSParticipant)))
+                {
+                    EPROSIMA_LOG_INFO(SECURITY, "Discarding reader crypto tokens from participant no longer discovered "
+                            << change->writerGUID.guidPrefix);
+                }
+                else if (has_room_for_pending_message(remote_reader_pending_messages_,
+                        message.source_endpoint_key(), max_remote_readers_))
                 {
                     remote_reader_pending_messages_.emplace(std::make_pair(message.source_endpoint_key(),
                             message.destination_endpoint_key()),
                             std::move(message.message_data()));
+                }
+                else if (pending_messages_limit_warned_.insert(message.source_endpoint_key().guidPrefix).second)
+                {
+                    EPROSIMA_LOG_WARNING(SECURITY, "Discarding reader crypto tokens from participant "
+                            << message.source_endpoint_key().guidPrefix
+                            << ". Too many remote readers pending discovery");
                 }
             }
             else
@@ -2022,6 +2151,11 @@ void SecurityManager::process_participant_volatile_message_secure(
             EPROSIMA_LOG_INFO(SECURITY, "Bad ParticipantGenericMessage. source_endpoint_key is GUID_t::unknown()");
             return;
         }
+        if (message.source_endpoint_key().guidPrefix != change->writerGUID.guidPrefix)
+        {
+            EPROSIMA_LOG_INFO(SECURITY, "Bad ParticipantGenericMessage. source_endpoint_key is not from the sender");
+            return;
+        }
 
         // Search remote writer handle.
         GUID_t reader_guid;
@@ -2054,11 +2188,24 @@ void SecurityManager::process_participant_volatile_message_secure(
                                 << message.source_endpoint_key() << ") - (" << exception.what() << ")");
                     }
                 }
-                else
+                else if (discovered_participants_.end() == discovered_participants_.find(
+                            GUID_t(change->writerGUID.guidPrefix, c_EntityId_RTPSParticipant)))
+                {
+                    EPROSIMA_LOG_INFO(SECURITY, "Discarding writer crypto tokens from participant no longer discovered "
+                            << change->writerGUID.guidPrefix);
+                }
+                else if (has_room_for_pending_message(remote_writer_pending_messages_,
+                        message.source_endpoint_key(), max_remote_writers_))
                 {
                     remote_writer_pending_messages_.emplace(std::make_pair(message.source_endpoint_key(),
                             message.destination_endpoint_key()),
                             std::move(message.message_data()));
+                }
+                else if (pending_messages_limit_warned_.insert(message.source_endpoint_key().guidPrefix).second)
+                {
+                    EPROSIMA_LOG_WARNING(SECURITY, "Discarding writer crypto tokens from participant "
+                            << message.source_endpoint_key().guidPrefix
+                            << ". Too many remote writers pending discovery");
                 }
             }
             else
@@ -2674,6 +2821,11 @@ bool SecurityManager::get_datawriter_sec_attributes(
         return false;
     }
 
+    if (local_revoked_)
+    {
+        return false;
+    }
+
     bool returned_value = true;
     SecurityException exception;
 
@@ -2803,6 +2955,7 @@ bool SecurityManager::unregister_local_writer(
         crypto_plugin_->cryptokeyfactory()->unregister_datawriter(local_writer->second.writer_handle,
                 exception);
         writer_handles_.erase(local_writer);
+        erase_pending_messages_to(remote_reader_pending_messages_, writer_guid);
 
         return true;
     }
@@ -2852,6 +3005,11 @@ bool SecurityManager::get_datareader_sec_attributes(
 {
     auto sentry = is_security_manager_initialized();
     if (!sentry)
+    {
+        return false;
+    }
+
+    if (local_revoked_)
     {
         return false;
     }
@@ -2984,6 +3142,7 @@ bool SecurityManager::unregister_local_reader(
 
         crypto_plugin_->cryptokeyfactory()->unregister_datareader(local_reader->second.reader_handle, exception);
         reader_handles_.erase(local_reader);
+        erase_pending_messages_to(remote_writer_pending_messages_, reader_guid);
 
         return true;
     }
@@ -3056,6 +3215,11 @@ bool SecurityManager::discovered_reader(
 {
     auto sentry = is_security_manager_initialized();
     if (!sentry)
+    {
+        return false;
+    }
+
+    if (local_revoked_)
     {
         return false;
     }
@@ -3417,6 +3581,11 @@ bool SecurityManager::discovered_writer(
 {
     auto sentry = is_security_manager_initialized();
     if (!sentry)
+    {
+        return false;
+    }
+
+    if (local_revoked_)
     {
         return false;
     }
@@ -4109,6 +4278,11 @@ bool SecurityManager::participant_authorized(
         return false;
     }
 
+    if (local_revoked_)
+    {
+        return false;
+    }
+
     EPROSIMA_LOG_INFO(SECURITY, "Authorized participant " << participant_data.guid);
 
     SecurityException exception;
@@ -4238,6 +4412,10 @@ bool SecurityManager::participant_authorized(
                     dp_it->second->set_participant_crypto(participant_crypto_handle);
                     dp_it->second->set_shared_secret(shared_secret_handle);
                     dp_it->second->set_permissions_handle(remote_permissions);
+                    if (remote_permissions != nullptr)
+                    {
+                        access_plugin_->arm_permissions_expiry(*remote_permissions);
+                    }
                 }
                 else
                 {
@@ -4268,6 +4446,10 @@ bool SecurityManager::participant_authorized(
                 {
                     dp_it->second->set_shared_secret(shared_secret_handle);
                     dp_it->second->set_permissions_handle(remote_permissions);
+                    if (remote_permissions != nullptr)
+                    {
+                        access_plugin_->arm_permissions_expiry(*remote_permissions);
+                    }
                 }
             }
 
@@ -4513,178 +4695,186 @@ bool SecurityManager::on_revoke_identity(
         EPROSIMA_LOG_WARNING(SECURITY,
                 "Local identity certificate has expired. Participant is no longer authorized.");
 
-        std::vector<GUID_t> remote_guids;
+        return revoke_local_participant(exception);
+    }
+
+    GUID_t revoked_guid = plugin.get_participant_guid(handle);
+
+    if (revoked_guid == GUID_t::unknown())
+    {
+        EPROSIMA_LOG_ERROR(SECURITY, "on_revoke_identity: cannot resolve GUID from handle.");
+        exception = SecurityException("Cannot resolve participant GUID from revoked handle");
+        return false;
+    }
+
+    return revoke_remote_participant(revoked_guid, exception);
+}
+
+bool SecurityManager::on_revoke_permissions(
+        AccessControl& /*plugin*/,
+        const PermissionsHandle& handle,
+        SecurityException& exception)
+{
+    const bool is_local = (local_permissions_handle_ != nullptr && &handle == local_permissions_handle_);
+
+    if (is_local)
+    {
+        EPROSIMA_LOG_WARNING(SECURITY,
+                "Local permissions grant has expired. Participant is no longer authorized.");
+
+        return revoke_local_participant(exception);
+    }
+
+    GUID_t revoked_guid = GUID_t::unknown();
+    {
+        shared_lock<shared_mutex> sl(mutex_);
+        for (auto& dp_it : discovered_participants_)
         {
-            shared_lock<shared_mutex> sl(mutex_);
-            remote_guids.reserve(discovered_participants_.size());
-            for (auto& dp_it : discovered_participants_)
+            if (dp_it.second->get_permissions_handle() == &handle)
             {
-                remote_guids.push_back(dp_it.first);
+                revoked_guid = dp_it.first;
+                break;
             }
-        }
-
-        bool teardown_ok = true;
-        for (const GUID_t& remote_guid : remote_guids)
-        {
-            std::unique_ptr<ParticipantProxyData> proxy_snapshot;
-            {
-                shared_lock<shared_mutex> sl(mutex_);
-                auto dp_it = discovered_participants_.find(remote_guid);
-                if (dp_it != discovered_participants_.end())
-                {
-                    proxy_snapshot.reset(new ParticipantProxyData(dp_it->second->participant_data()));
-                }
-            }
-            if (proxy_snapshot)
-            {
-                unmatch_builtin_endpoints(*proxy_snapshot);
-
-                auto* edp = participant_->pdp()->get_edp();
-                if (edp != nullptr)
-                {
-                    std::vector<GUID_t> remote_readers, remote_writers;
-                    {
-                        shared_lock<shared_mutex> sl(mutex_);
-                        for (auto& wh : writer_handles_)
-                        {
-                            for (auto& ar : wh.second.associated_readers)
-                            {
-                                if (ar.first.guidPrefix == remote_guid.guidPrefix)
-                                {
-                                    remote_readers.push_back(ar.first);
-                                }
-                            }
-                        }
-                        for (auto& rh : reader_handles_)
-                        {
-                            for (auto& aw : rh.second.associated_writers)
-                            {
-                                if (aw.first.guidPrefix == remote_guid.guidPrefix)
-                                {
-                                    remote_writers.push_back(aw.first);
-                                }
-                            }
-                        }
-                    }
-                    for (const GUID_t& reader_guid : remote_readers)
-                    {
-                        edp->unpairReaderProxy(remote_guid, reader_guid);
-                    }
-                    for (const GUID_t& writer_guid : remote_writers)
-                    {
-                        edp->unpairWriterProxy(remote_guid, writer_guid, false);
-                    }
-                }
-            }
-
-            SecurityException remote_exception;
-            if (!remove_participant_unlocked(remote_guid, remote_exception))
-            {
-                EPROSIMA_LOG_ERROR(SECURITY, "Error tearing down remote " << remote_guid
-                                                                          << " during local expiry: "
-                                                                          << remote_exception.what());
-                if (teardown_ok)
-                {
-                    // Preserve the first failure as the primary exception.
-                    exception = remote_exception;
-                    teardown_ok = false;
-                }
-            }
-        }
-
-        // Return the local participant crypto handle and permissions handle.
-        {
-            std::lock_guard<shared_mutex> _(mutex_);
-
-            writer_handles_.clear();
-            reader_handles_.clear();
-
-            SecurityException local_exception;
-
-            if (local_participant_crypto_handle_ && crypto_plugin_ != nullptr)
-            {
-                if (!crypto_plugin_->cryptokeyfactory()->unregister_participant(
-                            local_participant_crypto_handle_, local_exception))
-                {
-                    EPROSIMA_LOG_ERROR(SECURITY, "Failed to unregister local participant crypto: "
-                            << local_exception.what());
-                    if (teardown_ok)
-                    {
-                        exception = local_exception;
-                        teardown_ok = false;
-                    }
-                }
-                local_participant_crypto_handle_ = nullptr;
-            }
-
-            if (local_permissions_handle_ != nullptr && access_plugin_ != nullptr)
-            {
-                if (!access_plugin_->return_permissions_handle(local_permissions_handle_, local_exception))
-                {
-                    EPROSIMA_LOG_ERROR(SECURITY, "Failed to return local permissions handle: "
-                            << local_exception.what());
-                    if (teardown_ok)
-                    {
-                        exception = local_exception;
-                        teardown_ok = false;
-                    }
-                }
-                local_permissions_handle_ = nullptr;
-            }
-
-            if (local_identity_handle_ != nullptr)
-            {
-                if (!plugin.return_identity_handle(local_identity_handle_, local_exception))
-                {
-                    EPROSIMA_LOG_ERROR(SECURITY, "Failed to return local identity handle: "
-                            << local_exception.what());
-                    if (teardown_ok)
-                    {
-                        exception = local_exception;
-                        teardown_ok = false;
-                    }
-                }
-                local_identity_handle_ = nullptr;
-            }
-        }
-
-        if (participant_->getListener() != nullptr)
-        {
-            {
-                ParticipantAuthenticationInfo info;
-                info.status = ParticipantAuthenticationInfo::UNAUTHORIZED_PARTICIPANT;
-                info.guid = participant_->getGuid();
-                participant_->getListener()->onParticipantAuthentication(
-                    participant_->getUserRTPSParticipant(), std::move(info));
-            }
-
-            for (const GUID_t& remote_guid : remote_guids)
-            {
-                ParticipantAuthenticationInfo info;
-                info.status = ParticipantAuthenticationInfo::UNAUTHORIZED_PARTICIPANT;
-                info.guid = remote_guid;
-                participant_->getListener()->onParticipantAuthentication(
-                    participant_->getUserRTPSParticipant(), std::move(info));
-            }
-        }
-
-        if (!teardown_ok)
-        {
-            return false;
         }
     }
-    else
-    {
-        GUID_t revoked_guid = plugin.get_participant_guid(handle);
 
-        if (revoked_guid == GUID_t::unknown())
+    if (revoked_guid == GUID_t::unknown())
+    {
+        return true;
+    }
+
+    return revoke_remote_participant(revoked_guid, exception);
+}
+
+bool SecurityManager::revoke_local_participant(
+        SecurityException& exception)
+{
+    if (local_revoked_.exchange(true))
+    {
+        return true;
+    }
+
+    std::vector<GUID_t> remote_guids;
+    {
+        shared_lock<shared_mutex> sl(mutex_);
+        remote_guids.reserve(discovered_participants_.size());
+        for (auto& dp_it : discovered_participants_)
         {
-            EPROSIMA_LOG_ERROR(SECURITY, "on_revoke_identity: cannot resolve GUID from handle.");
-            exception = SecurityException("Cannot resolve participant GUID from revoked handle");
-            return false;
+            remote_guids.push_back(dp_it.first);
+        }
+    }
+
+    bool teardown_ok = true;
+    for (const GUID_t& remote_guid : remote_guids)
+    {
+        std::unique_ptr<ParticipantProxyData> proxy_snapshot;
+        {
+            shared_lock<shared_mutex> sl(mutex_);
+            auto dp_it = discovered_participants_.find(remote_guid);
+            if (dp_it != discovered_participants_.end())
+            {
+                proxy_snapshot.reset(new ParticipantProxyData(dp_it->second->participant_data()));
+            }
+        }
+        if (proxy_snapshot)
+        {
+            unmatch_builtin_endpoints(*proxy_snapshot);
+
+            auto* edp = participant_->pdp()->get_edp();
+            if (edp != nullptr)
+            {
+                std::vector<GUID_t> remote_readers, remote_writers;
+                {
+                    shared_lock<shared_mutex> sl(mutex_);
+                    for (auto& wh : writer_handles_)
+                    {
+                        for (auto& ar : wh.second.associated_readers)
+                        {
+                            if (ar.first.guidPrefix == remote_guid.guidPrefix)
+                            {
+                                remote_readers.push_back(ar.first);
+                            }
+                        }
+                    }
+                    for (auto& rh : reader_handles_)
+                    {
+                        for (auto& aw : rh.second.associated_writers)
+                        {
+                            if (aw.first.guidPrefix == remote_guid.guidPrefix)
+                            {
+                                remote_writers.push_back(aw.first);
+                            }
+                        }
+                    }
+                }
+                for (const GUID_t& reader_guid : remote_readers)
+                {
+                    edp->unpairReaderProxy(remote_guid, reader_guid);
+                }
+                for (const GUID_t& writer_guid : remote_writers)
+                {
+                    edp->unpairWriterProxy(remote_guid, writer_guid, false);
+                }
+
+                // Builtin discovery endpoints too, while their crypto is still registered
+                edp->removeRemoteEndpoints(proxy_snapshot.get());
+            }
+
+            auto* wlp = participant_->wlp();
+            if (wlp != nullptr)
+            {
+                wlp->removeRemoteEndpoints(proxy_snapshot.get());
+            }
+
+            participant_->pdp()->removeRemoteEndpoints(proxy_snapshot.get());
         }
 
-        return revoke_remote_participant(revoked_guid, exception);
+        SecurityException remote_exception;
+        if (!remove_participant_unlocked(remote_guid, remote_exception))
+        {
+            EPROSIMA_LOG_ERROR(SECURITY, "Error tearing down remote " << remote_guid
+                                                                      << " during local expiry: "
+                                                                      << remote_exception.what());
+            if (teardown_ok)
+            {
+                // Preserve the first failure as the primary exception.
+                exception = remote_exception;
+                teardown_ok = false;
+            }
+        }
+    }
+
+    // Local handles are kept until destroy, other threads may still be using them
+    {
+        std::lock_guard<shared_mutex> _(mutex_);
+
+        writer_handles_.clear();
+        reader_handles_.clear();
+    }
+
+    if (participant_->getListener() != nullptr)
+    {
+        {
+            ParticipantAuthenticationInfo info;
+            info.status = ParticipantAuthenticationInfo::UNAUTHORIZED_PARTICIPANT;
+            info.guid = participant_->getGuid();
+            participant_->getListener()->onParticipantAuthentication(
+                participant_->getUserRTPSParticipant(), std::move(info));
+        }
+
+        for (const GUID_t& remote_guid : remote_guids)
+        {
+            ParticipantAuthenticationInfo info;
+            info.status = ParticipantAuthenticationInfo::UNAUTHORIZED_PARTICIPANT;
+            info.guid = remote_guid;
+            participant_->getListener()->onParticipantAuthentication(
+                participant_->getUserRTPSParticipant(), std::move(info));
+        }
+    }
+
+    if (!teardown_ok)
+    {
+        return false;
     }
 
     return true;
@@ -4703,7 +4893,7 @@ bool SecurityManager::revoke_remote_participant(
     }
 
     EPROSIMA_LOG_WARNING(SECURITY, "Remote participant " << remote_guid
-                                                         << " identity revoked. Terminating communications.");
+                                                         << " revoked. Terminating communications.");
 
     {
         std::unique_ptr<ParticipantProxyData> proxy_snapshot;
@@ -4754,7 +4944,18 @@ bool SecurityManager::revoke_remote_participant(
                 {
                     edp->unpairWriterProxy(remote_guid, writer_guid, false);
                 }
+
+                // Builtin discovery endpoints too, while their crypto is still registered
+                edp->removeRemoteEndpoints(proxy_snapshot.get());
             }
+
+            auto* wlp = participant_->wlp();
+            if (wlp != nullptr)
+            {
+                wlp->removeRemoteEndpoints(proxy_snapshot.get());
+            }
+
+            participant_->pdp()->removeRemoteEndpoints(proxy_snapshot.get());
         }
     }
 
@@ -5080,6 +5281,14 @@ void SecurityManager::on_writer_change_received_by_all(
     {
         participant_volatile_message_secure_writer_history_->remove_change(change);
     }
+}
+
+bool SecurityManager::is_relevant(
+        const CacheChange_t& change,
+        const GUID_t& reader_guid) const
+{
+    const GUID_t destination = iHandle2GUID(change.instanceHandle);
+    return destination == GUID_t::unknown() || destination.guidPrefix == reader_guid.guidPrefix;
 }
 
 } // namespace rtps
