@@ -307,7 +307,16 @@ ReturnCode_t DDSFilterFactory::convert_tree<DDSFilterPredicate>(
             ret = transform_enums(left, node.left().type_id, right, node.right().type_id);
             if (RETCODE_OK == ret)
             {
-                condition.reset(new DDSFilterPredicate(get_predicate_op(node), left, right));
+                std::unique_ptr<DDSFilterPredicate> predicate(
+                    new DDSFilterPredicate(get_predicate_op(node), left, right));
+                if (!predicate->is_valid())
+                {
+                    ret = RETCODE_BAD_PARAMETER;
+                }
+                else
+                {
+                    condition = std::move(predicate);
+                }
             }
         }
     }
@@ -533,7 +542,10 @@ ReturnCode_t DDSFilterFactory::create_content_filter(
                     {
                         while (n < n_params)
                         {
-                            expr->parameters[n]->copy_from(old_values[n], true);
+                            if (expr->parameters[n])
+                            {
+                                expr->parameters[n]->copy_from(old_values[n], true);
+                            }
                             ++n;
                         }
                     }
