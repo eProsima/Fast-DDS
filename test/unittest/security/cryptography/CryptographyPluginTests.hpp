@@ -2259,4 +2259,207 @@ TEST_F(CryptographyPluginTest, transform_preprocess_secure_submessage)
     access_plugin.return_permissions_handle(&perm_handle, exception);
 }
 
+TEST_F(CryptographyPluginTest, factory_ReceiverSpecificKeySizeMatchesKeysize)
+{
+    using namespace eprosima::fastdds::rtps::security;
+
+    auto is_nonzero_range = [](const std::array<uint8_t, 32>& key, size_t begin, size_t end)
+            {
+                return std::any_of(key.begin() + begin, key.begin() + end, [](uint8_t byte)
+                               {
+                                   return byte != 0;
+                               });
+            };
+
+    struct Case
+    {
+        bool use_256_bits;
+        bool encrypted;
+    };
+
+    const Case cases[] = {
+        {true, true},
+        {true, false},
+        {false, true},
+        {false, false},
+    };
+
+    for (const Case& test_case : cases)
+    {
+        SCOPED_TRACE(std::string(test_case.use_256_bits ? "AES-256 " : "AES-128 ") +
+                (test_case.encrypted ? "GCM" : "GMAC"));
+
+        SecurityException exception;
+
+        PKIIdentityHandle& i_handle =
+                PKIIdentityHandle::narrow(*auth_plugin.get_identity_handle(exception));
+        AccessPermissionsHandle& perm_handle =
+                AccessPermissionsHandle::narrow(*access_plugin.get_permissions_handle(exception));
+
+        eprosima::fastdds::rtps::PropertySeq prop_handle;
+        if (!test_case.use_256_bits)
+        {
+            prop_handle.push_back(eprosima::fastdds::rtps::Property("dds.sec.crypto.keysize", "128"));
+        }
+
+        ParticipantSecurityAttributes part_sec_attr;
+        part_sec_attr.is_rtps_protected = true;
+        part_sec_attr.plugin_participant_attributes =
+                PLUGIN_PARTICIPANT_SECURITY_ATTRIBUTES_FLAG_IS_RTPS_ORIGIN_AUTHENTICATED |
+                (test_case.encrypted ? PLUGIN_PARTICIPANT_SECURITY_ATTRIBUTES_FLAG_IS_RTPS_ENCRYPTED : 0);
+
+        EndpointSecurityAttributes sec_attrs;
+        sec_attrs.is_submessage_protected = true;
+        sec_attrs.is_payload_protected = false;
+        sec_attrs.is_key_protected = false;
+        sec_attrs.plugin_endpoint_attributes =
+                PLUGIN_ENDPOINT_SECURITY_ATTRIBUTES_FLAG_IS_SUBMESSAGE_ORIGIN_AUTHENTICATED |
+                (test_case.encrypted ? PLUGIN_ENDPOINT_SECURITY_ATTRIBUTES_FLAG_IS_SUBMESSAGE_ENCRYPTED : 0);
+
+        std::shared_ptr<ParticipantCryptoHandle> participant_A =
+                CryptoPlugin->keyfactory()->register_local_participant(
+            i_handle, perm_handle, prop_handle, part_sec_attr, exception);
+        std::shared_ptr<ParticipantCryptoHandle> participant_B =
+                CryptoPlugin->keyfactory()->register_local_participant(
+            i_handle, perm_handle, prop_handle, part_sec_attr, exception);
+        ASSERT_NE(participant_A, nullptr);
+        ASSERT_NE(participant_B, nullptr);
+
+        DatareaderCryptoHandle* reader =
+                CryptoPlugin->keyfactory()->register_local_datareader(
+            *participant_A, prop_handle, sec_attrs, exception);
+        DatawriterCryptoHandle* writer =
+                CryptoPlugin->keyfactory()->register_local_datawriter(
+            *participant_B, prop_handle, sec_attrs, exception);
+        ASSERT_NE(reader, nullptr);
+        ASSERT_NE(writer, nullptr);
+
+        std::shared_ptr<SecretHandle> secret =
+                auth_plugin.get_shared_secret(SharedSecretHandle::nil_handle, exception);
+        std::shared_ptr<SharedSecretHandle> shared_secret =
+                std::dynamic_pointer_cast<SharedSecretHandle>(secret);
+        ASSERT_NE(shared_secret, nullptr);
+
+        std::vector<uint8_t> dummy_data(32), challenge_1(32), challenge_2(32);
+        SharedSecret::BinaryData binary_data;
+        RAND_bytes(challenge_1.data(), 32);
+        binary_data.name("Challenge1");
+        binary_data.value(challenge_1);
+        (*shared_secret)->data_.push_back(binary_data);
+
+        RAND_bytes(challenge_2.data(), 32);
+        binary_data.name("Challenge2");
+        binary_data.value(challenge_2);
+        (*shared_secret)->data_.push_back(binary_data);
+
+        RAND_bytes(dummy_data.data(), 32);
+        binary_data.name("SharedSecret");
+        binary_data.value(dummy_data);
+        (*shared_secret)->data_.push_back(binary_data);
+
+        std::shared_ptr<ParticipantCryptoHandle> participant_A_remote =
+                CryptoPlugin->keyfactory()->register_matched_remote_participant(
+            *participant_A, i_handle, perm_handle, *shared_secret, exception);
+        std::shared_ptr<ParticipantCryptoHandle> participant_B_remote =
+                CryptoPlugin->keyfactory()->register_matched_remote_participant(
+            *participant_B, i_handle, perm_handle, *shared_secret, exception);
+        ASSERT_NE(participant_A_remote, nullptr);
+        ASSERT_NE(participant_B_remote, nullptr);
+
+        DatareaderCryptoHandle* remote_reader =
+                CryptoPlugin->keyfactory()->register_matched_remote_datareader(
+            *writer, *participant_B_remote, *shared_secret, false, exception);
+        DatawriterCryptoHandle* remote_writer =
+                CryptoPlugin->keyfactory()->register_matched_remote_datawriter(
+            *reader, *participant_A_remote, *shared_secret, exception);
+        ASSERT_NE(remote_reader, nullptr);
+        ASSERT_NE(remote_writer, nullptr);
+
+        const AESGCMGMAC_ParticipantCryptoHandle& rp_A =
+                AESGCMGMAC_ParticipantCryptoHandle::narrow(*participant_A_remote);
+        const AESGCMGMAC_WriterCryptoHandle& writer_h =
+                AESGCMGMAC_WriterCryptoHandle::narrow(*writer);
+        const AESGCMGMAC_ReaderCryptoHandle& reader_h =
+                AESGCMGMAC_ReaderCryptoHandle::narrow(*reader);
+        const AESGCMGMAC_ReaderCryptoHandle& rr_h =
+                AESGCMGMAC_ReaderCryptoHandle::narrow(*remote_reader);
+        const AESGCMGMAC_WriterCryptoHandle& rw_h =
+                AESGCMGMAC_WriterCryptoHandle::narrow(*remote_writer);
+
+        ASSERT_EQ(rp_A->Participant2ParticipantKeyMaterial.size(), 1u);
+        ASSERT_EQ(rr_h->Remote2EntityKeyMaterial.size(), 1u);
+        ASSERT_EQ(writer_h->Entity2RemoteKeyMaterial.size(), 1u);
+        ASSERT_EQ(rw_h->Remote2EntityKeyMaterial.size(), 1u);
+        ASSERT_EQ(reader_h->Entity2RemoteKeyMaterial.size(), 1u);
+
+        const auto part_key = rp_A->Participant2ParticipantKeyMaterial.at(0).master_receiver_specific_key;
+        const auto reader_key = rr_h->Remote2EntityKeyMaterial.at(0).master_receiver_specific_key;
+        const auto writer_key = rw_h->Remote2EntityKeyMaterial.at(0).master_receiver_specific_key;
+
+        EXPECT_EQ(reader_key, writer_h->Entity2RemoteKeyMaterial.at(0).master_receiver_specific_key);
+        EXPECT_EQ(writer_key, reader_h->Entity2RemoteKeyMaterial.at(0).master_receiver_specific_key);
+
+        EXPECT_TRUE(is_nonzero_range(part_key, 0, 16));
+        EXPECT_TRUE(is_nonzero_range(reader_key, 0, 16));
+        EXPECT_TRUE(is_nonzero_range(writer_key, 0, 16));
+
+        if (test_case.use_256_bits)
+        {
+            EXPECT_TRUE(is_nonzero_range(part_key, 16, 32));
+            EXPECT_TRUE(is_nonzero_range(reader_key, 16, 32));
+            EXPECT_TRUE(is_nonzero_range(writer_key, 16, 32));
+        }
+        else
+        {
+            EXPECT_FALSE(is_nonzero_range(part_key, 16, 32));
+            EXPECT_FALSE(is_nonzero_range(reader_key, 16, 32));
+            EXPECT_FALSE(is_nonzero_range(writer_key, 16, 32));
+        }
+
+        ParticipantCryptoTokenSeq part_A_tokens, part_B_tokens;
+        ASSERT_TRUE(CryptoPlugin->keyexchange()->create_local_participant_crypto_tokens(
+                    part_A_tokens, *participant_A, *participant_A_remote, exception));
+        ASSERT_TRUE(CryptoPlugin->keyexchange()->create_local_participant_crypto_tokens(
+                    part_B_tokens, *participant_B, *participant_B_remote, exception));
+        ASSERT_TRUE(CryptoPlugin->keyexchange()->set_remote_participant_crypto_tokens(
+                    *participant_A, *participant_A_remote, part_B_tokens, exception));
+        ASSERT_TRUE(CryptoPlugin->keyexchange()->set_remote_participant_crypto_tokens(
+                    *participant_B, *participant_B_remote, part_A_tokens, exception));
+
+        DatawriterCryptoTokenSeq writer_tokens;
+        DatareaderCryptoTokenSeq reader_tokens;
+        ASSERT_TRUE(CryptoPlugin->keyexchange()->create_local_datawriter_crypto_tokens(
+                    writer_tokens, *writer, *remote_reader, exception));
+        ASSERT_TRUE(CryptoPlugin->keyexchange()->create_local_datareader_crypto_tokens(
+                    reader_tokens, *reader, *remote_writer, exception));
+        ASSERT_TRUE(CryptoPlugin->keyexchange()->set_remote_datareader_crypto_tokens(
+                    *writer, *remote_reader, reader_tokens, exception));
+        ASSERT_TRUE(CryptoPlugin->keyexchange()->set_remote_datawriter_crypto_tokens(
+                    *reader, *remote_writer, writer_tokens, exception));
+
+        const AESGCMGMAC_ParticipantCryptoHandle& rp_B =
+                AESGCMGMAC_ParticipantCryptoHandle::narrow(*participant_B_remote);
+        ASSERT_EQ(rp_B->RemoteParticipant2ParticipantKeyMaterial.size(), 1u);
+        EXPECT_EQ(rp_B->RemoteParticipant2ParticipantKeyMaterial.at(0).master_receiver_specific_key, part_key);
+
+        ASSERT_EQ(reader_h->Remote2EntityKeyMaterial.size(), 1u);
+        ASSERT_EQ(writer_h->Remote2EntityKeyMaterial.size(), 1u);
+        EXPECT_EQ(reader_h->Remote2EntityKeyMaterial.at(0).master_receiver_specific_key, reader_key);
+        EXPECT_EQ(writer_h->Remote2EntityKeyMaterial.at(0).master_receiver_specific_key, writer_key);
+
+        EXPECT_TRUE(CryptoPlugin->keyfactory()->unregister_datawriter(writer, exception));
+        EXPECT_TRUE(CryptoPlugin->keyfactory()->unregister_datawriter(remote_writer, exception));
+        EXPECT_TRUE(CryptoPlugin->keyfactory()->unregister_datareader(reader, exception));
+        EXPECT_TRUE(CryptoPlugin->keyfactory()->unregister_datareader(remote_reader, exception));
+        EXPECT_TRUE(CryptoPlugin->keyfactory()->unregister_participant(participant_A, exception));
+        EXPECT_TRUE(CryptoPlugin->keyfactory()->unregister_participant(participant_B, exception));
+        EXPECT_TRUE(CryptoPlugin->keyfactory()->unregister_participant(participant_A_remote, exception));
+        EXPECT_TRUE(CryptoPlugin->keyfactory()->unregister_participant(participant_B_remote, exception));
+
+        auth_plugin.return_sharedsecret_handle(secret, exception);
+        auth_plugin.return_identity_handle(&i_handle, exception);
+        access_plugin.return_permissions_handle(&perm_handle, exception);
+    }
+}
+
 #endif // ifndef _UNITTEST_SECURITY_CRYPTOGRAPHY_CRYPTOGRAPHYPLUGINTESTS_HPP_
