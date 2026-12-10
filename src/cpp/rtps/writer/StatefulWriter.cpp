@@ -31,7 +31,6 @@
 #include <fastdds/rtps/history/WriterHistory.hpp>
 #include <fastdds/rtps/interfaces/IReaderDataFilter.hpp>
 #include <rtps/messages/RTPSMessageCreator.hpp>
-#include <fastdds/rtps/participant/RTPSParticipant.hpp>
 #include <fastdds/rtps/reader/ReaderDiscoveryStatus.hpp>
 #include <fastdds/rtps/reader/RTPSReader.hpp>
 #include <fastdds/rtps/writer/WriterListener.hpp>
@@ -1518,18 +1517,16 @@ void StatefulWriter::check_acked_status()
             if ((listener_ != nullptr) && (min_low_mark >= get_seq_num_min()))
             {
                 // We will inform backwards about the changes received by all readers, starting
-                // on min_low_mark down until next_all_acked_notify_sequence_. This way we can
-                // safely proceed with the traversal, in case a change is removed from the history
-                // inside the callback
+                // on min_low_mark down until next_all_acked_notify_sequence_.
+                auto seq_less = [](
+                    const CacheChange_t* change,
+                    const SequenceNumber_t& sequence)
+                        {
+                            return change->sequenceNumber < sequence;
+                        };
                 History::iterator history_end = history_->changesEnd();
                 History::iterator cit =
-                        std::lower_bound(history_->changesBegin(), history_end, min_low_mark,
-                                [](
-                                    const CacheChange_t* change,
-                                    const SequenceNumber_t& seq)
-                                {
-                                    return change->sequenceNumber < seq;
-                                });
+                        std::lower_bound(history_->changesBegin(), history_end, min_low_mark, seq_less);
                 if (cit != history_end && (*cit)->sequenceNumber == min_low_mark)
                 {
                     ++cit;
@@ -1552,14 +1549,38 @@ void StatefulWriter::check_acked_status()
                         break;
                     }
 
-                    // Change iterator before it possibly becomes invalidated
-                    if (cit != history_->changesBegin())
+                    // Notify reception of change. The callback may remove changes from the history: the notified
+                    // one (VOLATILE writers), but also older ones (keyed writers remove all the changes of an
+                    // instance once its unregistration is acknowledged), so any iterator may become invalidated.
+                    // Thus, keep the position of the notified change instead.
+                    std::size_t pos = static_cast<std::size_t>(std::distance(history_->changesBegin(), cit));
+                    listener_->on_writer_change_received_by_all(this, change);
+
+                    // Stop if there is no change before the notified one
+                    if (0 == pos)
                     {
-                        --cit;
+                        break;
                     }
 
-                    // Notify reception of change (may remove that change on VOLATILE writers)
-                    listener_->on_writer_change_received_by_all(this, change);
+                    // As changes are only added at the end of the history, the change at the previous position is
+                    // older than the notified one only if neither it nor any change before it has been removed. In
+                    // that case, it is the change immediately before the notified one. Otherwise, look for it.
+                    --pos;
+                    std::size_t history_size =
+                            static_cast<std::size_t>(std::distance(history_->changesBegin(), history_->changesEnd()));
+                    if ((pos < history_size) && ((*(history_->changesBegin() + pos))->sequenceNumber < seq))
+                    {
+                        cit = history_->changesBegin() + pos;
+                    }
+                    else
+                    {
+                        cit = std::lower_bound(history_->changesBegin(), history_->changesEnd(), seq, seq_less);
+                        if (cit == history_->changesBegin())
+                        {
+                            break;
+                        }
+                        --cit;
+                    }
 
                     // Stop if we got to either next_all_acked_notify_sequence_ or the first change
                 }

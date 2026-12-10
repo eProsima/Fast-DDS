@@ -20,6 +20,7 @@
 
 #include <cassert>
 #include <chrono>
+#include <limits>
 #include <mutex>
 #include <thread>
 
@@ -88,7 +89,80 @@ static CacheChange_t* create_change_for_message(
     uint32_t cdr_size = static_cast<uint32_t>(ParticipantGenericMessageHelper::serialized_size(message));
     cdr_size += (4 - (cdr_size % 4)) & (4 - 1); // Align to 4 bytes
     cdr_size += 4; // Encapsulation
-    return history->create_change(cdr_size, ALIVE, c_InstanceHandle_Unknown);
+    return history->create_change(cdr_size, ALIVE, InstanceHandle_t(message.destination_participant_key()));
+}
+
+using PendingMessages = std::map<std::pair<GUID_t, GUID_t>, DataHolderSeq>;
+
+// Remote endpoints per participant whose tokens may wait for discovery when no allocation limit is configured.
+constexpr std::size_t DEFAULT_MAX_PENDING_REMOTE_ENDPOINTS = 64;
+
+static std::size_t pending_endpoints_limit(
+        std::size_t configured)
+{
+    return (std::numeric_limits<std::size_t>::max dummy_avoid_winmax () == configured) ?
+           DEFAULT_MAX_PENDING_REMOTE_ENDPOINTS : configured;
+}
+
+static PendingMessages::iterator first_pending_message_from(
+        PendingMessages& pending,
+        const GuidPrefix_t& remote_prefix)
+{
+    return pending.lower_bound({GUID_t(remote_prefix, c_EntityId_Unknown), GUID_t::unknown()});
+}
+
+static bool has_room_for_pending_message(
+        PendingMessages& pending,
+        const GUID_t& remote_endpoint,
+        std::size_t max_remote_endpoints)
+{
+    std::size_t remote_endpoints = 0;
+    GUID_t last_remote_endpoint;
+
+    for (auto it = first_pending_message_from(pending, remote_endpoint.guidPrefix);
+            it != pending.end() && it->first.first.guidPrefix == remote_endpoint.guidPrefix; ++it)
+    {
+        if (it->first.first == remote_endpoint)
+        {
+            return true;
+        }
+
+        if (it->first.first != last_remote_endpoint)
+        {
+            last_remote_endpoint = it->first.first;
+            ++remote_endpoints;
+        }
+    }
+
+    return remote_endpoints < max_remote_endpoints;
+}
+
+static void erase_pending_messages_from(
+        PendingMessages& pending,
+        const GuidPrefix_t& remote_prefix)
+{
+    auto it = first_pending_message_from(pending, remote_prefix);
+    while (it != pending.end() && it->first.first.guidPrefix == remote_prefix)
+    {
+        it = pending.erase(it);
+    }
+}
+
+static void erase_pending_messages_to(
+        PendingMessages& pending,
+        const GUID_t& local_endpoint)
+{
+    for (auto it = pending.begin(); it != pending.end();)
+    {
+        if (it->first.second == local_endpoint)
+        {
+            it = pending.erase(it);
+        }
+        else
+        {
+            ++it;
+        }
+    }
 }
 
 SecurityManager::SecurityManager(
@@ -101,6 +175,8 @@ SecurityManager::SecurityManager(
     , factory_(plugin_factory)
     , domain_id_(0)
     , max_discovered_participants_(pattr.allocation.participants.maximum)
+    , max_remote_writers_(pending_endpoints_limit(pattr.allocation.writers.maximum))
+    , max_remote_readers_(pending_endpoints_limit(pattr.allocation.readers.maximum))
     , auth_last_sequence_number_(1)
     , crypto_last_sequence_number_(1)
     , temp_reader_proxies_({
@@ -921,6 +997,11 @@ bool SecurityManager::remove_participant_unlocked(
             }
         }
 
+        remote_participant_pending_messages_.erase(remote_guid);
+        erase_pending_messages_from(remote_writer_pending_messages_, remote_guid.guidPrefix);
+        erase_pending_messages_from(remote_reader_pending_messages_, remote_guid.guidPrefix);
+        pending_messages_limit_warned_.erase(remote_guid.guidPrefix);
+
         discovered_participants_.erase(remote_guid);
     }
 
@@ -1422,6 +1503,10 @@ bool SecurityManager::create_participant_volatile_message_secure_writer()
     {
         participant_->set_endpoint_rtps_protection_supports(wout, false);
         participant_volatile_message_secure_writer_ = dynamic_cast<StatefulWriter*>(wout);
+        {
+            std::lock_guard<RecursiveTimedMutex> guard(wout->getMutex());
+            wout->reader_data_filter(this);
+        }
         return true;
     }
 
@@ -1856,6 +1941,12 @@ void SecurityManager::process_participant_volatile_message_secure(
         return;
     }
 
+    if (message.message_identity().source_guid().guidPrefix != change->writerGUID.guidPrefix)
+    {
+        EPROSIMA_LOG_INFO(SECURITY, "Bad ParticipantGenericMessage. message_identity.source_guid is not the sender");
+        return;
+    }
+
     if (message.message_class_id().compare(GMCLASSID_SECURITY_PARTICIPANT_CRYPTO_TOKENS) == 0)
     {
         if (message.message_identity().source_guid() == GUID_t::unknown())
@@ -1936,11 +2027,6 @@ void SecurityManager::process_participant_volatile_message_secure(
                 }
             }
         }
-        else
-        {
-            std::lock_guard<shared_mutex> _(mutex_);
-            remote_participant_pending_messages_.emplace(remote_participant_key, std::move(message.message_data()));
-        }
 
         if (remote_participant_info)
         {
@@ -1968,6 +2054,11 @@ void SecurityManager::process_participant_volatile_message_secure(
         if (message.source_endpoint_key() == GUID_t::unknown())
         {
             EPROSIMA_LOG_INFO(SECURITY, "Bad ParticipantGenericMessage. source_endpoint_key is GUID_t::unknown()");
+            return;
+        }
+        if (message.source_endpoint_key().guidPrefix != change->writerGUID.guidPrefix)
+        {
+            EPROSIMA_LOG_INFO(SECURITY, "Bad ParticipantGenericMessage. source_endpoint_key is not from the sender");
             return;
         }
 
@@ -2003,11 +2094,24 @@ void SecurityManager::process_participant_volatile_message_secure(
                                 << message.source_endpoint_key() << ") - (" << exception.what() << ")");
                     }
                 }
-                else
+                else if (discovered_participants_.end() == discovered_participants_.find(
+                            GUID_t(change->writerGUID.guidPrefix, c_EntityId_RTPSParticipant)))
+                {
+                    EPROSIMA_LOG_INFO(SECURITY, "Discarding reader crypto tokens from participant no longer discovered "
+                            << change->writerGUID.guidPrefix);
+                }
+                else if (has_room_for_pending_message(remote_reader_pending_messages_,
+                        message.source_endpoint_key(), max_remote_readers_))
                 {
                     remote_reader_pending_messages_.emplace(std::make_pair(message.source_endpoint_key(),
                             message.destination_endpoint_key()),
                             std::move(message.message_data()));
+                }
+                else if (pending_messages_limit_warned_.insert(message.source_endpoint_key().guidPrefix).second)
+                {
+                    EPROSIMA_LOG_WARNING(SECURITY, "Discarding reader crypto tokens from participant "
+                            << message.source_endpoint_key().guidPrefix
+                            << ". Too many remote readers pending discovery");
                 }
             }
             else
@@ -2047,6 +2151,11 @@ void SecurityManager::process_participant_volatile_message_secure(
             EPROSIMA_LOG_INFO(SECURITY, "Bad ParticipantGenericMessage. source_endpoint_key is GUID_t::unknown()");
             return;
         }
+        if (message.source_endpoint_key().guidPrefix != change->writerGUID.guidPrefix)
+        {
+            EPROSIMA_LOG_INFO(SECURITY, "Bad ParticipantGenericMessage. source_endpoint_key is not from the sender");
+            return;
+        }
 
         // Search remote writer handle.
         GUID_t reader_guid;
@@ -2079,11 +2188,24 @@ void SecurityManager::process_participant_volatile_message_secure(
                                 << message.source_endpoint_key() << ") - (" << exception.what() << ")");
                     }
                 }
-                else
+                else if (discovered_participants_.end() == discovered_participants_.find(
+                            GUID_t(change->writerGUID.guidPrefix, c_EntityId_RTPSParticipant)))
+                {
+                    EPROSIMA_LOG_INFO(SECURITY, "Discarding writer crypto tokens from participant no longer discovered "
+                            << change->writerGUID.guidPrefix);
+                }
+                else if (has_room_for_pending_message(remote_writer_pending_messages_,
+                        message.source_endpoint_key(), max_remote_writers_))
                 {
                     remote_writer_pending_messages_.emplace(std::make_pair(message.source_endpoint_key(),
                             message.destination_endpoint_key()),
                             std::move(message.message_data()));
+                }
+                else if (pending_messages_limit_warned_.insert(message.source_endpoint_key().guidPrefix).second)
+                {
+                    EPROSIMA_LOG_WARNING(SECURITY, "Discarding writer crypto tokens from participant "
+                            << message.source_endpoint_key().guidPrefix
+                            << ". Too many remote writers pending discovery");
                 }
             }
             else
@@ -2833,6 +2955,7 @@ bool SecurityManager::unregister_local_writer(
         crypto_plugin_->cryptokeyfactory()->unregister_datawriter(local_writer->second.writer_handle,
                 exception);
         writer_handles_.erase(local_writer);
+        erase_pending_messages_to(remote_reader_pending_messages_, writer_guid);
 
         return true;
     }
@@ -3019,6 +3142,7 @@ bool SecurityManager::unregister_local_reader(
 
         crypto_plugin_->cryptokeyfactory()->unregister_datareader(local_reader->second.reader_handle, exception);
         reader_handles_.erase(local_reader);
+        erase_pending_messages_to(remote_writer_pending_messages_, reader_guid);
 
         return true;
     }
@@ -5157,6 +5281,14 @@ void SecurityManager::on_writer_change_received_by_all(
     {
         participant_volatile_message_secure_writer_history_->remove_change(change);
     }
+}
+
+bool SecurityManager::is_relevant(
+        const CacheChange_t& change,
+        const GUID_t& reader_guid) const
+{
+    const GUID_t destination = iHandle2GUID(change.instanceHandle);
+    return destination == GUID_t::unknown() || destination.guidPrefix == reader_guid.guidPrefix;
 }
 
 } // namespace rtps
