@@ -140,8 +140,11 @@ public:
      * Mark that this value should be handled as a regular expression.
      *
      * @param [in] is_like_operand  Whether this value is used on a LIKE or MATCH operation.
+     *
+     * @return false if the current value cannot be used as the pattern of the operation
+     *         (e.g. an invalid MATCH regular expression), true otherwise.
      */
-    void as_regular_expression(
+    bool as_regular_expression(
             bool is_like_operand);
 
     /**
@@ -187,6 +190,16 @@ public:
         return compare(*this, other) >= 0;
     }
 
+    /**
+     * Check whether this value matches the pattern held by another value.
+     * The pattern is evaluated as a LIKE wildcard pattern or as a MATCH regular expression,
+     * depending on how @c other was configured with as_regular_expression.
+     *
+     * @param [in] other  The DDSFilterValue holding the pattern.
+     *
+     * @return true if this value matches the pattern, false otherwise (including when the
+     *         pattern is not a valid regular expression).
+     */
     bool is_like(
             const DDSFilterValue& other) const noexcept;
     ///@}
@@ -207,8 +220,12 @@ protected:
     /**
      * Called when the value of this DDSFilterValue has changed.
      * Will regenerate the regular expression object if as_regular_expression was called.
+     *
+     * @return false if the new value cannot be used as the pattern of a LIKE or MATCH operation
+     *         (i.e. it is not a character or string, or it is not a valid MATCH regular expression),
+     *         true otherwise.
      */
-    void value_has_changed();
+    bool value_has_changed();
 
 private:
 

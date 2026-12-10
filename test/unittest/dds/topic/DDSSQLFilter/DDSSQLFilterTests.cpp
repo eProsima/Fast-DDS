@@ -13,6 +13,7 @@
 // limitations under the License.
 
 #include <array>
+#include <chrono>
 #include <limits>
 #include <map>
 #include <memory>
@@ -25,6 +26,7 @@
 #include <gtest/gtest.h>
 
 #include "fastdds/topic/DDSSQLFilter/DDSFilterFactory.hpp"
+#include "fastdds/topic/DDSSQLFilter/DDSFilterValue.hpp"
 
 #include "fastdds/dds/core/StackAllocatedSequence.hpp"
 #include "fastdds/dds/log/Log.hpp"
@@ -1345,6 +1347,427 @@ TEST_F(DDSSQLFilterValueTests, key_only_payload)
 
     ret = uut.delete_content_filter("DDSSQL", filter);
     EXPECT_EQ(RETCODE_OK, ret);
+}
+
+/**
+ * Serialize a ContentFilterTestType sample into a new payload.
+ */
+static std::unique_ptr<IContentFilter::SerializedPayload> make_payload(
+        const ContentFilterTestType& data)
+{
+    ContentFilterTestTypePubSubType type_support;
+    auto data_ptr = const_cast<ContentFilterTestType*>(&data);
+    auto data_size = type_support.calculate_serialized_size(data_ptr, fastdds::dds::DEFAULT_DATA_REPRESENTATION);
+    std::unique_ptr<IContentFilter::SerializedPayload> payload(new IContentFilter::SerializedPayload(data_size));
+    type_support.serialize(data_ptr, *payload, fastdds::dds::DEFAULT_DATA_REPRESENTATION);
+    return payload;
+}
+
+/**
+ * Evaluate a filter against a sample whose string fields have the given values.
+ */
+static bool evaluate_strings(
+        const IContentFilter* filter,
+        const std::string& string_field,
+        const std::string& alias_string_field = "")
+{
+    ContentFilterTestType data;
+    data.string_field(string_field);
+    data.alias_string_field(alias_string_field);
+    auto payload = make_payload(data);
+
+    IContentFilter::FilterSampleInfo info;
+    IContentFilter::GUID_t guid;
+    return filter->evaluate(*payload, info, guid);
+}
+
+/**
+ * Update the first parameter of an existing filter.
+ */
+static ReturnCode_t update_first_parameter(
+        DDSFilterFactory& factory,
+        const ContentFilterTestTypePubSubType* type,
+        const char* value,
+        IContentFilter*& filter)
+{
+    StackAllocatedSequence<const char*, 1> params;
+    params.length(1);
+    params[0] = value;
+    return factory.create_content_filter("DDSSQL", "ContentFilterTestType", type, nullptr, params, filter);
+}
+
+// Regular expression metacharacters in a LIKE pattern should be matched literally
+TEST_F(DDSSQLFilterValueTests, like_regex_metacharacters_literal)
+{
+    static const std::vector<std::string> metacharacters =
+    {
+        "[", "]", "(", ")", "+", ".", "\\", "^", "$", "{", "}", "|"
+    };
+
+    for (const std::string& c : metacharacters)
+    {
+        const std::string literal = "'" + c + "'";
+
+        // Literal on the right hand side
+        IContentFilter* filter = nullptr;
+        ReturnCode_t ret = RETCODE_ERROR;
+        EXPECT_NO_THROW(ret = create_content_filter(uut, "string_field LIKE " + literal, {}, &type_support, filter));
+        if ("(" == c || ")" == c)
+        {
+            // Unbalanced parentheses are rejected by the expression validation, even inside literals
+            EXPECT_EQ(RETCODE_BAD_PARAMETER, ret) << "with pattern " << literal;
+            EXPECT_EQ(nullptr, filter);
+        }
+        else
+        {
+            EXPECT_EQ(RETCODE_OK, ret) << "with pattern " << literal;
+            ASSERT_NE(nullptr, filter);
+            EXPECT_TRUE(evaluate_strings(filter, c)) << "with pattern " << literal;
+            EXPECT_FALSE(evaluate_strings(filter, "x")) << "with pattern " << literal;
+            EXPECT_FALSE(evaluate_strings(filter, c + c)) << "with pattern " << literal;
+            EXPECT_EQ(RETCODE_OK, uut.delete_content_filter("DDSSQL", filter));
+        }
+
+        // Parameter on the right hand side
+        filter = nullptr;
+        ret = RETCODE_ERROR;
+        EXPECT_NO_THROW(ret = create_content_filter(uut, "string_field LIKE %0", { literal }, &type_support, filter));
+        EXPECT_EQ(RETCODE_OK, ret) << "with parameter " << literal;
+        ASSERT_NE(nullptr, filter);
+        EXPECT_TRUE(evaluate_strings(filter, c)) << "with parameter " << literal;
+        EXPECT_FALSE(evaluate_strings(filter, "x")) << "with parameter " << literal;
+        EXPECT_FALSE(evaluate_strings(filter, c + c)) << "with parameter " << literal;
+        EXPECT_EQ(RETCODE_OK, uut.delete_content_filter("DDSSQL", filter));
+    }
+
+    struct LikeCase
+    {
+        std::string pattern;
+        std::string value;
+        bool expected;
+    };
+
+    static const std::vector<LikeCase> cases =
+    {
+        {"'a.b'", "a.b", true},
+        {"'a.b'", "axb", false},
+        {"'%[abc]%'", "xx[abc]yy", true},
+        {"'%[abc]%'", "[abc]", true},
+        {"'%[abc]%'", "xxayy", false},
+        {"'a+b.c_d*'", "a+b.cXd", true},
+        {"'a+b.c_d*'", "a+b.cXdEXTRA", true},
+        {"'a+b.c_d*'", "aab.cXd", false},
+        {"'a+b.c_d*'", "a+bxcXd", false},
+        {"'(foo)?'", "(foo)!", true},
+        {"'(foo)?'", "foo", false},
+        {"'(foo)?'", "(foo)", false},
+        {"'^a$'", "^a$", true},
+        {"'^a$'", "a", false},
+        {"'a\\d'", "a\\d", true},
+        {"'a\\d'", "a1", false},
+        {"'{1,2}|x'", "{1,2}|x", true},
+        {"'{1,2}|x'", "x", false},
+    };
+
+    for (const LikeCase& tc : cases)
+    {
+        IContentFilter* filter = nullptr;
+        ReturnCode_t ret = RETCODE_ERROR;
+        EXPECT_NO_THROW(ret = create_content_filter(uut, "string_field LIKE " + tc.pattern, {}, &type_support,
+                filter));
+        EXPECT_EQ(RETCODE_OK, ret) << "with pattern " << tc.pattern;
+        ASSERT_NE(nullptr, filter);
+        EXPECT_EQ(tc.expected, evaluate_strings(filter, tc.value))
+            << "with pattern " << tc.pattern << " and value \"" << tc.value << "\"";
+        EXPECT_EQ(RETCODE_OK, uut.delete_content_filter("DDSSQL", filter));
+    }
+}
+
+// LIKE patterns with many wildcards should be evaluated in linear time
+TEST_F(DDSSQLFilterValueTests, like_redos_linear_time)
+{
+    std::string many_a_pattern = "'";
+    for (int i = 0; i < 20; ++i)
+    {
+        many_a_pattern += "%a";
+    }
+    many_a_pattern += "%b'";
+
+    struct RedosCase
+    {
+        std::string pattern;
+        std::string value;
+    };
+
+    const std::vector<RedosCase> cases =
+    {
+        {many_a_pattern, std::string(100, 'a')},
+        {"'%%%%%%%%%%%%q'", "robot/arm_left joint_state ok 0.125 "},
+        {"'************q'", "robot/arm_left joint_state ok 0.125 "},
+    };
+
+    for (const RedosCase& tc : cases)
+    {
+        IContentFilter* filter = nullptr;
+        auto ret = create_content_filter(uut, "string_field LIKE " + tc.pattern, {}, &type_support, filter);
+        EXPECT_EQ(RETCODE_OK, ret) << "with pattern " << tc.pattern;
+        ASSERT_NE(nullptr, filter);
+
+        ContentFilterTestType data;
+        data.string_field(tc.value);
+        auto payload = make_payload(data);
+        IContentFilter::FilterSampleInfo info;
+        IContentFilter::GUID_t guid;
+
+        auto start = std::chrono::steady_clock::now();
+        bool result = filter->evaluate(*payload, info, guid);
+        auto end = std::chrono::steady_clock::now();
+        double elapsed_ms = std::chrono::duration<double, std::milli>(end - start).count();
+
+        EXPECT_FALSE(result) << "with pattern " << tc.pattern;
+        EXPECT_LT(elapsed_ms, 50.0) << "with pattern " << tc.pattern;
+
+        EXPECT_EQ(RETCODE_OK, uut.delete_content_filter("DDSSQL", filter));
+    }
+}
+
+// Invalid MATCH regular expressions should be rejected without throwing
+TEST_F(DDSSQLFilterValueTests, match_invalid_regex_rejected)
+{
+    static const std::vector<std::string> invalid_patterns =
+    {
+        "'['", "'('", "'*'", "'[a-z'", "'{2,1}'", "'(abc'"
+    };
+
+    // Literal and parameter on the right hand side at creation.
+    // Note that literals with unbalanced parentheses are already rejected by the expression validation,
+    // so the parameter variant is the one checking the regular expression for those.
+    for (const std::string& pattern : invalid_patterns)
+    {
+        IContentFilter* filter = nullptr;
+        ReturnCode_t ret = RETCODE_OK;
+        EXPECT_NO_THROW(ret = create_content_filter(uut, "string_field MATCH " + pattern, {}, &type_support, filter));
+        EXPECT_EQ(RETCODE_BAD_PARAMETER, ret) << "with pattern " << pattern;
+        EXPECT_EQ(nullptr, filter);
+
+        ret = RETCODE_OK;
+        EXPECT_NO_THROW(ret = create_content_filter(uut, "string_field MATCH %0", { pattern }, &type_support, filter));
+        EXPECT_EQ(RETCODE_BAD_PARAMETER, ret) << "with parameter " << pattern;
+        EXPECT_EQ(nullptr, filter);
+    }
+
+    // Parameter update should be rejected and the previous state preserved
+    {
+        IContentFilter* filter = nullptr;
+        auto ret = create_content_filter(uut, "string_field MATCH %0", { "'ZZZ'" }, &type_support, filter);
+        EXPECT_EQ(RETCODE_OK, ret);
+        ASSERT_NE(nullptr, filter);
+
+        const auto& values = DDSSQLFilterValueGlobalData::values();
+        std::array<bool, 5> results{ false, false, false, false, true };
+        ASSERT_EQ(results.size(), values.size());
+        perform_basic_check(filter, results, values);
+
+        for (const std::string& pattern : invalid_patterns)
+        {
+            ret = RETCODE_OK;
+            EXPECT_NO_THROW(ret = update_first_parameter(uut, &type_support, pattern.c_str(), filter));
+            EXPECT_EQ(RETCODE_BAD_PARAMETER, ret) << "with parameter " << pattern;
+            perform_basic_check(filter, results, values);
+            EXPECT_TRUE(evaluate_strings(filter, "ZZZ"));
+            EXPECT_FALSE(evaluate_strings(filter, "ZZ"));
+        }
+
+        // The filter should still accept valid updates
+        ret = update_first_parameter(uut, &type_support, "'.*'", filter);
+        EXPECT_EQ(RETCODE_OK, ret);
+        results.fill(true);
+        perform_basic_check(filter, results, values);
+
+        EXPECT_EQ(RETCODE_OK, uut.delete_content_filter("DDSSQL", filter));
+    }
+
+    // Field on the right hand side, evaluated at runtime
+    {
+        IContentFilter* filter = nullptr;
+        auto ret = create_content_filter(uut, "string_field MATCH alias_string_field", {}, &type_support, filter);
+        EXPECT_EQ(RETCODE_OK, ret);
+        ASSERT_NE(nullptr, filter);
+
+        bool result = true;
+        EXPECT_NO_THROW(result = evaluate_strings(filter, "[", "["));
+        EXPECT_FALSE(result);
+        EXPECT_NO_THROW(result = evaluate_strings(filter, "abc", "[a-z"));
+        EXPECT_FALSE(result);
+        EXPECT_TRUE(evaluate_strings(filter, "abc", "a.*"));
+        EXPECT_FALSE(evaluate_strings(filter, "xbc", "a.*"));
+        // A valid pattern after an invalid one should work again
+        EXPECT_FALSE(evaluate_strings(filter, "abc", "("));
+        EXPECT_TRUE(evaluate_strings(filter, "abc", "a.*"));
+
+        EXPECT_EQ(RETCODE_OK, uut.delete_content_filter("DDSSQL", filter));
+    }
+
+    {
+        IContentFilter* filter = nullptr;
+        auto ret = create_content_filter(uut, "'abc' MATCH string_field", {}, &type_support, filter);
+        EXPECT_EQ(RETCODE_OK, ret);
+        ASSERT_NE(nullptr, filter);
+
+        bool result = true;
+        EXPECT_NO_THROW(result = evaluate_strings(filter, "["));
+        EXPECT_FALSE(result);
+        EXPECT_TRUE(evaluate_strings(filter, "a.*"));
+        EXPECT_FALSE(evaluate_strings(filter, "b.*"));
+
+        EXPECT_EQ(RETCODE_OK, uut.delete_content_filter("DDSSQL", filter));
+    }
+
+    // Field on the right hand side of LIKE, evaluated at runtime
+    {
+        IContentFilter* filter = nullptr;
+        auto ret = create_content_filter(uut, "'a[c' LIKE string_field", {}, &type_support, filter);
+        EXPECT_EQ(RETCODE_OK, ret);
+        ASSERT_NE(nullptr, filter);
+
+        EXPECT_TRUE(evaluate_strings(filter, "a[c"));
+        EXPECT_TRUE(evaluate_strings(filter, "a[%"));
+        EXPECT_TRUE(evaluate_strings(filter, "_[?"));
+        EXPECT_FALSE(evaluate_strings(filter, "["));
+        EXPECT_FALSE(evaluate_strings(filter, "a.c"));
+
+        EXPECT_EQ(RETCODE_OK, uut.delete_content_filter("DDSSQL", filter));
+    }
+}
+
+// LIKE should support every combination of char and string operands, as well as empty values
+TEST_F(DDSSQLFilterValueTests, like_char_and_string_operands)
+{
+    using ValueKind = DDSSQLFilter::DDSFilterValue::ValueKind;
+    using DDSFilterValue = DDSSQLFilter::DDSFilterValue;
+
+    auto make_char = [](char c)
+            {
+                std::unique_ptr<DDSFilterValue> value(new DDSFilterValue(ValueKind::CHAR));
+                value->char_value = c;
+                return value;
+            };
+    auto make_string = [](const char* str)
+            {
+                std::unique_ptr<DDSFilterValue> value(new DDSFilterValue(ValueKind::STRING));
+                value->string_value = str;
+                return value;
+            };
+    auto like = [](const DDSFilterValue& lhs, std::unique_ptr<DDSFilterValue> pattern)
+            {
+                EXPECT_TRUE(pattern->as_regular_expression(true));
+                return lhs.is_like(*pattern);
+            };
+
+    // CHAR LIKE CHAR
+    EXPECT_TRUE(like(*make_char('a'), make_char('%')));
+    EXPECT_TRUE(like(*make_char('a'), make_char('*')));
+    EXPECT_TRUE(like(*make_char('a'), make_char('_')));
+    EXPECT_TRUE(like(*make_char('a'), make_char('?')));
+    EXPECT_TRUE(like(*make_char('['), make_char('[')));
+    EXPECT_FALSE(like(*make_char('a'), make_char('[')));
+
+    // CHAR LIKE STRING
+    EXPECT_TRUE(like(*make_char('['), make_string("[")));
+    EXPECT_TRUE(like(*make_char('['), make_string("%%[%%")));
+    EXPECT_FALSE(like(*make_char('['), make_string("[]")));
+    EXPECT_FALSE(like(*make_char('['), make_string("")));
+
+    // STRING LIKE CHAR
+    EXPECT_TRUE(like(*make_string("["), make_char('[')));
+    EXPECT_TRUE(like(*make_string(""), make_char('%')));
+    EXPECT_FALSE(like(*make_string(""), make_char('_')));
+    EXPECT_FALSE(like(*make_string("[["), make_char('[')));
+
+    // STRING LIKE STRING
+    EXPECT_TRUE(like(*make_string(""), make_string("")));
+    EXPECT_TRUE(like(*make_string(""), make_string("%%")));
+    EXPECT_FALSE(like(*make_string("abc"), make_string("")));
+    EXPECT_TRUE(like(*make_string("abc"), make_string("a%c")));
+    EXPECT_TRUE(like(*make_string("abc"), make_string("_b_")));
+    EXPECT_FALSE(like(*make_string("abc"), make_string("_b")));
+
+    // Non-string values cannot be LIKE patterns
+    auto number = std::unique_ptr<DDSFilterValue>(new DDSFilterValue(ValueKind::SIGNED_INTEGER));
+    number->signed_integer_value = 123;
+    EXPECT_FALSE(number->as_regular_expression(true));
+    EXPECT_FALSE(number->as_regular_expression(false));
+
+    // Char fields cannot be the only operand of LIKE, and this should be cleanly rejected
+    IContentFilter* filter = nullptr;
+    ReturnCode_t ret = RETCODE_OK;
+    EXPECT_NO_THROW(ret = create_content_filter(uut, "char_field LIKE '%'", {}, &type_support, filter));
+    EXPECT_EQ(RETCODE_BAD_PARAMETER, ret);
+    EXPECT_NO_THROW(ret = create_content_filter(uut, "char_field LIKE '['", {}, &type_support, filter));
+    EXPECT_EQ(RETCODE_BAD_PARAMETER, ret);
+    EXPECT_EQ(nullptr, filter);
+
+    // Empty values and patterns through the filter
+    struct LikeCase
+    {
+        std::string pattern;
+        std::string value;
+        bool expected;
+    };
+
+    static const std::vector<LikeCase> cases =
+    {
+        {"''", "", true},
+        {"'%'", "", true},
+        {"'*'", "", true},
+        {"'_'", "", false},
+        {"'?'", "", false},
+        {"''", "abc", false},
+        {"'['", "[", true},
+        {"'%'", "abc", true},
+    };
+
+    for (const LikeCase& tc : cases)
+    {
+        filter = nullptr;
+        ret = create_content_filter(uut, "string_field LIKE " + tc.pattern, {}, &type_support, filter);
+        EXPECT_EQ(RETCODE_OK, ret) << "with pattern " << tc.pattern;
+        ASSERT_NE(nullptr, filter);
+        EXPECT_EQ(tc.expected, evaluate_strings(filter, tc.value))
+            << "with pattern " << tc.pattern << " and value \"" << tc.value << "\"";
+        EXPECT_EQ(RETCODE_OK, uut.delete_content_filter("DDSSQL", filter));
+    }
+}
+
+// Updating a LIKE parameter with a non-string value should be rejected and the previous state preserved
+TEST_F(DDSSQLFilterValueTests, like_incompatible_parameter_update)
+{
+    IContentFilter* filter = nullptr;
+    auto ret = create_content_filter(uut, "string_field LIKE %0", { "'ZZZ'" }, &type_support, filter);
+    EXPECT_EQ(RETCODE_OK, ret);
+    ASSERT_NE(nullptr, filter);
+
+    const auto& values = DDSSQLFilterValueGlobalData::values();
+    std::array<bool, 5> results{ false, false, false, false, true };
+    ASSERT_EQ(results.size(), values.size());
+    perform_basic_check(filter, results, values);
+
+    static const std::vector<std::string> wrong_values = { "123", "-1", "1.5", "TRUE", "0x1F" };
+    for (const std::string& value : wrong_values)
+    {
+        ret = RETCODE_OK;
+        EXPECT_NO_THROW(ret = update_first_parameter(uut, &type_support, value.c_str(), filter));
+        EXPECT_EQ(RETCODE_BAD_PARAMETER, ret) << "with parameter " << value;
+        perform_basic_check(filter, results, values);
+    }
+
+    // The filter should still accept valid updates
+    ret = update_first_parameter(uut, &type_support, "'%Z%'", filter);
+    EXPECT_EQ(RETCODE_OK, ret);
+    results = { false, false, false, true, true };
+    perform_basic_check(filter, results, values);
+
+    EXPECT_EQ(RETCODE_OK, uut.delete_content_filter("DDSSQL", filter));
 }
 
 static void add_test_filtered_value_inputs(
