@@ -16,10 +16,16 @@
 #define _FASTDDS_SHAREDMEM_GLOBAL_H_
 
 #include <algorithm>
+#include <cerrno>
+#include <cstring>
 #include <memory>
 #include <mutex>
 #include <thread>
 #include <vector>
+
+#if defined(__linux__)
+#include <unistd.h>
+#endif // if defined(__linux__)
 
 #include <fastdds/config.hpp>
 #include <fastdds/dds/log/Log.hpp>
@@ -330,6 +336,83 @@ public:
                 return listeners_found == port_node->num_listeners;
             }
 
+            /**
+             * Verifies that the backing shared-memory object registered under this port's name
+             * still exists in the OS namespace and matches this PortNode's UUID.
+             *
+             * If the segment was unlinked (or unlinked and replaced by a new segment with a
+             * different UUID), returns false so the listener can mark the orphaned port not-ok
+             * and regenerate instead of staying permanently deaf on the unlinked segment.
+             *
+             * Opens the raw shared_memory_object directly (without managed_shared_memory or
+             * the port's named mutex) to avoid blocking on uninitialized segments or lock
+             * contention. Transient OS errors conservatively return true.
+             */
+            static bool is_port_segment_still_active(
+                    const PortContext& port_context)
+            {
+                const std::string segment_name = port_context.port_segment->name();
+                const auto uuid_offset = port_context.port_segment->get_offset_from_address(
+                    &port_context.node->uuid);
+                const UUID<8> expected_uuid = port_context.node->uuid;
+
+                try
+                {
+                    boost::interprocess::shared_memory_object shm(
+                        boost::interprocess::open_only, segment_name.c_str(), boost::interprocess::read_only);
+
+                    boost::interprocess::offset_t shm_size = 0;
+                    if (!shm.get_size(shm_size) ||
+                            shm_size < static_cast<boost::interprocess::offset_t>(uuid_offset + sizeof(expected_uuid)))
+                    {
+                        return false;
+                    }
+
+                    UUID<8> on_disk_uuid(UUID<8>::null);
+#if defined(__linux__)
+                    const int fd = shm.get_mapping_handle().handle;
+                    ssize_t bytes_read = 0;
+                    do
+                    {
+                        bytes_read = ::pread(fd, on_disk_uuid.get(), on_disk_uuid.size(),
+                                        static_cast<off_t>(uuid_offset));
+                    }
+                    while (bytes_read < 0 && errno == EINTR);
+
+                    if (bytes_read < 0)
+                    {
+                        return true;
+                    }
+                    if (static_cast<size_t>(bytes_read) != on_disk_uuid.size())
+                    {
+                        return false;
+                    }
+#else
+                    boost::interprocess::mapped_region region(
+                        shm, boost::interprocess::read_only, 0,
+                        static_cast<std::size_t>(uuid_offset + on_disk_uuid.size()));
+                    std::memcpy(
+                        on_disk_uuid.get(),
+                        static_cast<const char*>(region.get_address()) + uuid_offset,
+                        on_disk_uuid.size());
+#endif // if defined(__linux__)
+
+                    return (on_disk_uuid == expected_uuid);
+                }
+                catch (const boost::interprocess::interprocess_exception& e)
+                {
+                    if (e.get_error_code() == boost::interprocess::not_found_error)
+                    {
+                        return false;
+                    }
+                    return true;
+                }
+                catch (const std::exception&)
+                {
+                    return true;
+                }
+            }
+
             void run()
             {
                 auto now = std::chrono::high_resolution_clock::now();
@@ -354,7 +437,32 @@ public:
                     {
                         try
                         {
+                            // Perform backing segment liveness check outside empty_cv_mutex so we
+                            // never hold an interprocess mutex across OS syscalls.
+                            const bool segment_active = is_port_segment_still_active(*(*port_it));
+
                             std::unique_lock<SharedMemSegment::mutex> lock_port((*port_it)->node->empty_cv_mutex);
+                            if (!segment_active)
+                            {
+                                const bool was_ok = ((*port_it)->node->is_port_ok != 0);
+                                (*port_it)->node->is_port_ok = false;
+                                lock_port.unlock();
+
+                                if (was_ok)
+                                {
+                                    (*port_it)->node->empty_cv.notify_all();
+                                    EPROSIMA_LOG_WARNING(RTPS_TRANSPORT_SHM,
+                                            "Port " << (*port_it)->node->port_id << " ("
+                                                    << (*port_it)->node->uuid.to_string()
+                                                    << ") backing segment was unlinked or replaced. "
+                                                    << "Marking port not ok.");
+                                }
+
+                                // Remove the orphaned port from watch
+                                port_it = watched_ports_.erase(port_it);
+                                continue;
+                            }
+
                             // Check again, there can be races before locking the mutex.
                             if (timeout_elapsed(now, *(*port_it)))
                             {
