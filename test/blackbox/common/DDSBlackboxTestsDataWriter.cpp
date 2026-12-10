@@ -14,6 +14,7 @@
 
 #include <chrono>
 #include <set>
+#include <vector>
 
 #include <gtest/gtest.h>
 
@@ -2178,6 +2179,92 @@ TEST(DDSDataWriter, type_support_context_end_to_end)
     EXPECT_EQ(RETCODE_OK, participant->delete_publisher(publisher));
     EXPECT_EQ(RETCODE_OK, participant->delete_subscriber(subscriber));
     EXPECT_EQ(RETCODE_OK, DomainParticipantFactory::get_instance()->delete_participant(participant));
+}
+
+/*
+ * Regression test for redmine issue #25901
+ *
+ * A keyed DataWriter removes all the changes of an instance once its unregistration has been acknowledged by all
+ * the matched readers. When the unregistrations of several instances are acknowledged at once, all those instances
+ * must be removed, not only the one whose unregistration has the highest sequence number.
+ *
+ * - A reliable, transient local, keyed DataWriter writes a sample on instances 1, 2 and 3, which a matched reader
+ *   receives.
+ * - The DataWriter unregisters instances 3, 2 and 1, one right after the other, so the reader acknowledges the three
+ *   unregistrations at once.
+ * - A transient local late joiner is created, and the DataWriter writes a sample on instance 4.
+ *
+ * The following behavior is expected:
+ * - The late joiner only receives the sample of instance 4, as the changes of instances 1, 2 and 3 were removed from
+ *   the DataWriter history.
+ */
+TEST_P(DDSDataWriter, unregistered_instances_removed_when_acknowledged_at_once)
+{
+    namespace fdds = eprosima::fastdds::dds;
+
+    PubSubReader<KeyedHelloWorldPubSubType> reader(TEST_TOPIC_NAME);
+    reader.reliability(fdds::RELIABLE_RELIABILITY_QOS)
+            .durability_kind(fdds::TRANSIENT_LOCAL_DURABILITY_QOS)
+            .history_kind(fdds::KEEP_ALL_HISTORY_QOS)
+            .init();
+    ASSERT_TRUE(reader.isInitialized());
+
+    PubSubWriter<KeyedHelloWorldPubSubType> writer(TEST_TOPIC_NAME);
+    writer.reliability(fdds::RELIABLE_RELIABILITY_QOS)
+            .durability_kind(fdds::TRANSIENT_LOCAL_DURABILITY_QOS)
+            .history_kind(fdds::KEEP_ALL_HISTORY_QOS)
+            .init();
+    ASSERT_TRUE(writer.isInitialized());
+
+    writer.wait_discovery();
+    reader.wait_discovery();
+
+    // Write a sample on instances 1, 2 and 3, and let the reader receive them
+    std::vector<KeyedHelloWorld> samples(3);
+    for (std::size_t i = 0; i < samples.size(); ++i)
+    {
+        samples[i].key(static_cast<std::uint16_t>(i + 1));
+        samples[i].index(static_cast<std::uint16_t>(i + 1));
+        samples[i].message("HelloWorld");
+        ASSERT_TRUE(writer.send_sample(samples[i]));
+    }
+    ASSERT_TRUE(writer.waitForAllAcked(std::chrono::seconds(10)));
+
+    // Unregister the instances in reverse order, so the DataWriter history is
+    // [sample 1, sample 2, sample 3, unregistration 3, unregistration 2, unregistration 1]
+    for (auto it = samples.rbegin(); it != samples.rend(); ++it)
+    {
+        ASSERT_TRUE(writer.unregister_instance(*it, eprosima::fastdds::rtps::c_InstanceHandle_Unknown));
+    }
+    ASSERT_TRUE(writer.waitForAllAcked(std::chrono::seconds(10)));
+
+    // Create a late joiner, and write a sample on a new instance
+    PubSubReader<KeyedHelloWorldPubSubType> late_joiner(TEST_TOPIC_NAME);
+    late_joiner.reliability(fdds::RELIABLE_RELIABILITY_QOS)
+            .durability_kind(fdds::TRANSIENT_LOCAL_DURABILITY_QOS)
+            .history_kind(fdds::KEEP_ALL_HISTORY_QOS)
+            .init();
+    ASSERT_TRUE(late_joiner.isInitialized());
+    late_joiner.wait_discovery();
+    writer.wait_discovery(2u);
+
+    KeyedHelloWorld new_instance_sample;
+    new_instance_sample.key(4);
+    new_instance_sample.index(4);
+    new_instance_sample.message("HelloWorld");
+    ASSERT_TRUE(writer.send_sample(new_instance_sample));
+
+    // Once the late joiner has acknowledged it, it has received everything in the DataWriter history
+    ASSERT_TRUE(writer.waitForAllAcked(std::chrono::seconds(10)));
+
+    fdds::DataReader& late_data_reader = late_joiner.get_native_reader();
+    EXPECT_EQ(late_data_reader.get_unread_count(), 1u);
+
+    KeyedHelloWorld received;
+    fdds::SampleInfo info;
+    ASSERT_EQ(late_data_reader.take_next_sample(&received, &info), fdds::RETCODE_OK);
+    EXPECT_TRUE(info.valid_data);
+    EXPECT_EQ(received.key(), 4u);
 }
 
 #ifdef INSTANTIATE_TEST_SUITE_P

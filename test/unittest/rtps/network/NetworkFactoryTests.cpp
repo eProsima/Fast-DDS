@@ -17,6 +17,8 @@
 #include <gtest/gtest.h>
 
 #include <fastdds/rtps/attributes/RTPSParticipantAttributes.hpp>
+#include <fastdds/rtps/transport/ChainingTransport.hpp>
+#include <fastdds/rtps/transport/ChainingTransportDescriptor.hpp>
 #include <fastdds/rtps/transport/TCPv4TransportDescriptor.hpp>
 #include <fastdds/rtps/transport/TCPv6TransportDescriptor.hpp>
 #include <fastdds/rtps/transport/UDPv4TransportDescriptor.hpp>
@@ -132,25 +134,6 @@ TEST_F(NetworkTests, build_sender_resource_returns_multiple_resources_if_multipl
     ASSERT_EQ(1u, send_resource_list.size());
 }
 
-/*
-   TEST_F(NetworkTests, creating_send_resource_from_locator_opens_channels_mapped_to_that_locator)
-   {
-   // Given
-   int ArbitraryKind = 1;
-   HELPER_RegisterTransportWithKindAndChannels(ArbitraryKind, 10);
-
-   Locator_t locator;
-   locator.kind = ArbitraryKind;
-
-   // When
-   auto resources = networkFactoryUnderTest.BuildSenderResources(locator);
-
-   // Then
-   const MockTransport* lastRegisteredTransport = MockTransport::mockTransportInstances.back();
-   ASSERT_TRUE(lastRegisteredTransport->IsOutputChannelOpen(locator));
-   }
- */
-
 TEST_F(NetworkTests, creating_receive_resource_from_locator_opens_channels_mapped_to_that_locator)
 {
     // Given
@@ -171,30 +154,7 @@ TEST_F(NetworkTests, creating_receive_resource_from_locator_opens_channels_mappe
     ASSERT_TRUE(lastRegisteredTransport->IsInputChannelOpen(locator));
 }
 
-/*
-   TEST_F(NetworkTests, destroying_a_send_resource_will_close_all_channels_mapped_to_it_on_destruction)
-   {
-   // Given
-   int ArbitraryKind = 1;
-   HELPER_RegisterTransportWithKindAndChannels(ArbitraryKind, 10);
-   Locator_t locator;
-   locator.kind = ArbitraryKind;
-
-    // TODO review why clear is crashing but end of scope don't.
-   { // Destroyed by end of scope but...
-      auto resources = networkFactoryUnderTest.BuildSenderResources(locator);
-   }
-   // When (End of scope)
-
-   //resources.clear(); // Why this was failing?
-
-   // Then
-   const MockTransport* lastRegisteredTransport = MockTransport::mockTransportInstances.back();
-   ASSERT_FALSE(lastRegisteredTransport->IsOutputChannelOpen(locator));
-   }
- */
-
-TEST_F(NetworkTests, destroying_a_receive_resource_will_close_all_channels_mapped_to_it_on_destruction)
+TEST_F(NetworkTests, disabling_a_receive_resource_will_close_all_channels_mapped_to_it)
 {
     // Given
     int ArbitraryKind = 1;
@@ -207,6 +167,10 @@ TEST_F(NetworkTests, destroying_a_receive_resource_will_close_all_channels_mappe
     ASSERT_TRUE(ret);
 
     // When
+    for (auto& resource : resources)
+    {
+        resource->disable();
+    }
     resources.clear();
 
     // Then
@@ -280,91 +244,6 @@ TEST_F(NetworkTests, A_receiver_resource_accurately_reports_whether_it_supports_
     // Then
     ASSERT_FALSE(resource->SupportsLocator(locator));
 }
-
-/*
-   TEST_F(NetworkTests, A_sender_resource_accurately_reports_whether_it_supports_a_locator)
-   {
-   // Given
-   int ArbitraryKind = 1;
-   HELPER_RegisterTransportWithKindAndChannels(ArbitraryKind, 10);
-   eprosima::fastdds::rtps::SendResourceList send_resource_list;
-   Locator_t locator;
-   locator.kind = ArbitraryKind;
-   ASSERT_TRUE(networkFactoryUnderTest.build_send_resources(send_resource_list, locator));
-   auto& resource = resources.back();
-
-   // Then
-   ASSERT_TRUE(resource.SupportsLocator(locator));
-
-   // When
-   locator.port++;
-
-   // Then
-   ASSERT_TRUE(resource.SupportsLocator(locator));
-   }
- */
-
-/*
-   TEST_F(NetworkTests, A_Sender_Resource_will_always_send_through_its_original_outbound_locator)
-   {
-   // Given
-   int ArbitraryKind = 1;
-   HELPER_RegisterTransportWithKindAndChannels(ArbitraryKind, 10);
-   Locator_t locator;
-   locator.kind = ArbitraryKind;
-   auto resources = networkFactoryUnderTest.BuildSenderResources(locator);
-   auto& senderResource = resources.back();
-
-   // When
-   const uint32_t testDataLength = 3;
-   const char testData[testDataLength] { 'a', 'b', 'c' };
-   Locator_t destinationLocator;
-   destinationLocator.kind = 1;
-   destinationLocator.address[0] = 5;
-   senderResource.Send((octet*)testData, testDataLength, destinationLocator);
-
-   // Then
-   const MockTransport* lastRegisteredTransport = MockTransport::mockTransportInstances.back();
-   const auto& messageSent = lastRegisteredTransport->mockMessagesSent.back();
-
-   ASSERT_TRUE(0 == memcmp(messageSent.data.data(), testData, testDataLength));
-   ASSERT_EQ(messageSent.destination, destinationLocator);
-   }
- */
-
-/*
-   TEST_F(NetworkTests, A_Receiver_Resource_will_always_receive_through_its_original_inbound_locator_and_from_the_specified_remote_locator)
-   {
-   // Given
-   int ArbitraryKind = 1;
-   HELPER_RegisterTransportWithKindAndChannels(ArbitraryKind, 10);
-   Locator_t locator;
-   locator.kind = ArbitraryKind;
-   std::vector<std::shared_ptr<ReceiverResource>> resources;
-   bool ret = networkFactoryUnderTest.BuildReceiverResources(locator, resources);
-   ASSERT_TRUE(ret);
-   auto& receiverResource = resources.back();
-
-   vector<octet> testData { 'a', 'b', 'c' };
-   Locator_t originLocator;
-   originLocator.kind = 1;
-   originLocator.get_Address()[0] = 5;
-   MockTransport* lastRegisteredTransport = MockTransport::mockTransportInstances.back();
-   MockTransport::MockMessage message {locator, originLocator, testData};
-   lastRegisteredTransport->mockMessagesToReceive.push_back(message);
-
-   // When
-   octet receivedData[65536];
-   uint32_t receivedDataSize;
-
-   Locator_t receivedLocator;
-   receiverResource->Receive(receivedData, 65536, receivedDataSize, receivedLocator);
-
-   // Then
-   ASSERT_EQ(memcmp(receivedData, testData.data(), 3), 0);
-   ASSERT_EQ(receivedLocator, originLocator);
-   }
- */
 
 void NetworkTests::HELPER_RegisterTransportWithKindAndChannels(
         int kind,
@@ -762,6 +641,109 @@ TEST_F(NetworkTests, FillDefaultMulticastLocator_UDPv6_fills_default_attributes_
         ASSERT_TRUE(f.fill_default_multicast_locator(locator, test_port));
         ASSERT_EQ(locator.port, test_port);
         ASSERT_EQ(IPLocator::toIPv6string(locator), original_address);
+    }
+}
+
+//! Descriptor of a chaining transport which forwards all messages without modifying them.
+struct PassthroughChainingTransportDescriptor : public ChainingTransportDescriptor
+{
+    PassthroughChainingTransportDescriptor(
+            std::shared_ptr<TransportDescriptorInterface> low_level)
+        : ChainingTransportDescriptor(low_level)
+    {
+    }
+
+    TransportInterface* create_transport() const override;
+};
+
+//! Chaining transport which forwards all messages without modifying them.
+class PassthroughChainingTransport : public ChainingTransport
+{
+public:
+
+    PassthroughChainingTransport(
+            const PassthroughChainingTransportDescriptor& descriptor)
+        : ChainingTransport(descriptor)
+        , descriptor_(descriptor)
+    {
+    }
+
+    TransportDescriptorInterface* get_configuration() override
+    {
+        return &descriptor_;
+    }
+
+    bool send(
+            SenderResource* low_sender_resource,
+            const std::vector<NetworkBuffer>& buffers,
+            uint32_t total_bytes,
+            LocatorsIterator* destination_locators_begin,
+            LocatorsIterator* destination_locators_end,
+            const std::chrono::steady_clock::time_point& timeout) override
+    {
+        return low_sender_resource->send(buffers, total_bytes, destination_locators_begin,
+                       destination_locators_end, timeout, 0);
+    }
+
+    void receive(
+            TransportReceiverInterface* next_receiver,
+            const octet* receive_buffer,
+            uint32_t receive_buffer_size,
+            const Locator_t& local_locator,
+            const Locator_t& remote_locator) override
+    {
+        next_receiver->OnDataReceived(receive_buffer, receive_buffer_size, local_locator, remote_locator);
+    }
+
+private:
+
+    PassthroughChainingTransportDescriptor descriptor_;
+};
+
+TransportInterface* PassthroughChainingTransportDescriptor::create_transport() const
+{
+    return new PassthroughChainingTransport(*this);
+}
+
+TEST_F(NetworkTests, FillDefaultMulticastLocator_ChainingTransport_fills_default_attributes_when_empty)
+{
+    // Register UDPv4 transport wrapped by two chaining transports
+    NetworkFactory f{pattr};
+    auto udpv4 = std::make_shared<UDPv4TransportDescriptor>();
+    auto chaining = std::make_shared<PassthroughChainingTransportDescriptor>(udpv4);
+    PassthroughChainingTransportDescriptor outer_chaining(chaining);
+    f.RegisterTransport(&outer_chaining);
+
+    const uint32_t test_port = 7400;
+
+    // Case 1: empty address + zero port -> both address and port are filled by the underlying UDPv4 transport
+    {
+        Locator_t locator;
+        locator.kind = LOCATOR_KIND_UDPv4;
+        locator.port = 0;
+        locator.set_Invalid_Address();
+
+        ASSERT_TRUE(f.fill_default_multicast_locator(locator, test_port));
+        ASSERT_EQ(locator.port, test_port);
+        ASSERT_EQ(IPLocator::toIPv4string(locator), std::string("239.255.0.1"));
+    }
+
+    // Case 2: address already defined + zero port -> only port is filled
+    {
+        Locator_t locator;
+        IPLocator::createLocator(LOCATOR_KIND_UDPv4, "224.0.75.2", 0, locator);
+
+        ASSERT_TRUE(f.fill_default_multicast_locator(locator, test_port));
+        ASSERT_EQ(locator.port, test_port);
+        ASSERT_EQ(IPLocator::toIPv4string(locator), std::string("224.0.75.2"));
+    }
+
+    // Case 3: default multicast locators are provided by the underlying UDPv4 transport
+    {
+        LocatorList_t locators;
+        ASSERT_TRUE(f.getDefaultMulticastLocators(locators, test_port));
+        ASSERT_EQ(locators.size(), 1u);
+        ASSERT_EQ(locators.begin()->port, test_port);
     }
 }
 
