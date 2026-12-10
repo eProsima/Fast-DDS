@@ -25,7 +25,6 @@
 #include <memory>
 #include <regex>
 #include <string>
-#include <thread>
 
 #include <fastdds/dds/log/Log.hpp>
 #include <fastdds/LibrarySettings.hpp>
@@ -206,7 +205,6 @@ void RTPSDomainImpl::stop_all()
     xmlparser::XMLProfileManager::DeleteInstance();
 
     EPROSIMA_LOG_INFO(RTPS_PARTICIPANT, "RTPSParticipants deleted correctly ");
-    std::this_thread::sleep_for(std::chrono::milliseconds(100));
 }
 
 RTPSParticipant* RTPSDomainImpl::create_participant(

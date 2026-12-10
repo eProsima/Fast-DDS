@@ -13,21 +13,38 @@
 // limitations under the License.
 
 
+#include <atomic>
 #include <chrono>
 #include <cstdint>
+#include <future>
 #include <memory>
+#include <set>
 #include <thread>
 
+#include <asio/io_context.hpp>
+#include <asio/ip/udp.hpp>
 #include <fastdds/dds/log/Log.hpp>
+#include <fastdds/dds/publisher/qos/WriterQos.hpp>
+#include <fastdds/dds/subscriber/qos/ReaderQos.hpp>
 #include <fastdds/LibrarySettings.hpp>
+#include <fastdds/rtps/attributes/HistoryAttributes.hpp>
+#include <fastdds/rtps/attributes/ReaderAttributes.hpp>
 #include <fastdds/rtps/attributes/RTPSParticipantAttributes.hpp>
+#include <fastdds/rtps/attributes/WriterAttributes.hpp>
 #include <fastdds/rtps/builtin/data/TopicDescription.hpp>
 #include <fastdds/rtps/common/CDRMessage_t.hpp>
+#include <fastdds/rtps/common/PortParameters.hpp>
 #include <fastdds/rtps/flowcontrol/FlowControllerDescriptor.hpp>
+#include <fastdds/rtps/history/ReaderHistory.hpp>
+#include <fastdds/rtps/history/WriterHistory.hpp>
 #include <fastdds/rtps/interfaces/IReaderDataFilter.hpp>
 #include <fastdds/rtps/participant/RTPSParticipant.hpp>
+#include <fastdds/rtps/reader/ReaderListener.hpp>
+#include <fastdds/rtps/reader/RTPSReader.hpp>
 #include <fastdds/rtps/RTPSDomain.hpp>
 #include <fastdds/rtps/transport/test_UDPv4TransportDescriptor.hpp>
+#include <fastdds/rtps/writer/RTPSWriter.hpp>
+#include <fastdds/rtps/writer/WriterListener.hpp>
 #include <gtest/gtest.h>
 
 #include "BlackboxTests.hpp"
@@ -1569,6 +1586,178 @@ TEST_P(RTPS, rtps_participant_get_pubsub_info)
     ASSERT_TRUE(ret);
     ASSERT_TRUE(validate_subscription_builtin_topic_data(subdata, reader.guid().entityId,
             reader.get_reader_qos(), reader.get_topic_description(), reader.get_rtps_participant()->getGuid()));
+}
+
+/**
+ * Writer listener that blocks inside the first MATCHED notification until released.
+ * When shared by several writers, only the first notification among all of them blocks.
+ * Used to keep the pairing of a local reader paused while it holds the participant's endpoint list.
+ */
+class BlockingMatchWriterListener : public WriterListener
+{
+public:
+
+    BlockingMatchWriterListener()
+        : matched_future_(matched_.get_future())
+        , release_future_(release_.get_future())
+    {
+    }
+
+    void on_writer_matched(
+            RTPSWriter* /*writer*/,
+            const MatchingInfo& info) override
+    {
+        if (MATCHED_MATCHING == info.status && !entered_.exchange(true))
+        {
+            matched_.set_value();
+            release_future_.wait();
+        }
+    }
+
+    bool wait_matched(
+            const std::chrono::seconds& timeout)
+    {
+        return std::future_status::ready == matched_future_.wait_for(timeout);
+    }
+
+    void release()
+    {
+        release_.set_value();
+    }
+
+private:
+
+    // Promises are declared before the futures obtained from them in the constructor
+    std::atomic<bool> entered_{false};
+    std::promise<void> matched_;
+    std::promise<void> release_;
+    std::future<void> matched_future_;
+    std::future<void> release_future_;
+};
+
+/**
+ * Regression test: refreshing the default locators of a participant (what the IP change monitor does on every
+ * interface change) while a local reader is being paired with its writers must not deadlock.
+ *
+ * The pairing of a new reader holds the participant's endpoint list (shared) while it looks up each writer in
+ * PDP, which takes the PDP mutex. update_attributes() takes the PDP mutex and then the endpoint list, so it
+ * must not request the endpoint list exclusively.
+ *
+ * The participant's default unicast port is occupied beforehand, so its UDP default locators are moved to
+ * another port while its SHM default locator keeps the original one. From then on, every update_attributes()
+ * call sees a change in the default locators and updates the locators of the user endpoints.
+ * Both writers share a listener whose first matched callback blocks, keeping the pairing thread inside the
+ * endpoint list while update_attributes() takes the PDP mutex. When the callback is released, pairing moves on
+ * to the other writer and needs the PDP mutex. Sharing the listener makes this independent of the order in
+ * which the pairing visits the writers.
+ */
+TEST(RTPS, update_attributes_while_pairing_does_not_deadlock)
+{
+    const uint32_t domain_id = static_cast<uint32_t>(GET_PID()) % 230;
+    const uint32_t participant_id = 123;
+
+    // Occupy the default unicast port of the participant
+    PortParameters port_params;
+    const uint16_t default_unicast_port = static_cast<uint16_t>(
+        port_params.getUnicastPort(domain_id, participant_id) + port_params.offsetd3 - port_params.offsetd1);
+    asio::io_context io_context;
+    asio::ip::udp::socket port_blocker(io_context);
+    asio::error_code ec;
+    port_blocker.open(asio::ip::udp::v4(), ec);
+    ASSERT_FALSE(ec) << ec.message();
+    port_blocker.bind(asio::ip::udp::endpoint(asio::ip::udp::v4(), default_unicast_port), ec);
+    ASSERT_FALSE(ec) << "Could not occupy port " << default_unicast_port << ": " << ec.message();
+
+    RTPSParticipantAttributes participant_attr;
+    participant_attr.participantID = participant_id;
+    RTPSParticipant* participant = RTPSDomain::createParticipant(domain_id, participant_attr);
+    ASSERT_NE(nullptr, participant);
+
+    // The scenario needs the UDP and SHM default locators on different ports
+    std::set<uint32_t> default_ports;
+    for (const Locator_t& locator : participant->get_attributes().defaultUnicastLocatorList)
+    {
+        default_ports.insert(locator.port);
+    }
+    if (default_ports.size() < 2)
+    {
+        RTPSDomain::removeRTPSParticipant(participant);
+        FAIL() << "Default unicast locators were not moved apart";
+    }
+
+    // Two writers on the same topic, sharing a listener that blocks on the first match of either of them
+    HistoryAttributes history_attr;
+    WriterHistory history_1(history_attr);
+    WriterHistory history_2(history_attr);
+    BlockingMatchWriterListener blocking_listener;
+    WriterAttributes writer_attr;
+    RTPSWriter* writer_1 = RTPSDomain::createRTPSWriter(participant, writer_attr, &history_1, &blocking_listener);
+    RTPSWriter* writer_2 = RTPSDomain::createRTPSWriter(participant, writer_attr, &history_2, &blocking_listener);
+    ASSERT_NE(nullptr, writer_1);
+    ASSERT_NE(nullptr, writer_2);
+
+    TopicDescription topic_desc;
+    topic_desc.topic_name = TEST_TOPIC_NAME;
+    topic_desc.type_name = "HelloWorld";
+    dds::WriterQos writer_qos;
+    ASSERT_TRUE(participant->register_writer(writer_1, topic_desc, writer_qos));
+    ASSERT_TRUE(participant->register_writer(writer_2, topic_desc, writer_qos));
+
+    // Register a reader on the topic: its pairing blocks inside the callback of the first writer it matches
+    ReaderHistory reader_history(history_attr);
+    ReaderListener reader_listener;
+    ReaderAttributes reader_attr;
+    std::promise<bool> reader_registered;
+    std::future<bool> reader_registered_future = reader_registered.get_future();
+    std::thread pairing_thread([&]()
+            {
+                RTPSReader* reader =
+                RTPSDomain::createRTPSReader(participant, reader_attr, &reader_history, &reader_listener);
+                dds::ReaderQos reader_qos;
+                reader_registered.set_value(
+                    nullptr != reader && participant->register_reader(reader, topic_desc, reader_qos));
+            });
+
+    if (!blocking_listener.wait_matched(std::chrono::seconds(5)))
+    {
+        blocking_listener.release();
+        pairing_thread.join();
+        RTPSDomain::removeRTPSParticipant(participant);
+        FAIL() << "The reader did not match any writer";
+    }
+
+    // Refresh the default locators while the pairing is paused
+    std::promise<void> attributes_updated;
+    std::future<void> attributes_updated_future = attributes_updated.get_future();
+    std::thread update_thread([&]()
+            {
+                participant->update_attributes(participant->get_attributes());
+                attributes_updated.set_value();
+            });
+
+    // Let update_attributes() take the PDP mutex before resuming the pairing
+    std::this_thread::sleep_for(std::chrono::milliseconds(500));
+    blocking_listener.release();
+
+    const bool finished_in_time =
+            std::future_status::ready == attributes_updated_future.wait_for(std::chrono::seconds(10)) &&
+            std::future_status::ready == reader_registered_future.wait_for(std::chrono::seconds(10));
+
+    EXPECT_TRUE(finished_in_time)
+        << "update_attributes() and the pairing of a local reader deadlocked each other.";
+
+    if (!finished_in_time)
+    {
+        // Both threads are stuck holding participant mutexes, so any cleanup would hang too.
+        // Terminate now so this failure is reported instead of hanging the whole test binary.
+        std::_Exit(1);
+    }
+
+    update_thread.join();
+    pairing_thread.join();
+    EXPECT_TRUE(reader_registered_future.get());
+
+    RTPSDomain::removeRTPSParticipant(participant);
 }
 
 #ifdef INSTANTIATE_TEST_SUITE_P

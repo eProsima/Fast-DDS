@@ -28,6 +28,7 @@
 #include <boost/interprocess/errors.hpp>
 #include <boost/interprocess/exceptions.hpp>
 #include <string>
+#include <cstring>
 #include <boost/assert.hpp>
 
 namespace boost {
@@ -81,6 +82,11 @@ inline void windows_named_sync::close(windows_named_sync_interface &sync_interfa
    const std::size_t buflen = sync_interface.get_data_size();
    const std::size_t sizeof_file_info = sizeof(sync_id::internal_type) + buflen;
    winapi::interprocess_overlapped overlapped;
+#if defined(BOOST_FASTDDS_PATCHES)
+   //The offset of the range to lock is read from the OVERLAPPED structure,
+   //so it must be zeroed or the lock is requested on an arbitrary range
+   std::memset(&overlapped, 0, sizeof(overlapped));
+#endif
    if(winapi::lock_file_ex
       (m_file_hnd, winapi::lockfile_exclusive_lock, 0, sizeof_file_info, 0, &overlapped)){
       if(winapi::set_file_pointer_ex(m_file_hnd, sizeof(sync_id::internal_type), 0, winapi::file_begin)){
@@ -129,6 +135,11 @@ inline void windows_named_sync::open_or_create
          typedef __int64 unique_id_type;
          const std::size_t sizeof_file_info = sizeof(unique_id_type) + buflen;
          winapi::interprocess_overlapped overlapped;
+#if defined(BOOST_FASTDDS_PATCHES)
+         //The offset of the range to lock is read from the OVERLAPPED structure,
+         //so it must be zeroed or the lock is requested on an arbitrary range
+         std::memset(&overlapped, 0, sizeof(overlapped));
+#endif
          if(winapi::lock_file_ex
             (m_file_hnd, winapi::lockfile_exclusive_lock, 0, sizeof_file_info, 0, &overlapped)){
             __int64 filesize = 0;
