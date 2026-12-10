@@ -19,7 +19,6 @@
 
 #include <fastdds/dds/domain/DomainParticipantFactory.hpp>
 
-#include <thread>
 
 #include <fastdds/dds/domain/DomainParticipant.hpp>
 #include <fastdds/dds/domain/qos/DomainParticipantFactoryQos.hpp>
@@ -76,7 +75,7 @@ DomainParticipantFactory::~DomainParticipantFactory()
     dds::DynamicDataFactory::delete_instance();
     dds::DynamicTypeBuilderFactory::delete_instance();
 
-    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    Log::Flush();
     Log::KillThread();
 }
 

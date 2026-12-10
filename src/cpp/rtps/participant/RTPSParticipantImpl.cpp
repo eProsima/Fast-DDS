@@ -1627,7 +1627,10 @@ void RTPSParticipantImpl::update_attributes(
 
             if (local_interfaces_changed && internal_default_locators_)
             {
-                std::lock_guard<shared_mutex> _(endpoints_list_mutex);
+                // The PDP mutex is held here, and the pairing of local endpoints takes it while holding this one
+                // shared. Taking this one exclusively could cause a deadlock, and endpoints are neither added nor
+                // removed below, so a shared lock is enough.
+                shared_lock<shared_mutex> _(endpoints_list_mutex);
                 pdp->update_endpoint_locators_if_default_nts(m_userWriterList, m_userReaderList, m_att, temp_atts);
             }
 

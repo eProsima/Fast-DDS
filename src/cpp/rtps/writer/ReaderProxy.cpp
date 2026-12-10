@@ -450,8 +450,9 @@ void ReaderProxy::acked_changes_set(
                     std::sort(changes_for_reader_.begin(), changes_for_reader_.end(), ChangeForReaderCmp());
                 }
             }
-            else if (!is_local_reader())
+            else
             {
+                // The history is empty, so no change written so far is available for the reader, local or not
                 future_low_mark = writer_->next_sequence_number();
             }
         }

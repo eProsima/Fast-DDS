@@ -17,6 +17,8 @@
 #include <gtest/gtest.h>
 
 #include <fastdds/rtps/attributes/RTPSParticipantAttributes.hpp>
+#include <fastdds/rtps/transport/ChainingTransport.hpp>
+#include <fastdds/rtps/transport/ChainingTransportDescriptor.hpp>
 #include <fastdds/rtps/transport/TCPv4TransportDescriptor.hpp>
 #include <fastdds/rtps/transport/TCPv6TransportDescriptor.hpp>
 #include <fastdds/rtps/transport/UDPv4TransportDescriptor.hpp>
@@ -639,6 +641,109 @@ TEST_F(NetworkTests, FillDefaultMulticastLocator_UDPv6_fills_default_attributes_
         ASSERT_TRUE(f.fill_default_multicast_locator(locator, test_port));
         ASSERT_EQ(locator.port, test_port);
         ASSERT_EQ(IPLocator::toIPv6string(locator), original_address);
+    }
+}
+
+//! Descriptor of a chaining transport which forwards all messages without modifying them.
+struct PassthroughChainingTransportDescriptor : public ChainingTransportDescriptor
+{
+    PassthroughChainingTransportDescriptor(
+            std::shared_ptr<TransportDescriptorInterface> low_level)
+        : ChainingTransportDescriptor(low_level)
+    {
+    }
+
+    TransportInterface* create_transport() const override;
+};
+
+//! Chaining transport which forwards all messages without modifying them.
+class PassthroughChainingTransport : public ChainingTransport
+{
+public:
+
+    PassthroughChainingTransport(
+            const PassthroughChainingTransportDescriptor& descriptor)
+        : ChainingTransport(descriptor)
+        , descriptor_(descriptor)
+    {
+    }
+
+    TransportDescriptorInterface* get_configuration() override
+    {
+        return &descriptor_;
+    }
+
+    bool send(
+            SenderResource* low_sender_resource,
+            const std::vector<NetworkBuffer>& buffers,
+            uint32_t total_bytes,
+            LocatorsIterator* destination_locators_begin,
+            LocatorsIterator* destination_locators_end,
+            const std::chrono::steady_clock::time_point& timeout) override
+    {
+        return low_sender_resource->send(buffers, total_bytes, destination_locators_begin,
+                       destination_locators_end, timeout, 0);
+    }
+
+    void receive(
+            TransportReceiverInterface* next_receiver,
+            const octet* receive_buffer,
+            uint32_t receive_buffer_size,
+            const Locator_t& local_locator,
+            const Locator_t& remote_locator) override
+    {
+        next_receiver->OnDataReceived(receive_buffer, receive_buffer_size, local_locator, remote_locator);
+    }
+
+private:
+
+    PassthroughChainingTransportDescriptor descriptor_;
+};
+
+TransportInterface* PassthroughChainingTransportDescriptor::create_transport() const
+{
+    return new PassthroughChainingTransport(*this);
+}
+
+TEST_F(NetworkTests, FillDefaultMulticastLocator_ChainingTransport_fills_default_attributes_when_empty)
+{
+    // Register UDPv4 transport wrapped by two chaining transports
+    NetworkFactory f{pattr};
+    auto udpv4 = std::make_shared<UDPv4TransportDescriptor>();
+    auto chaining = std::make_shared<PassthroughChainingTransportDescriptor>(udpv4);
+    PassthroughChainingTransportDescriptor outer_chaining(chaining);
+    f.RegisterTransport(&outer_chaining);
+
+    const uint32_t test_port = 7400;
+
+    // Case 1: empty address + zero port -> both address and port are filled by the underlying UDPv4 transport
+    {
+        Locator_t locator;
+        locator.kind = LOCATOR_KIND_UDPv4;
+        locator.port = 0;
+        locator.set_Invalid_Address();
+
+        ASSERT_TRUE(f.fill_default_multicast_locator(locator, test_port));
+        ASSERT_EQ(locator.port, test_port);
+        ASSERT_EQ(IPLocator::toIPv4string(locator), std::string("239.255.0.1"));
+    }
+
+    // Case 2: address already defined + zero port -> only port is filled
+    {
+        Locator_t locator;
+        IPLocator::createLocator(LOCATOR_KIND_UDPv4, "224.0.75.2", 0, locator);
+
+        ASSERT_TRUE(f.fill_default_multicast_locator(locator, test_port));
+        ASSERT_EQ(locator.port, test_port);
+        ASSERT_EQ(IPLocator::toIPv4string(locator), std::string("224.0.75.2"));
+    }
+
+    // Case 3: default multicast locators are provided by the underlying UDPv4 transport
+    {
+        LocatorList_t locators;
+        ASSERT_TRUE(f.getDefaultMulticastLocators(locators, test_port));
+        ASSERT_EQ(locators.size(), 1u);
+        ASSERT_EQ(locators.begin()->port, test_port);
     }
 }
 

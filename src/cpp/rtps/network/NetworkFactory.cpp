@@ -497,8 +497,7 @@ bool NetworkFactory::getDefaultMulticastLocators(
     bool result = false;
     for (auto& transport : mRegisteredTransports)
     {
-        const MulticastTransportInterface* multicast_transport =
-                dynamic_cast<const MulticastTransportInterface*>(transport.get());
+        const MulticastTransportInterface* multicast_transport = get_multicast_transport(transport.get());
         if (multicast_transport)
         {
             result |= multicast_transport->getDefaultMulticastLocators(locators, port);
@@ -531,8 +530,7 @@ bool NetworkFactory::fill_default_multicast_locator(
     {
         if (transport->IsLocatorSupported(locator))
         {
-            const MulticastTransportInterface* multicast_transport =
-                    dynamic_cast<const MulticastTransportInterface*>(transport.get());
+            const MulticastTransportInterface* multicast_transport = get_multicast_transport(transport.get());
             if (multicast_transport)
             {
                 result |= multicast_transport->fillMulticastLocator(locator, port);
@@ -540,6 +538,17 @@ bool NetworkFactory::fill_default_multicast_locator(
         }
     }
     return result;
+}
+
+const MulticastTransportInterface* NetworkFactory::get_multicast_transport(
+        const TransportInterface* transport)
+{
+    while (auto* chaining = dynamic_cast<const ChainingTransport*>(transport))
+    {
+        transport = chaining->low_level_transport_.get();
+    }
+
+    return dynamic_cast<const MulticastTransportInterface*>(transport);
 }
 
 void NetworkFactory::Shutdown()

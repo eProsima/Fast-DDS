@@ -19,6 +19,8 @@
 const char* const MockIdentity::class_id_ = "MockIdentityHandle";
 const char* const MockHandshake::class_id_ = "MockHandshakeHandle";
 const char* const MockParticipantCrypto::class_id_ = "MockParticipantCryptoHandle";
+const char* const MockDatawriterCrypto::class_id_ = "MockDatawriterCryptoHandle";
+const char* const MockDatareaderCrypto::class_id_ = "MockDatareaderCryptoHandle";
 
 TEST_F(SecurityTest, initialization_auth_nullptr)
 {

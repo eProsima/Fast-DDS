@@ -285,9 +285,10 @@ void SecurityTest::expect_kx_exchange(
         CacheChange_t& kx_change_to_add)
 {
     EXPECT_CALL(mock::mock_of(volatile_writer_->history_), create_change(_, _, _)).Times(1).WillOnce(
-        DoAll(Invoke([&kx_change_to_add](uint32_t cdr_size, ChangeKind_t, InstanceHandle_t)
+        DoAll(Invoke([&kx_change_to_add](uint32_t cdr_size, ChangeKind_t, InstanceHandle_t handle)
         {
             kx_change_to_add.serializedPayload.reserve(cdr_size);
+            kx_change_to_add.instanceHandle = handle;
         }),
         Return(&kx_change_to_add)));
     EXPECT_CALL(mock::mock_of(volatile_writer_->history_), add_change(&kx_change_to_add)).Times(1).

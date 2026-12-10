@@ -37,6 +37,8 @@ SecurityManager::SecurityManager(
     , factory_(plugin_factory)
     , domain_id_(0)
     , max_discovered_participants_(pattr.allocation.participants.maximum)
+    , max_remote_writers_(pattr.allocation.writers.maximum)
+    , max_remote_readers_(pattr.allocation.readers.maximum)
     , auth_last_sequence_number_(1)
     , crypto_last_sequence_number_(1)
     , temp_reader_proxies_({
@@ -82,6 +84,13 @@ void SecurityManager::on_writer_change_received_by_all(
         RTPSWriter*,
         CacheChange_t*)
 {
+}
+
+bool SecurityManager::is_relevant(
+        const CacheChange_t&,
+        const GUID_t&) const
+{
+    return true;
 }
 
 void SecurityManager::ParticipantStatelessMessageListener::on_new_cache_change_added(
