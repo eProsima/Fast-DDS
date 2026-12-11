@@ -17,7 +17,6 @@
 
 #include <fastdds/rtps/common/Types.hpp>
 #include <cstring>
-#include <fastcdr/FastCdr.h>
 #include <fastcdr/Cdr.h>
 
 #include <fastcdr/exceptions/BadParamException.h>
