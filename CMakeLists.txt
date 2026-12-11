@@ -195,7 +195,7 @@ endif()
 string(FIND ${CMAKE_CXX_FLAGS} "-fsanitize=thread" SANITIZER_THREAD)
 if (${SANITIZER_THREAD} EQUAL -1)
     message(STATUS "Setting warnings as errors...")
-    set(CMAKE_COMPILE_WARNING_AS_ERROR ON)
+    set(CMAKE_COMPILE_WARNING_AS_ERROR ON CACHE BOOL "Treat compiler warnings as errors")
 endif()
 
 ###############################################################################
