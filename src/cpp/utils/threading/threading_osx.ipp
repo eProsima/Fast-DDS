@@ -89,8 +89,11 @@ static void configure_current_thread_scheduler(
 
         //
         // Sched OTHER has a nice value, that we pull from the priority parameter.
-        // - Requires priorty value to be zero (0).
+        // - Unlike on Linux, sched_priority is the thread's scheduling priority here, and zero (0) is the lowest one.
+        //   Keep the current priority, or use the default (middle of the range) when coming from another class.
         //
+        param.sched_priority = (current_class == SCHED_OTHER) ? current_param.sched_priority :
+                (sched_get_priority_min(SCHED_OTHER) + sched_get_priority_max(SCHED_OTHER)) / 2;
         result = pthread_setschedparam(self_tid, sched_class, &param);
         if (0 == result && change_priority)
         {
@@ -99,13 +102,17 @@ static void configure_current_thread_scheduler(
             result = setpriority(PRIO_PROCESS, tid, sched_priority);
             if (0 != result)
             {
-                THREAD_EPROSIMA_LOG_ERROR(thread_name, "Problem to set priority of thread with id [" << tid << "," << thread_name << "] to value " << sched_priority << ". Error '" << strerror(
+                THREAD_EPROSIMA_LOG_ERROR(thread_name,
+                        "Problem to set priority of thread with id [" << tid << "," << thread_name << "] to value "
+                                                                      << sched_priority << ". Error '" << strerror(
                             result) << "'");
             }
         }
         else if (0 != result)
         {
-            THREAD_EPROSIMA_LOG_ERROR(thread_name, "Problem to set scheduler of thread with id [" << self_tid << "," << thread_name << "] to value " << sched_class << ". Error '" << strerror(
+            THREAD_EPROSIMA_LOG_ERROR(thread_name,
+                    "Problem to set scheduler of thread with id [" << self_tid << "," << thread_name << "] to value "
+                                                                   << sched_class << ". Error '" << strerror(
                         result) << "'");
         }
     }
@@ -119,7 +126,10 @@ static void configure_current_thread_scheduler(
         result = pthread_setschedparam(self_tid, sched_class, &param);
         if (0 != result)
         {
-            THREAD_EPROSIMA_LOG_ERROR(thread_name, "Problem to set scheduler of thread with id [" << self_tid << "," << thread_name << "] to value " << sched_class << " with priority " << param.sched_priority << ". Error '" << strerror(
+            THREAD_EPROSIMA_LOG_ERROR(thread_name,
+                    "Problem to set scheduler of thread with id [" << self_tid << "," << thread_name << "] to value "
+                                                                   << sched_class << " with priority "
+                                                                   << param.sched_priority << ". Error '" << strerror(
                         result) << "'");
         }
     }
@@ -139,7 +149,9 @@ static void configure_current_thread_affinity(
                         1);
         if (0 != result)
         {
-            THREAD_EPROSIMA_LOG_ERROR(thread_name, "Problem to set affinity of thread with id [" << self_tid << "," << thread_name << "] to value " << affinity << ". Error '" << strerror(
+            THREAD_EPROSIMA_LOG_ERROR(thread_name,
+                    "Problem to set affinity of thread with id [" << self_tid << "," << thread_name << "] to value "
+                                                                  << affinity << ". Error '" << strerror(
                         result) << "'");
         }
     }
