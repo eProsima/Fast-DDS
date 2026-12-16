@@ -739,6 +739,30 @@ private:
             bool is_builtin);
 
     /**
+     * Remove the data stored for a remote reader associated to a local writer, and unregister its crypto handle.
+     *
+     * @pre SecurityManager mutex must have been taken with exclusive ownership.
+     * @param writer_guid GUID of the local writer.
+     * @param remote_reader_guid GUID of the remote reader.
+     * @return true if the remote reader was associated to the local writer.
+     */
+    bool remove_associated_reader_nts(
+            const GUID_t& writer_guid,
+            const GUID_t& remote_reader_guid);
+
+    /**
+     * Remove the data stored for a remote writer associated to a local reader, and unregister its crypto handle.
+     *
+     * @pre SecurityManager mutex must have been taken with exclusive ownership.
+     * @param reader_guid GUID of the local reader.
+     * @param remote_writer_guid GUID of the remote writer.
+     * @return true if the remote writer was associated to the local reader.
+     */
+    bool remove_associated_writer_nts(
+            const GUID_t& reader_guid,
+            const GUID_t& remote_writer_guid);
+
+    /**
      * Match builtin endpoints with those of a remote participant
      *
      * @pre SecurityManager mutex shouldn't have been taken with exclusive ownership.

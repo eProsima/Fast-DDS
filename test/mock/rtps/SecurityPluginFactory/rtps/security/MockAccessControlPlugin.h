@@ -24,6 +24,7 @@
 #include <fastdds/rtps/builtin/data/ParticipantProxyData.h>
 
 #include <fastdds/rtps/security/accesscontrol/AccessControl.h>
+#include <security/accesscontrol/AccessPermissionsHandle.h>
 #include <gmock/gmock.h>
 
 namespace eprosima {

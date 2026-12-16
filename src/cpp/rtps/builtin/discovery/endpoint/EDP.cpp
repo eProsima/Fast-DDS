@@ -957,6 +957,62 @@ ProxyPool<WriterProxyData>& EDP::get_temporary_writer_proxies_pool()
     return mp_PDP->get_temporary_writer_proxies_pool();
 }
 
+void EDP::unmatch_reader_from_local_writer(
+        RTPSWriter& writer,
+        const GUID_t& participant_guid,
+        const GUID_t& reader_guid)
+{
+    static_cast<void>(participant_guid); // Only used with SECURITY
+
+    if (writer.matched_reader_is_matched(reader_guid) && writer.matched_reader_remove(reader_guid))
+    {
+#if HAVE_SECURITY
+        mp_RTPSParticipant->security_manager().remove_reader(writer.getGuid(), participant_guid, reader_guid);
+#endif // if HAVE_SECURITY
+
+        WriterListener* listener = writer.getListener();
+        if (nullptr != listener)
+        {
+            MatchingInfo info;
+            info.status = REMOVED_MATCHING;
+            info.remoteEndpointGuid = reader_guid;
+            listener->onWriterMatched(&writer, info);
+
+            const PublicationMatchedStatus& pub_info =
+                    update_publication_matched_status(reader_guid, writer.getGuid(), -1);
+            listener->onWriterMatched(&writer, pub_info);
+        }
+    }
+}
+
+void EDP::unmatch_writer_from_local_reader(
+        RTPSReader& reader,
+        const GUID_t& participant_guid,
+        const GUID_t& writer_guid)
+{
+    static_cast<void>(participant_guid); // Only used with SECURITY
+
+    if (reader.matched_writer_is_matched(writer_guid) && reader.matched_writer_remove(writer_guid))
+    {
+#if HAVE_SECURITY
+        mp_RTPSParticipant->security_manager().remove_writer(reader.getGuid(), participant_guid, writer_guid);
+#endif // if HAVE_SECURITY
+
+        ReaderListener* listener = reader.getListener();
+        if (nullptr != listener)
+        {
+            MatchingInfo info;
+            info.status = REMOVED_MATCHING;
+            info.remoteEndpointGuid = writer_guid;
+            listener->onReaderMatched(&reader, info);
+
+            const SubscriptionMatchedStatus& sub_info =
+                    update_subscription_matched_status(reader.getGuid(), writer_guid, -1);
+            listener->onReaderMatched(&reader, sub_info);
+        }
+    }
+}
+
 //TODO This four functions share common code (2 to 2) and surely can be templatized.
 
 bool EDP::pairingReader(
@@ -993,6 +1049,8 @@ bool EDP::pairingReader(
                         *wdatait, R->getAttributes().security_attributes()))
                 {
                     EPROSIMA_LOG_ERROR(RTPS_EDP, "Security manager returns an error for reader " << reader_guid);
+                    // A writer that was already matched must not keep the match
+                    unmatch_writer_from_local_reader(*R, (*pit)->m_guid, writer_guid);
                 }
 #else
                 if (R->matched_writer_add(*wdatait))
@@ -1091,6 +1149,8 @@ bool EDP::pairingWriter(
                         *rdatait, W->getAttributes().security_attributes()))
                 {
                     EPROSIMA_LOG_ERROR(RTPS_EDP, "Security manager returns an error for writer " << W->getGuid());
+                    // A reader that was already matched must not keep the match
+                    unmatch_reader_from_local_writer(*W, (*pit)->m_guid, reader_guid);
                 }
 #else
                 if (W->matched_reader_add(*rdatait))
@@ -1179,6 +1239,8 @@ bool EDP::pairing_reader_proxy_with_any_local_writer(
                         *rdata, w.getAttributes().security_attributes()))
                         {
                             EPROSIMA_LOG_ERROR(RTPS_EDP, "Security manager returns an error for writer " << writerGUID);
+                            // A reader that was already matched must not keep the match
+                            unmatch_reader_from_local_writer(w, participant_guid, reader_guid);
                         }
 #else
                         if (w.matched_reader_add(*rdata))
@@ -1271,6 +1333,8 @@ bool EDP::pairing_reader_proxy_with_local_writer(
                             {
                                 EPROSIMA_LOG_ERROR(RTPS_EDP,
                                 "Security manager returns an error for writer " << writerGUID);
+                                // A reader that was already matched must not keep the match
+                                unmatch_reader_from_local_writer(w, remote_participant_guid, reader_guid);
                             }
                         }
                         else
@@ -1387,6 +1451,8 @@ bool EDP::pairing_writer_proxy_with_any_local_reader(
                         *wdata, r.getAttributes().security_attributes()))
                         {
                             EPROSIMA_LOG_ERROR(RTPS_EDP, "Security manager returns an error for reader " << readerGUID);
+                            // A writer that was already matched must not keep the match
+                            unmatch_writer_from_local_reader(r, participant_guid, writer_guid);
                         }
 #else
                         if (r.matched_writer_add(*wdata))
@@ -1479,6 +1545,8 @@ bool EDP::pairing_writer_proxy_with_local_reader(
                             {
                                 EPROSIMA_LOG_ERROR(RTPS_EDP,
                                 "Security manager returns an error for reader " << readerGUID);
+                                // A writer that was already matched must not keep the match
+                                unmatch_writer_from_local_reader(r, remote_participant_guid, writer_guid);
                             }
                         }
                         else

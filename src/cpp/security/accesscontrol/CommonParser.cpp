@@ -17,6 +17,7 @@
 #include <fastdds/dds/log/Log.hpp>
 
 #include <cassert>
+#include <limits>
 
 #if TIXML2_MAJOR_VERSION >= 6
 #define PRINTLINE(node) node->GetLineNum()
@@ -33,6 +34,28 @@ static const char* Max_str = "max";
 
 using namespace eprosima::fastrtps;
 using namespace ::rtps::security;
+
+/**
+ * @brief Check that an element of a domain id range is the last one, logging an error otherwise.
+ *
+ * @param node Element of the domain id range.
+ *
+ * @return true if no element follows @c node.
+ */
+static bool is_last_element(
+        tinyxml2::XMLElement* node)
+{
+    tinyxml2::XMLElement* next = node->NextSiblingElement();
+
+    if (next != nullptr)
+    {
+        EPROSIMA_LOG_ERROR(XMLPARSER, "Unexpected " << next->Name() << " tag after " << node->Name()
+                                                    << " tag. Line " << PRINTLINE(next));
+        return false;
+    }
+
+    return true;
+}
 
 bool eprosima::fastrtps::rtps::security::parse_domain_id_set(
         tinyxml2::XMLElement* root,
@@ -82,20 +105,33 @@ bool eprosima::fastrtps::rtps::security::parse_domain_id_set(
                         }
                         else
                         {
-                            uint32_t max_domain_id = 0;
+                            // "Max" parameter is optional: without it, the range has no upper bound
+                            uint32_t max_domain_id = std::numeric_limits<uint32_t>::max();
 
-                            // "Max" parameter is optional
-                            if ((subnode = subnode->NextSiblingElement()) != nullptr)
+                            if ((subnode = subnode->NextSiblingElement()) == nullptr)
                             {
-                                if (strcmp(subnode->Name(), Max_str) == 0)
-                                {
-                                    if (tinyxml2::XMLError::XML_SUCCESS != subnode->QueryUnsignedText(&max_domain_id))
-                                    {
-                                        EPROSIMA_LOG_ERROR(XMLPARSER, "Invalid max value of " << DomainId_str <<
-                                                " tag. Line " << PRINTLINE(subnode));
-                                        returned_value = false;
-                                    }
-                                }
+                                EPROSIMA_LOG_WARNING(XMLPARSER, DomainIdRange_str << " without " << Max_str
+                                                                                  << " includes every domain from "
+                                                                                  << min_domain_id << " on. Line "
+                                                                                  << PRINTLINE(node));
+                            }
+                            // Any other tag is an error: ignoring it would leave the range without upper bound
+                            else if (strcmp(subnode->Name(), Max_str) != 0)
+                            {
+                                EPROSIMA_LOG_ERROR(XMLPARSER, "Expected " << Max_str << " tag. Line "
+                                                                          << PRINTLINE(subnode));
+                                returned_value = false;
+                            }
+                            else if (tinyxml2::XMLError::XML_SUCCESS != subnode->QueryUnsignedText(&max_domain_id))
+                            {
+                                EPROSIMA_LOG_ERROR(XMLPARSER, "Invalid max value of " << DomainId_str
+                                                                                      << " tag. Line "
+                                                                                      << PRINTLINE(subnode));
+                                returned_value = false;
+                            }
+                            else if (!is_last_element(subnode))
+                            {
+                                returned_value = false;
                             }
 
                             if (returned_value)
@@ -107,15 +143,19 @@ bool eprosima::fastrtps::rtps::security::parse_domain_id_set(
                     else if (strcmp(subnode->Name(), Max_str) == 0)
                     {
                         uint32_t max_domain_id = 0;
-                        if (tinyxml2::XMLError::XML_SUCCESS == subnode->QueryUnsignedText(&max_domain_id))
-                        {
-                            domains.ranges.push_back(std::make_pair(min_domain_id, max_domain_id));
-                        }
-                        else
+                        if (tinyxml2::XMLError::XML_SUCCESS != subnode->QueryUnsignedText(&max_domain_id))
                         {
                             EPROSIMA_LOG_ERROR(XMLPARSER, "Invalid max value of " << DomainId_str <<
                                     " tag. Line " << PRINTLINE(subnode));
                             returned_value = false;
+                        }
+                        else if (!is_last_element(subnode))
+                        {
+                            returned_value = false;
+                        }
+                        else
+                        {
+                            domains.ranges.push_back(std::make_pair(min_domain_id, max_domain_id));
                         }
                     }
                     else
