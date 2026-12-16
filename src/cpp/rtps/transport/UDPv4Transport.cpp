@@ -489,7 +489,7 @@ bool UDPv4Transport::OpenInputChannel(
                         p_channel_resource->socket()->set_option(ip::multicast::join_group(locatorAddress, ip));
                     }
                 }
-                catch (asio::system_error const& e)
+                catch (const std::exception& e)
                 {
                     (void)e;
                     EPROSIMA_LOG_WARNING(TRANSPORT_UDPV4, "UDPTransport Error binding " << locatorAddressStr << " at port: (" << IPLocator::getPhysicalPort(
@@ -517,7 +517,7 @@ bool UDPv4Transport::OpenInputChannel(
                         {
                             channelResource->socket()->set_option(ip::multicast::join_group(locatorAddress, ip));
                         }
-                        catch (std::system_error& ex)
+                        catch (const std::exception& ex)
                         {
                             (void)ex;
                             EPROSIMA_LOG_WARNING(TRANSPORT_UDPV4,
@@ -532,7 +532,7 @@ bool UDPv4Transport::OpenInputChannel(
                     {
                         channelResource->socket()->set_option(ip::multicast::join_group(locatorAddress, ip));
                     }
-                    catch (std::system_error& ex)
+                    catch (const std::exception& ex)
                     {
                         (void)ex;
                         EPROSIMA_LOG_WARNING(TRANSPORT_UDPV4,
@@ -706,7 +706,7 @@ void UDPv4Transport::update_network_interfaces()
                         channelResource->socket()->set_option(ip::multicast::join_group(
                                     ip::make_address_v4(DEFAULT_METATRAFFIC_MULTICAST_ADDRESS), ip));
                     }
-                    catch (std::system_error& ex)
+                    catch (const std::exception& ex)
                     {
                         (void)ex;
                         EPROSIMA_LOG_WARNING(TRANSPORT_UDPV4,
@@ -722,7 +722,7 @@ void UDPv4Transport::update_network_interfaces()
                     channelResource->socket()->set_option(ip::multicast::join_group(
                                 ip::make_address_v4(DEFAULT_METATRAFFIC_MULTICAST_ADDRESS), ip));
                 }
-                catch (std::system_error& ex)
+                catch (const std::exception& ex)
                 {
                     (void)ex;
                     EPROSIMA_LOG_WARNING(TRANSPORT_UDPV4,

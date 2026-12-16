@@ -21,6 +21,7 @@
 
 
 #include <algorithm>
+#include <cstring>
 #include <mutex>
 
 #include <fastdds/rtps/common/CdrSerialization.hpp>
@@ -95,6 +96,10 @@ bool ConnectionPubSubType::serialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     // Get the serialized length
 #if FASTCDR_VERSION_MAJOR == 1
@@ -136,6 +141,10 @@ bool ConnectionPubSubType::deserialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     return true;
 }
@@ -144,6 +153,7 @@ std::function<uint32_t()> ConnectionPubSubType::getSerializedSizeProvider(
         void* data,
         DataRepresentationId_t data_representation)
 {
+<<<<<<< HEAD
     return [data, data_representation]() -> uint32_t
            {
 #if FASTCDR_VERSION_MAJOR == 1
@@ -167,6 +177,27 @@ std::function<uint32_t()> ConnectionPubSubType::getSerializedSizeProvider(
                }
 #endif // FASTCDR_VERSION_MAJOR == 1
            };
+=======
+    try
+    {
+        eprosima::fastcdr::CdrSizeCalculator calculator(
+            data_representation == DataRepresentationId_t::XCDR_DATA_REPRESENTATION ?
+            eprosima::fastcdr::CdrVersion::XCDRv1 :eprosima::fastcdr::CdrVersion::XCDRv2);
+        size_t current_alignment {0};
+        const ::eprosima::fastdds::statistics::Connection* p_type =
+                static_cast<const ::eprosima::fastdds::statistics::Connection*>(data);
+        auto calc_size = calculator.calculate_serialized_size(*p_type, current_alignment);
+        return static_cast<uint32_t>(calc_size) + 4u /*encapsulation*/;
+    }
+    catch (eprosima::fastcdr::exception::Exception& /*exception*/)
+    {
+        return 0;
+    }
+    catch (const std::exception& /*exception*/)
+    {
+        return 0;
+    }
+>>>>>>> 092b5ec (Extend try-catch with std::exception (#6671))
 }
 
 void* ConnectionPubSubType::createData()
@@ -251,6 +282,10 @@ bool QosPolicyCount_sPubSubType::serialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     // Get the serialized length
 #if FASTCDR_VERSION_MAJOR == 1
@@ -292,6 +327,10 @@ bool QosPolicyCount_sPubSubType::deserialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     return true;
 }
@@ -300,6 +339,7 @@ std::function<uint32_t()> QosPolicyCount_sPubSubType::getSerializedSizeProvider(
         void* data,
         DataRepresentationId_t data_representation)
 {
+<<<<<<< HEAD
     return [data, data_representation]() -> uint32_t
            {
 #if FASTCDR_VERSION_MAJOR == 1
@@ -323,6 +363,27 @@ std::function<uint32_t()> QosPolicyCount_sPubSubType::getSerializedSizeProvider(
                }
 #endif // FASTCDR_VERSION_MAJOR == 1
            };
+=======
+    try
+    {
+        eprosima::fastcdr::CdrSizeCalculator calculator(
+            data_representation == DataRepresentationId_t::XCDR_DATA_REPRESENTATION ?
+            eprosima::fastcdr::CdrVersion::XCDRv1 :eprosima::fastcdr::CdrVersion::XCDRv2);
+        size_t current_alignment {0};
+        const ::eprosima::fastdds::statistics::QosPolicyCount_s* p_type =
+                static_cast<const ::eprosima::fastdds::statistics::QosPolicyCount_s*>(data);
+        auto calc_size = calculator.calculate_serialized_size(*p_type, current_alignment);
+        return static_cast<uint32_t>(calc_size) + 4u /*encapsulation*/;
+    }
+    catch (eprosima::fastcdr::exception::Exception& /*exception*/)
+    {
+        return 0;
+    }
+    catch (const std::exception& /*exception*/)
+    {
+        return 0;
+    }
+>>>>>>> 092b5ec (Extend try-catch with std::exception (#6671))
 }
 
 void* QosPolicyCount_sPubSubType::createData()
@@ -407,6 +468,10 @@ bool BaseStatus_sPubSubType::serialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     // Get the serialized length
 #if FASTCDR_VERSION_MAJOR == 1
@@ -448,6 +513,10 @@ bool BaseStatus_sPubSubType::deserialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     return true;
 }
@@ -456,6 +525,7 @@ std::function<uint32_t()> BaseStatus_sPubSubType::getSerializedSizeProvider(
         void* data,
         DataRepresentationId_t data_representation)
 {
+<<<<<<< HEAD
     return [data, data_representation]() -> uint32_t
            {
 #if FASTCDR_VERSION_MAJOR == 1
@@ -479,6 +549,27 @@ std::function<uint32_t()> BaseStatus_sPubSubType::getSerializedSizeProvider(
                }
 #endif // FASTCDR_VERSION_MAJOR == 1
            };
+=======
+    try
+    {
+        eprosima::fastcdr::CdrSizeCalculator calculator(
+            data_representation == DataRepresentationId_t::XCDR_DATA_REPRESENTATION ?
+            eprosima::fastcdr::CdrVersion::XCDRv1 :eprosima::fastcdr::CdrVersion::XCDRv2);
+        size_t current_alignment {0};
+        const ::eprosima::fastdds::statistics::BaseStatus_s* p_type =
+                static_cast<const ::eprosima::fastdds::statistics::BaseStatus_s*>(data);
+        auto calc_size = calculator.calculate_serialized_size(*p_type, current_alignment);
+        return static_cast<uint32_t>(calc_size) + 4u /*encapsulation*/;
+    }
+    catch (eprosima::fastcdr::exception::Exception& /*exception*/)
+    {
+        return 0;
+    }
+    catch (const std::exception& /*exception*/)
+    {
+        return 0;
+    }
+>>>>>>> 092b5ec (Extend try-catch with std::exception (#6671))
 }
 
 void* BaseStatus_sPubSubType::createData()
@@ -567,6 +658,10 @@ bool IncompatibleQoSStatus_sPubSubType::serialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     // Get the serialized length
 #if FASTCDR_VERSION_MAJOR == 1
@@ -608,6 +703,10 @@ bool IncompatibleQoSStatus_sPubSubType::deserialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     return true;
 }
@@ -616,6 +715,7 @@ std::function<uint32_t()> IncompatibleQoSStatus_sPubSubType::getSerializedSizePr
         void* data,
         DataRepresentationId_t data_representation)
 {
+<<<<<<< HEAD
     return [data, data_representation]() -> uint32_t
            {
 #if FASTCDR_VERSION_MAJOR == 1
@@ -639,6 +739,27 @@ std::function<uint32_t()> IncompatibleQoSStatus_sPubSubType::getSerializedSizePr
                }
 #endif // FASTCDR_VERSION_MAJOR == 1
            };
+=======
+    try
+    {
+        eprosima::fastcdr::CdrSizeCalculator calculator(
+            data_representation == DataRepresentationId_t::XCDR_DATA_REPRESENTATION ?
+            eprosima::fastcdr::CdrVersion::XCDRv1 :eprosima::fastcdr::CdrVersion::XCDRv2);
+        size_t current_alignment {0};
+        const ::eprosima::fastdds::statistics::IncompatibleQoSStatus_s* p_type =
+                static_cast<const ::eprosima::fastdds::statistics::IncompatibleQoSStatus_s*>(data);
+        auto calc_size = calculator.calculate_serialized_size(*p_type, current_alignment);
+        return static_cast<uint32_t>(calc_size) + 4u /*encapsulation*/;
+    }
+    catch (eprosima::fastcdr::exception::Exception& /*exception*/)
+    {
+        return 0;
+    }
+    catch (const std::exception& /*exception*/)
+    {
+        return 0;
+    }
+>>>>>>> 092b5ec (Extend try-catch with std::exception (#6671))
 }
 
 void* IncompatibleQoSStatus_sPubSubType::createData()
@@ -723,6 +844,10 @@ bool LivelinessChangedStatus_sPubSubType::serialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     // Get the serialized length
 #if FASTCDR_VERSION_MAJOR == 1
@@ -764,6 +889,10 @@ bool LivelinessChangedStatus_sPubSubType::deserialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     return true;
 }
@@ -772,6 +901,7 @@ std::function<uint32_t()> LivelinessChangedStatus_sPubSubType::getSerializedSize
         void* data,
         DataRepresentationId_t data_representation)
 {
+<<<<<<< HEAD
     return [data, data_representation]() -> uint32_t
            {
 #if FASTCDR_VERSION_MAJOR == 1
@@ -795,6 +925,27 @@ std::function<uint32_t()> LivelinessChangedStatus_sPubSubType::getSerializedSize
                }
 #endif // FASTCDR_VERSION_MAJOR == 1
            };
+=======
+    try
+    {
+        eprosima::fastcdr::CdrSizeCalculator calculator(
+            data_representation == DataRepresentationId_t::XCDR_DATA_REPRESENTATION ?
+            eprosima::fastcdr::CdrVersion::XCDRv1 :eprosima::fastcdr::CdrVersion::XCDRv2);
+        size_t current_alignment {0};
+        const ::eprosima::fastdds::statistics::LivelinessChangedStatus_s* p_type =
+                static_cast<const ::eprosima::fastdds::statistics::LivelinessChangedStatus_s*>(data);
+        auto calc_size = calculator.calculate_serialized_size(*p_type, current_alignment);
+        return static_cast<uint32_t>(calc_size) + 4u /*encapsulation*/;
+    }
+    catch (eprosima::fastcdr::exception::Exception& /*exception*/)
+    {
+        return 0;
+    }
+    catch (const std::exception& /*exception*/)
+    {
+        return 0;
+    }
+>>>>>>> 092b5ec (Extend try-catch with std::exception (#6671))
 }
 
 void* LivelinessChangedStatus_sPubSubType::createData()
@@ -879,6 +1030,10 @@ bool DeadlineMissedStatus_sPubSubType::serialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     // Get the serialized length
 #if FASTCDR_VERSION_MAJOR == 1
@@ -920,6 +1075,10 @@ bool DeadlineMissedStatus_sPubSubType::deserialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     return true;
 }
@@ -928,6 +1087,7 @@ std::function<uint32_t()> DeadlineMissedStatus_sPubSubType::getSerializedSizePro
         void* data,
         DataRepresentationId_t data_representation)
 {
+<<<<<<< HEAD
     return [data, data_representation]() -> uint32_t
            {
 #if FASTCDR_VERSION_MAJOR == 1
@@ -951,6 +1111,27 @@ std::function<uint32_t()> DeadlineMissedStatus_sPubSubType::getSerializedSizePro
                }
 #endif // FASTCDR_VERSION_MAJOR == 1
            };
+=======
+    try
+    {
+        eprosima::fastcdr::CdrSizeCalculator calculator(
+            data_representation == DataRepresentationId_t::XCDR_DATA_REPRESENTATION ?
+            eprosima::fastcdr::CdrVersion::XCDRv1 :eprosima::fastcdr::CdrVersion::XCDRv2);
+        size_t current_alignment {0};
+        const ::eprosima::fastdds::statistics::DeadlineMissedStatus_s* p_type =
+                static_cast<const ::eprosima::fastdds::statistics::DeadlineMissedStatus_s*>(data);
+        auto calc_size = calculator.calculate_serialized_size(*p_type, current_alignment);
+        return static_cast<uint32_t>(calc_size) + 4u /*encapsulation*/;
+    }
+    catch (eprosima::fastcdr::exception::Exception& /*exception*/)
+    {
+        return 0;
+    }
+    catch (const std::exception& /*exception*/)
+    {
+        return 0;
+    }
+>>>>>>> 092b5ec (Extend try-catch with std::exception (#6671))
 }
 
 void* DeadlineMissedStatus_sPubSubType::createData()
@@ -981,14 +1162,117 @@ bool DeadlineMissedStatus_sPubSubType::getKey(
 
 
 
+<<<<<<< HEAD
+=======
+    try
+    {
+        // Serialize encapsulation
+        ser.serialize_encapsulation();
+        // Serialize the object.
+        ser << *p_type;
+        ser.set_dds_cdr_options({0, 0});
+    }
+    catch (eprosima::fastcdr::exception::Exception& /*exception*/)
+    {
+        return false;
+    }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
+>>>>>>> 092b5ec (Extend try-catch with std::exception (#6671))
 
 
 
 
 
 
+<<<<<<< HEAD
+=======
+        // Deserialize the object.
+        deser >> *p_type;
+    }
+    catch (eprosima::fastcdr::exception::Exception& /*exception*/)
+    {
+        return false;
+    }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
+>>>>>>> 092b5ec (Extend try-catch with std::exception (#6671))
 
 
+<<<<<<< HEAD
+=======
+uint32_t ExtendedIncompatibleQoSStatus_sPubSubType::calculate_serialized_size(
+        const void* const data,
+        DataRepresentationId_t data_representation)
+{
+    try
+    {
+        eprosima::fastcdr::CdrSizeCalculator calculator(
+            data_representation == DataRepresentationId_t::XCDR_DATA_REPRESENTATION ?
+            eprosima::fastcdr::CdrVersion::XCDRv1 :eprosima::fastcdr::CdrVersion::XCDRv2);
+        size_t current_alignment {0};
+        const ::eprosima::fastdds::statistics::ExtendedIncompatibleQoSStatus_s* p_type =
+                static_cast<const ::eprosima::fastdds::statistics::ExtendedIncompatibleQoSStatus_s*>(data);
+        auto calc_size = calculator.calculate_serialized_size(*p_type, current_alignment);
+        return static_cast<uint32_t>(calc_size) + 4u /*encapsulation*/;
+    }
+    catch (eprosima::fastcdr::exception::Exception& /*exception*/)
+    {
+        return 0;
+    }
+    catch (const std::exception& /*exception*/)
+    {
+        return 0;
+    }
+}
+
+void* ExtendedIncompatibleQoSStatus_sPubSubType::create_data()
+{
+    return reinterpret_cast<void*>(new ::eprosima::fastdds::statistics::ExtendedIncompatibleQoSStatus_s());
+}
+
+void ExtendedIncompatibleQoSStatus_sPubSubType::delete_data(
+        void* data)
+{
+    delete(reinterpret_cast<::eprosima::fastdds::statistics::ExtendedIncompatibleQoSStatus_s*>(data));
+}
+
+bool ExtendedIncompatibleQoSStatus_sPubSubType::compute_key(
+        SerializedPayload_t& payload,
+        InstanceHandle_t& handle,
+        bool force_md5)
+{
+    static_cast<void>(payload);
+    static_cast<void>(handle);
+    static_cast<void>(force_md5);
+
+    return false;
+}
+
+bool ExtendedIncompatibleQoSStatus_sPubSubType::compute_key(
+        const void* const data,
+        InstanceHandle_t& handle,
+        bool force_md5)
+{
+    static_cast<void>(data);
+    static_cast<void>(handle);
+    static_cast<void>(force_md5);
+
+    return false;
+}
+
+void ExtendedIncompatibleQoSStatus_sPubSubType::register_type_object_representation()
+{
+    register_ExtendedIncompatibleQoSStatus_s_type_identifier(type_identifiers_);
+}
+
+namespace StatusKind {
+} // namespace StatusKind
+>>>>>>> 092b5ec (Extend try-catch with std::exception (#6671))
 
 MonitorServiceStatusDataPubSubType::MonitorServiceStatusDataPubSubType()
 {
@@ -1052,6 +1336,10 @@ bool MonitorServiceStatusDataPubSubType::serialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     // Get the serialized length
 #if FASTCDR_VERSION_MAJOR == 1
@@ -1093,6 +1381,10 @@ bool MonitorServiceStatusDataPubSubType::deserialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     return true;
 }
@@ -1101,6 +1393,7 @@ std::function<uint32_t()> MonitorServiceStatusDataPubSubType::getSerializedSizeP
         void* data,
         DataRepresentationId_t data_representation)
 {
+<<<<<<< HEAD
     return [data, data_representation]() -> uint32_t
            {
 #if FASTCDR_VERSION_MAJOR == 1
@@ -1124,6 +1417,27 @@ std::function<uint32_t()> MonitorServiceStatusDataPubSubType::getSerializedSizeP
                }
 #endif // FASTCDR_VERSION_MAJOR == 1
            };
+=======
+    try
+    {
+        eprosima::fastcdr::CdrSizeCalculator calculator(
+            data_representation == DataRepresentationId_t::XCDR_DATA_REPRESENTATION ?
+            eprosima::fastcdr::CdrVersion::XCDRv1 :eprosima::fastcdr::CdrVersion::XCDRv2);
+        size_t current_alignment {0};
+        const ::eprosima::fastdds::statistics::MonitorServiceStatusData* p_type =
+                static_cast<const ::eprosima::fastdds::statistics::MonitorServiceStatusData*>(data);
+        auto calc_size = calculator.calculate_serialized_size(*p_type, current_alignment);
+        return static_cast<uint32_t>(calc_size) + 4u /*encapsulation*/;
+    }
+    catch (eprosima::fastcdr::exception::Exception& /*exception*/)
+    {
+        return 0;
+    }
+    catch (const std::exception& /*exception*/)
+    {
+        return 0;
+    }
+>>>>>>> 092b5ec (Extend try-catch with std::exception (#6671))
 }
 
 void* MonitorServiceStatusDataPubSubType::createData()
@@ -1152,6 +1466,12 @@ bool MonitorServiceStatusDataPubSubType::getKey(
     {
         return false;
     }
+
+    // The key buffer is reused between calls, so clear it before serializing the key.
+    // Fast CDR skips alignment padding without writing it, and the non-MD5 path copies 16 bytes even when the
+    // serialized key is shorter. Without this, bytes from previously serialized keys would leak into the
+    // instance handle, and the same key could get different handles.
+    std::memset(key_buffer, 0, (std::max)(eprosima_fastdds_statistics_MonitorServiceStatusData_max_key_cdr_typesize, 16u));
 
     // Object that manages the raw buffer.
     eprosima::fastcdr::FastBuffer fastbuffer(reinterpret_cast<char*>(key_buffer),

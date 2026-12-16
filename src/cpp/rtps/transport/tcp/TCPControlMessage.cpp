@@ -167,6 +167,10 @@ bool ConnectionRequest_t::serialize(
     {
         return false;
     }
+    catch (const std::exception&)
+    {
+        return false;
+    }
 
 #if FASTCDR_VERSION_MAJOR == 1
     payload->length = (uint32_t)ser.getSerializedDataLength(); //Get the serialized length
@@ -193,6 +197,10 @@ bool ConnectionRequest_t::deserialize(
         p_type->deserialize(deser); //Deserialize the object:
     }
     catch (eprosima::fastcdr::exception::Exception& /*exception*/)
+    {
+        return false;
+    }
+    catch (const std::exception&)
     {
         return false;
     }
@@ -259,6 +267,10 @@ bool OpenLogicalPortRequest_t::serialize(
     {
         return false;
     }
+    catch (const std::exception&)
+    {
+        return false;
+    }
 
 #if FASTCDR_VERSION_MAJOR == 1
     payload->length = (uint32_t)ser.getSerializedDataLength(); //Get the serialized length
@@ -285,6 +297,10 @@ bool OpenLogicalPortRequest_t::deserialize(
         p_type->deserialize(deser); //Deserialize the object:
     }
     catch (eprosima::fastcdr::exception::Exception& /*exception*/)
+    {
+        return false;
+    }
+    catch (const std::exception&)
     {
         return false;
     }
@@ -352,6 +368,10 @@ bool CheckLogicalPortsRequest_t::serialize(
     {
         return false;
     }
+    catch (const std::exception&)
+    {
+        return false;
+    }
 
 #if FASTCDR_VERSION_MAJOR == 1
     payload->length = (uint32_t)ser.getSerializedDataLength(); //Get the serialized length
@@ -378,6 +398,10 @@ bool CheckLogicalPortsRequest_t::deserialize(
         p_type->deserialize(deser); //Deserialize the object:
     }
     catch (eprosima::fastcdr::exception::Exception& /*exception*/)
+    {
+        return false;
+    }
+    catch (const std::exception&)
     {
         return false;
     }
@@ -444,6 +468,10 @@ bool KeepAliveRequest_t::serialize(
     {
         return false;
     }
+    catch (const std::exception&)
+    {
+        return false;
+    }
 
 #if FASTCDR_VERSION_MAJOR == 1
     payload->length = (uint32_t)ser.getSerializedDataLength(); //Get the serialized length
@@ -470,6 +498,10 @@ bool KeepAliveRequest_t::deserialize(
         p_type->deserialize(deser); //Deserialize the object:
     }
     catch (eprosima::fastcdr::exception::Exception& /*exception*/)
+    {
+        return false;
+    }
+    catch (const std::exception&)
     {
         return false;
     }
@@ -536,6 +568,10 @@ bool LogicalPortIsClosedRequest_t::serialize(
     {
         return false;
     }
+    catch (const std::exception&)
+    {
+        return false;
+    }
 
 #if FASTCDR_VERSION_MAJOR == 1
     payload->length = (uint32_t)ser.getSerializedDataLength(); //Get the serialized length
@@ -562,6 +598,10 @@ bool LogicalPortIsClosedRequest_t::deserialize(
         p_type->deserialize(deser); //Deserialize the object:
     }
     catch (eprosima::fastcdr::exception::Exception& /*exception*/)
+    {
+        return false;
+    }
+    catch (const std::exception&)
     {
         return false;
     }
@@ -628,6 +668,10 @@ bool BindConnectionResponse_t::serialize(
     {
         return false;
     }
+    catch (const std::exception&)
+    {
+        return false;
+    }
 
 #if FASTCDR_VERSION_MAJOR == 1
     payload->length = (uint32_t)ser.getSerializedDataLength(); //Get the serialized length
@@ -654,6 +698,10 @@ bool BindConnectionResponse_t::deserialize(
         p_type->deserialize(deser); //Deserialize the object:
     }
     catch (eprosima::fastcdr::exception::Exception& /*exception*/)
+    {
+        return false;
+    }
+    catch (const std::exception&)
     {
         return false;
     }
@@ -721,6 +769,10 @@ bool CheckLogicalPortsResponse_t::serialize(
     {
         return false;
     }
+    catch (const std::exception&)
+    {
+        return false;
+    }
 
 #if FASTCDR_VERSION_MAJOR == 1
     payload->length = (uint32_t)ser.getSerializedDataLength(); //Get the serialized length
@@ -747,6 +799,10 @@ bool CheckLogicalPortsResponse_t::deserialize(
         p_type->deserialize(deser); //Deserialize the object:
     }
     catch (eprosima::fastcdr::exception::Exception& /*exception*/)
+    {
+        return false;
+    }
+    catch (const std::exception&)
     {
         return false;
     }

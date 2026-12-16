@@ -21,6 +21,7 @@
 
 
 #include <algorithm>
+#include <cstring>
 #include <mutex>
 
 #include <fastdds/rtps/common/CdrSerialization.hpp>
@@ -94,6 +95,10 @@ bool StructTypePubSubType::serialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     // Get the serialized length
 #if FASTCDR_VERSION_MAJOR == 1
@@ -135,6 +140,10 @@ bool StructTypePubSubType::deserialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     return true;
 }
@@ -143,6 +152,7 @@ std::function<uint32_t()> StructTypePubSubType::getSerializedSizeProvider(
         void* data,
         DataRepresentationId_t data_representation)
 {
+<<<<<<< HEAD
     return [data, data_representation]() -> uint32_t
            {
 #if FASTCDR_VERSION_MAJOR == 1
@@ -166,6 +176,27 @@ std::function<uint32_t()> StructTypePubSubType::getSerializedSizeProvider(
                }
 #endif // FASTCDR_VERSION_MAJOR == 1
            };
+=======
+    try
+    {
+        eprosima::fastcdr::CdrSizeCalculator calculator(
+            data_representation == DataRepresentationId_t::XCDR_DATA_REPRESENTATION ?
+            eprosima::fastcdr::CdrVersion::XCDRv1 :eprosima::fastcdr::CdrVersion::XCDRv2);
+        size_t current_alignment {0};
+        const ::ContentFilterTestType* p_type =
+                static_cast<const ::ContentFilterTestType*>(data);
+        auto calc_size = calculator.calculate_serialized_size(*p_type, current_alignment);
+        return static_cast<uint32_t>(calc_size) + 4u /*encapsulation*/;
+    }
+    catch (eprosima::fastcdr::exception::Exception& /*exception*/)
+    {
+        return 0;
+    }
+    catch (const std::exception& /*exception*/)
+    {
+        return 0;
+    }
+>>>>>>> 092b5ec (Extend try-catch with std::exception (#6671))
 }
 
 void* StructTypePubSubType::createData()

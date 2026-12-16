@@ -567,6 +567,10 @@ bool StatefulWriter::change_removed_by_history(
                 {
                     EPROSIMA_LOG_ERROR(RTPS_WRITER, "Max blocking time reached");
                 }
+                catch (const std::exception& e)
+                {
+                    EPROSIMA_LOG_ERROR(RTPS_WRITER, "Error sending message: " << e.what());
+                }
             }
         }
 
@@ -983,6 +987,11 @@ DeliveryRetCode StatefulWriter::deliver_sample_to_network(
         {
             ret_code = DeliveryRetCode::EXCEEDED_LIMIT;
         }
+        catch (const std::exception& e)
+        {
+            EPROSIMA_LOG_ERROR(RTPS_WRITER, "Error sending message: " << e.what());
+            ret_code = DeliveryRetCode::NOT_DELIVERED;
+        }
 
         if (disable_positive_acks_ && last_sequence_number_ == SequenceNumber_t())
         {
@@ -1267,6 +1276,10 @@ bool StatefulWriter::matched_reader_add(
             catch (const RTPSMessageGroup::timeout&)
             {
                 EPROSIMA_LOG_ERROR(RTPS_WRITER, "Max blocking time reached");
+            }
+            catch (const std::exception& e)
+            {
+                EPROSIMA_LOG_ERROR(RTPS_WRITER, "Error sending message: " << e.what());
             }
         }
 
@@ -1812,6 +1825,10 @@ bool StatefulWriter::send_periodic_heartbeat(
             {
                 EPROSIMA_LOG_ERROR(RTPS_WRITER, "Max blocking time reached");
             }
+            catch (const std::exception& e)
+            {
+                EPROSIMA_LOG_ERROR(RTPS_WRITER, "Error sending message: " << e.what());
+            }
         }
     }
     else if (m_separateSendingEnabled)
@@ -1856,6 +1873,10 @@ bool StatefulWriter::send_periodic_heartbeat(
         catch (const RTPSMessageGroup::timeout&)
         {
             EPROSIMA_LOG_ERROR(RTPS_WRITER, "Max blocking time reached");
+        }
+        catch (const std::exception& e)
+        {
+            EPROSIMA_LOG_ERROR(RTPS_WRITER, "Error sending message: " << e.what());
         }
     }
 
@@ -1907,6 +1928,10 @@ void StatefulWriter::send_heartbeat_to_nts(
             catch (const RTPSMessageGroup::timeout&)
             {
                 EPROSIMA_LOG_ERROR(RTPS_WRITER, "Max blocking time reached");
+            }
+            catch (const std::exception& e)
+            {
+                EPROSIMA_LOG_ERROR(RTPS_WRITER, "Error sending message: " << e.what());
             }
         }
     }

@@ -21,6 +21,7 @@
 
 
 #include <algorithm>
+#include <cstring>
 #include <mutex>
 
 #include <fastdds/rtps/common/CdrSerialization.hpp>

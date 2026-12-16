@@ -1703,6 +1703,10 @@ void StatefulReader::send_acknack(
     {
         EPROSIMA_LOG_ERROR(RTPS_READER, "Max blocking time reached");
     }
+    catch (const std::exception& e)
+    {
+        EPROSIMA_LOG_ERROR(RTPS_READER, "Error sending message: " << e.what());
+    }
 }
 
 bool StatefulReader::send_sync_nts(

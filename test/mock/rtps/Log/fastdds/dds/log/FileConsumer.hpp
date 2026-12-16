@@ -20,7 +20,13 @@
 #ifndef _FASTDDS_DDS_LOG_FILECONSUMER_HPP_
 #define _FASTDDS_DDS_LOG_FILECONSUMER_HPP_
 
+<<<<<<< HEAD:test/mock/rtps/Log/fastdds/dds/log/FileConsumer.hpp
 #include <gmock/gmock.h>
+=======
+#include <algorithm>
+#include <cstring>
+#include <mutex>
+>>>>>>> 092b5ec (Extend try-catch with std::exception (#6671)):src/cpp/fastdds/builtin/type_lookup_service/detail/rpc_typesPubSubTypes.cxx
 
 #include <fastdds/dds/log/Log.hpp>
 #include <fastdds/dds/log/OStreamConsumer.hpp>
