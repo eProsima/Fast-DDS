@@ -411,6 +411,30 @@ private:
             const WriterProxyData* wdata,
             const ReaderProxyData* rdata) const;
 
+    /**
+     * Remove a remote reader from a local writer, if they are matched, and notify the writer's listener.
+     *
+     * @param writer Local writer.
+     * @param participant_guid GUID of the participant of the remote reader.
+     * @param reader_guid GUID of the remote reader.
+     */
+    void unmatch_reader_from_local_writer(
+            RTPSWriter& writer,
+            const GUID_t& participant_guid,
+            const GUID_t& reader_guid);
+
+    /**
+     * Remove a remote writer from a local reader, if they are matched, and notify the reader's listener.
+     *
+     * @param reader Local reader.
+     * @param participant_guid GUID of the participant of the remote writer.
+     * @param writer_guid GUID of the remote writer.
+     */
+    void unmatch_writer_from_local_reader(
+            RTPSReader& reader,
+            const GUID_t& participant_guid,
+            const GUID_t& writer_guid);
+
     using pool_allocator_t =
             foonathan::memory::memory_pool<foonathan::memory::node_pool, foonathan::memory::heap_allocator>;
 

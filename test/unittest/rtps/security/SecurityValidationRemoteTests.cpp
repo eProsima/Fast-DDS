@@ -14,6 +14,8 @@
 
 #include "SecurityTests.hpp"
 
+#include <rtps/security/MockAccessControlPlugin.h>
+
 TEST_F(SecurityTest, discovered_participant_validation_remote_identity_fail)
 {
     initialization_ok();
@@ -1033,6 +1035,115 @@ TEST_F(SecurityTestPendingEndpointTokens, pending_reader_tokens_dropped_on_local
 
     discover_reader(remote_endpoint(0x00000104));
     discover_reader(remote_endpoint(0x00000204));
+}
+
+// Access control is optional, so only the tests about its checks configure the plugin.
+class SecurityTestPendingEndpointTokensAccessControl : public SecurityTestPendingEndpointTokens
+{
+protected:
+
+    void SetUp() override
+    {
+        SecurityTestPendingEndpointTokens::SetUp();
+        SecurityPluginFactory::set_access_control_plugin(access_plugin_);
+
+        // The participants, and the local endpoints, are always allowed
+        ON_CALL(*access_plugin_, validate_local_permissions(_, _, _, _, _)).
+                WillByDefault(WithArg<4>(Invoke(access_plugin_, &MockAccessControlPlugin::get_permissions_handle)));
+        ON_CALL(*access_plugin_, check_create_participant(_, _, _, _)).WillByDefault(Return(true));
+        ON_CALL(*access_plugin_, get_permissions_credential_token(_, _, _)).
+                WillByDefault(DoAll(SetArgPointee<0>(&credential_token_), Return(true)));
+        ON_CALL(*access_plugin_, get_participant_sec_attributes(_, _, _)).WillByDefault(Return(true));
+        ON_CALL(*access_plugin_, validate_remote_permissions(_, _, _, _, _, _, _)).
+                WillByDefault(WithArg<6>(Invoke(access_plugin_, &MockAccessControlPlugin::get_permissions_handle)));
+        ON_CALL(*access_plugin_, check_remote_participant(_, _, _, _)).WillByDefault(Return(true));
+        ON_CALL(*access_plugin_, check_create_datareader(_, _, _, _, _)).WillByDefault(Return(true));
+        ON_CALL(*access_plugin_, get_datareader_sec_attributes(_, _, _, _, _)).WillByDefault(Return(true));
+        ON_CALL(*access_plugin_, check_create_datawriter(_, _, _, _, _)).WillByDefault(Return(true));
+        ON_CALL(*access_plugin_, get_datawriter_sec_attributes(_, _, _, _, _)).WillByDefault(Return(true));
+
+        EXPECT_CALL(*auth_plugin_, set_permissions_credential_and_token(_, _, _)).WillRepeatedly(Return(true));
+        EXPECT_CALL(*auth_plugin_, get_authenticated_peer_credential_token(_, _, _)).
+                WillRepeatedly(DoAll(SetArgPointee<0>(&credential_token_), Return(true)));
+        EXPECT_CALL(*auth_plugin_, return_authenticated_peer_credential_token(_, _)).WillRepeatedly(Return(true));
+    }
+
+    void TearDown() override
+    {
+        SecurityPluginFactory::release_access_control_plugin();
+        SecurityTestPendingEndpointTokens::TearDown();
+    }
+
+    MockAccessControlPlugin* access_plugin_ = new ::testing::NiceMock<MockAccessControlPlugin>();
+    PermissionsCredentialToken credential_token_;
+};
+
+// Regression test: a remote writer approved but still waiting for its crypto tokens is not matched with the data
+// stored when it was approved once a later check of it fails.
+TEST_F(SecurityTestPendingEndpointTokensAccessControl, approved_writer_dropped_when_check_fails_before_tokens)
+{
+    authenticate_remote_participant();
+    register_protected_reader();
+
+    const GUID_t remote_writer = remote_endpoint(0x00000103);
+
+    // The writer is approved, and stored until its crypto tokens arrive
+    EXPECT_CALL(*access_plugin_, check_remote_datawriter(_, _, _, _)).Times(2).
+            WillOnce(Return(true)).
+            WillOnce(Return(false));
+    EXPECT_CALL(crypto_plugin_->cryptokeyfactory_,
+            register_matched_remote_datawriter(Ref(local_reader_handle_), _, _, _)).Times(1).
+            WillOnce(Return(&remote_writer_handle_1_));
+    EXPECT_CALL(crypto_plugin_->cryptokeyexchange_, create_local_datareader_crypto_tokens(_, _, _, _)).Times(1).
+            WillOnce(Return(true));
+    CacheChange_t reader_tokens_change;
+    CacheChange_t* reader_tokens_change_to_remove = new CacheChange_t(500);
+    expect_kx_exchange(reader_tokens_change, reader_tokens_change_to_remove);
+
+    discover_writer(remote_writer);
+    volatile_writer_->listener_->onWriterChangeReceivedByAll(volatile_writer_, reader_tokens_change_to_remove);
+
+    // A later check of the writer fails, so it is no longer stored
+    discover_writer(remote_writer);
+
+    // Its crypto tokens do not match it
+    EXPECT_CALL(crypto_plugin_->cryptokeyexchange_, set_remote_datawriter_crypto_tokens(_, _, _, _)).Times(0);
+
+    receive_writer_tokens(remote_writer);
+}
+
+// Regression test: a remote reader approved but still waiting for its crypto tokens is not matched with the data
+// stored when it was approved once a later check of it fails.
+TEST_F(SecurityTestPendingEndpointTokensAccessControl, approved_reader_dropped_when_check_fails_before_tokens)
+{
+    authenticate_remote_participant();
+    register_protected_writer();
+
+    const GUID_t remote_reader = remote_endpoint(0x00000104);
+
+    // The reader is approved, and stored until its crypto tokens arrive
+    EXPECT_CALL(*access_plugin_, check_remote_datareader(_, _, _, _, _)).Times(2).
+            WillOnce(Return(true)).
+            WillOnce(Return(false));
+    EXPECT_CALL(crypto_plugin_->cryptokeyfactory_,
+            register_matched_remote_datareader(Ref(local_writer_handle_), _, _, _, _)).Times(1).
+            WillOnce(Return(&remote_reader_handle_1_));
+    EXPECT_CALL(crypto_plugin_->cryptokeyexchange_, create_local_datawriter_crypto_tokens(_, _, _, _)).Times(1).
+            WillOnce(Return(true));
+    CacheChange_t writer_tokens_change;
+    CacheChange_t* writer_tokens_change_to_remove = new CacheChange_t(500);
+    expect_kx_exchange(writer_tokens_change, writer_tokens_change_to_remove);
+
+    discover_reader(remote_reader);
+    volatile_writer_->listener_->onWriterChangeReceivedByAll(volatile_writer_, writer_tokens_change_to_remove);
+
+    // A later check of the reader fails, so it is no longer stored
+    discover_reader(remote_reader);
+
+    // Its crypto tokens do not match it
+    EXPECT_CALL(crypto_plugin_->cryptokeyexchange_, set_remote_datareader_crypto_tokens(_, _, _, _)).Times(0);
+
+    receive_reader_tokens(remote_reader);
 }
 
 class SecurityTestPendingEndpointTokensDefaultAllocation : public SecurityTestPendingEndpointTokens

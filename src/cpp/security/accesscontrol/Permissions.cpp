@@ -107,48 +107,145 @@ static const EndpointSecurityAttributes* is_topic_in_sec_attributes(
     return returned_value;
 }
 
+static bool is_topic_in_criteria(
+        const char* topic_name,
+        const Criteria& criteria)
+{
+    for (const auto& topic : criteria.topics)
+    {
+        if (StringMatching::matchPattern(topic.c_str(), topic_name))
+        {
+            return true;
+        }
+    }
+
+    return false;
+}
+
 static bool is_topic_in_criterias(
         const char* topic_name,
         const std::vector<Criteria>& criterias)
 {
-    bool returned_value = false;
-
-    for (auto criteria_it = criterias.begin(); !returned_value &&
-            criteria_it != criterias.end(); ++criteria_it)
+    for (const auto& criteria : criterias)
     {
-        for (auto topic : (*criteria_it).topics)
+        if (is_topic_in_criteria(topic_name, criteria))
         {
-            if (StringMatching::matchPattern(topic.c_str(), topic_name))
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * @brief Check whether a pattern matches every name matched by another pattern.
+ *
+ * Only handles the '*' and '?' wildcards. It may return false for some patterns that do match every name,
+ * but it never returns true for a pattern that does not.
+ *
+ * @param pattern Pattern that must match the names.
+ * @param other Pattern matching the names.
+ *
+ * @return true if @c pattern matches every name matched by @c other.
+ */
+static bool pattern_matches_pattern(
+        const std::string& pattern,
+        const std::string& other)
+{
+    const std::size_t pattern_size = pattern.size();
+    const std::size_t other_size = other.size();
+
+    // matches[i][j] tells whether pattern[i..] matches every name matched by other[j..]
+    std::vector<std::vector<bool>> matches(pattern_size + 1, std::vector<bool>(other_size + 1, false));
+    matches[pattern_size][other_size] = true;
+
+    for (std::size_t i = pattern_size; i-- > 0;)
+    {
+        for (std::size_t j = other_size + 1; j-- > 0;)
+        {
+            if ('*' == pattern[i])
             {
-                returned_value = true;
-                break;
+                // Matches nothing more, or also whatever other[j] matches
+                matches[i][j] = matches[i + 1][j] || (j < other_size && matches[i][j + 1]);
+            }
+            else if (j < other_size && '*' != other[j])
+            {
+                // other[j] is a single character: '?' only matches it with another '?'
+                matches[i][j] = ('?' == pattern[i] || pattern[i] == other[j]) && matches[i + 1][j + 1];
             }
         }
     }
 
-    return returned_value;
+    return matches[0][0];
+}
+
+/**
+ * @brief Check whether a partition of an endpoint is allowed by a partition of the permissions.
+ *
+ * Partitions of endpoints may also contain wildcards, and discovery matches partitions in both directions.
+ * So a partition with wildcards is only allowed if every partition it matches is allowed.
+ *
+ * @param allowed Partition of the permissions, which may contain wildcards.
+ * @param partition Partition of the endpoint.
+ *
+ * @return true if @c partition is allowed by @c allowed.
+ */
+static bool is_partition_allowed(
+        const std::string& allowed,
+        const std::string& partition)
+{
+    // An empty partition in the permissions only allows the default partition.
+    // On Windows, StringMatching takes an empty pattern as matching any string.
+    if (allowed.empty())
+    {
+        return partition.empty();
+    }
+
+    const std::size_t special_pos = partition.find_first_of("[\\");
+
+    if (std::string::npos == special_pos && std::string::npos == partition.find_first_of("*?"))
+    {
+        return StringMatching::matchPattern(allowed.c_str(), partition.c_str());
+    }
+
+    if (allowed == partition)
+    {
+        return true;
+    }
+
+    if (std::string::npos == special_pos)
+    {
+        return pattern_matches_pattern(allowed, partition);
+    }
+
+    // Character sets and escapes are not handled, and not every platform supports them.
+    // From the first one on, take the partition as if it could match anything.
+    return pattern_matches_pattern(allowed, partition.substr(0, special_pos) + "*");
 }
 
 static bool is_partition_in_criterias(
+        const char* topic_name,
         const std::string& partition,
         const std::vector<Criteria>& criterias)
 {
-    bool returned_value = false;
-
-    for (auto criteria_it = criterias.begin(); !returned_value &&
-            criteria_it != criterias.end(); ++criteria_it)
+    for (const auto& criteria : criterias)
     {
-        for (auto part : (*criteria_it).partitions)
+        // A criteria only allows its partitions for its own topics
+        if (!is_topic_in_criteria(topic_name, criteria))
         {
-            if (StringMatching::matchPattern(part.c_str(), partition.c_str()))
+            continue;
+        }
+
+        for (const auto& part : criteria.partitions)
+        {
+            if (is_partition_allowed(part, partition))
             {
-                returned_value = true;
-                break;
+                return true;
             }
         }
     }
 
-    return returned_value;
+    return false;
 }
 
 static bool check_rule(
@@ -166,7 +263,7 @@ static bool check_rule(
 
         if (partitions.empty())
         {
-            if (!is_partition_in_criterias(std::string(), criterias))
+            if (!is_partition_in_criterias(topic_name, std::string(), criterias))
             {
                 returned_value = false;
                 exception = _SecurityException_(std::string("<empty> partition not found in rule."));
@@ -178,7 +275,7 @@ static bool check_rule(
             for (auto partition_it = partitions.begin(); returned_value && partition_it != partitions.end();
                     ++partition_it)
             {
-                if (!is_partition_in_criterias(*partition_it, criterias))
+                if (!is_partition_in_criterias(topic_name, *partition_it, criterias))
                 {
                     returned_value = false;
                     exception = _SecurityException_(*partition_it + std::string(" partition not found in rule."));
@@ -640,9 +737,6 @@ static bool check_subject_name(
             {
                 if (rfc2253_string_compare(grant.subject_name, lih->cert_sn_rfc2253_))
                 {
-                    ah->grant = std::move(grant);
-                    returned_value = true;
-
                     // Remove rules not apply to my domain
                     auto iterator = grant.rules.begin();
                     while (iterator != grant.rules.end())
@@ -656,6 +750,10 @@ static bool check_subject_name(
                             ++iterator;
                         }
                     }
+
+                    // Store the grant only once it holds this domain's rules alone
+                    ah->grant = std::move(grant);
+                    returned_value = true;
 
                     break;
                 }

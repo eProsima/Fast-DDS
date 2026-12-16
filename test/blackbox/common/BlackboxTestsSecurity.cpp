@@ -3239,7 +3239,7 @@ TEST_P(Security, BuiltinAuthenticationAndAccessAndCryptoPlugin_Permissions_valid
 TEST_P(Security, BuiltinAuthenticationAndAccessAndCryptoPlugin_Permissions_validation_fail_on_partition_wildcards)
 {
     {
-        // Wildcards are only considered on PERMISSIONS, partition values should be treated as plain strings
+        // A wildcard partition matching partitions not allowed by Partition* is denied
         PubSubReader<HelloWorldPubSubType> reader("HelloWorldTopic");
         PubSubWriter<HelloWorldPubSubType> writer("HelloWorldTopic");
         std::string governance_file("governance_helloworld_all_enable.smime");
@@ -3297,7 +3297,7 @@ TEST_P(Security, BuiltinAuthenticationAndAccessAndCryptoPlugin_Permissions_valid
     }
 
     {
-        // Wildcards are only considered on PERMISSIONS, partition values should be treated as plain strings
+        // A wildcard partition only matching partitions allowed by Partition* is allowed
         PubSubReader<HelloWorldPubSubType> reader("HelloWorldTopic");
         PubSubWriter<HelloWorldPubSubType> writer("HelloWorldTopic");
         std::string governance_file("governance_helloworld_all_enable.smime");
@@ -3489,6 +3489,76 @@ TEST_P(Security, BuiltinAuthenticationAndAccessAndCryptoPlugin_Permissions_valid
 
     EXPECT_EQ(num_samples / 2u, reader_p_1.getReceivedCount());
     EXPECT_EQ(num_samples / 2u, reader_p_2.getReceivedCount());
+}
+
+// Matched endpoints that move to a partition they are not allowed on must be unmatched
+TEST_P(Security, SecurityPlugins_Permissions_validation_unmatch_on_forbidden_partition_update)
+{
+    std::string governance_file("governance_helloworld_all_enable.smime");
+    std::string permissions_file("permissions_helloworld_partitions.smime");
+
+    PropertyPolicy pub_property_policy;
+    fill_pub_auth(pub_property_policy);
+    fill_access(pub_property_policy, governance_file, permissions_file);
+    fill_crypto(pub_property_policy);
+
+    PropertyPolicy sub_property_policy;
+    fill_sub_auth(sub_property_policy);
+    fill_access(sub_property_policy, governance_file, permissions_file);
+    fill_crypto(sub_property_policy);
+
+    // Permissions only allow partitions matching Partition*
+    const std::vector<std::string> forbidden_partitions {"Partition1", "Forbidden"};
+
+    {
+        // The reader removes a matched writer that adds a forbidden partition
+        PubSubReader<HelloWorldPubSubType> reader("HelloWorldTopic");
+        PubSubWriter<HelloWorldPubSubType> writer("HelloWorldTopic");
+
+        reader.partition("Partition1").reliability(eprosima::fastrtps::RELIABLE_RELIABILITY_QOS)
+                .property_policy(sub_property_policy).init();
+        ASSERT_TRUE(reader.isInitialized());
+
+        writer.partition("Partition1").reliability(eprosima::fastrtps::RELIABLE_RELIABILITY_QOS)
+                .property_policy(pub_property_policy).init();
+        ASSERT_TRUE(writer.isInitialized());
+
+        reader.wait_discovery();
+        writer.wait_discovery();
+
+        ASSERT_TRUE(writer.update_partitions(forbidden_partitions));
+        ASSERT_TRUE(reader.wait_writer_undiscovery(std::chrono::seconds(10)));
+
+        auto data = default_helloworld_data_generator();
+        reader.startReception(data);
+        writer.send(data);
+        EXPECT_EQ(reader.block_for_all(std::chrono::seconds(2)), 0u);
+    }
+
+    {
+        // The writer removes a matched reader that adds a forbidden partition
+        PubSubReader<HelloWorldPubSubType> reader("HelloWorldTopic");
+        PubSubWriter<HelloWorldPubSubType> writer("HelloWorldTopic");
+
+        reader.partition("Partition1").reliability(eprosima::fastrtps::RELIABLE_RELIABILITY_QOS)
+                .property_policy(sub_property_policy).init();
+        ASSERT_TRUE(reader.isInitialized());
+
+        writer.partition("Partition1").reliability(eprosima::fastrtps::RELIABLE_RELIABILITY_QOS)
+                .property_policy(pub_property_policy).init();
+        ASSERT_TRUE(writer.isInitialized());
+
+        reader.wait_discovery();
+        writer.wait_discovery();
+
+        ASSERT_TRUE(reader.update_partitions(forbidden_partitions));
+        ASSERT_TRUE(writer.wait_reader_undiscovery(std::chrono::seconds(10)));
+
+        auto data = default_helloworld_data_generator();
+        reader.startReception(data);
+        writer.send(data);
+        EXPECT_EQ(reader.block_for_all(std::chrono::seconds(2)), 0u);
+    }
 }
 
 template<typename DataType>

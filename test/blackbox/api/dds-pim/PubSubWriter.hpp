@@ -1536,6 +1536,17 @@ public:
         return (ReturnCode_t::RETCODE_OK == publisher_->set_qos(publisher_qos_));
     }
 
+    bool update_partitions(
+            const std::vector<std::string>& partitions)
+    {
+        publisher_qos_.partition().clear();
+        for (const auto& partition : partitions)
+        {
+            publisher_qos_.partition().push_back(partition.c_str());
+        }
+        return (ReturnCode_t::RETCODE_OK == publisher_->set_qos(publisher_qos_));
+    }
+
     bool set_qos()
     {
         return (ReturnCode_t::RETCODE_OK == datawriter_->set_qos(datawriter_qos_));
