@@ -55,6 +55,10 @@ bool TypeSupport::serialize(
     {
         result = false;
     }
+    catch (const std::exception&)
+    {
+        result = false;
+    }
 
     return result;
 }
@@ -69,6 +73,10 @@ bool TypeSupport::deserialize(
         result = get()->deserialize(payload, data);
     }
     catch (eprosima::fastcdr::exception::Exception&)
+    {
+        result = false;
+    }
+    catch (const std::exception&)
     {
         result = false;
     }

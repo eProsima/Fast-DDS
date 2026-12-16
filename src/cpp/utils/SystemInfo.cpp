@@ -85,7 +85,7 @@ ReturnCode_t SystemInfo::get_env(
     {
         file >> file_content;
     }
-    catch (const nlohmann::json::exception&)
+    catch (const std::exception&)
     {
         return ReturnCode_t::RETCODE_ERROR;
     }
@@ -94,7 +94,7 @@ ReturnCode_t SystemInfo::get_env(
     {
         env_value = file_content.at(env_name);
     }
-    catch (const nlohmann::json::exception&)
+    catch (const std::exception&)
     {
         return ReturnCode_t::RETCODE_NO_DATA;
     }

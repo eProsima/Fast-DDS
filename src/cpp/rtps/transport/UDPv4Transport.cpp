@@ -388,7 +388,7 @@ bool UDPv4Transport::OpenInputChannel(
                         p_channel_resource->socket()->set_option(ip::multicast::join_group(locatorAddress, ip));
                     }
                 }
-                catch (asio::system_error const& e)
+                catch (const std::exception& e)
                 {
                     (void)e;
                     logWarning(RTPS_MSG_OUT, "UDPTransport Error binding " << locatorAddressStr << " at port: (" << IPLocator::getPhysicalPort(
@@ -416,7 +416,7 @@ bool UDPv4Transport::OpenInputChannel(
                         {
                             channelResource->socket()->set_option(ip::multicast::join_group(locatorAddress, ip));
                         }
-                        catch (std::system_error& ex)
+                        catch (const std::exception& ex)
                         {
                             (void)ex;
                             logWarning(RTPS_MSG_OUT, "Error joining multicast group on " << ip << ": " << ex.what());
@@ -430,7 +430,7 @@ bool UDPv4Transport::OpenInputChannel(
                     {
                         channelResource->socket()->set_option(ip::multicast::join_group(locatorAddress, ip));
                     }
-                    catch (std::system_error& ex)
+                    catch (const std::exception& ex)
                     {
                         (void)ex;
                         logWarning(RTPS_MSG_OUT, "Error joining multicast group on " << ip << ": " << ex.what());
@@ -595,7 +595,7 @@ void UDPv4Transport::update_network_interfaces()
                         channelResource->socket()->set_option(ip::multicast::join_group(
                                     ip::address_v4::from_string(DEFAULT_METATRAFFIC_MULTICAST_ADDRESS), ip));
                     }
-                    catch (std::system_error& ex)
+                    catch (const std::exception& ex)
                     {
                         (void)ex;
                         logWarning(RTPS_MSG_OUT, "Error joining multicast group on " << ip << ": " << ex.what());
@@ -610,7 +610,7 @@ void UDPv4Transport::update_network_interfaces()
                     channelResource->socket()->set_option(ip::multicast::join_group(
                                 ip::address_v4::from_string(DEFAULT_METATRAFFIC_MULTICAST_ADDRESS), ip));
                 }
-                catch (std::system_error& ex)
+                catch (const std::exception& ex)
                 {
                     (void)ex;
                     logWarning(RTPS_MSG_OUT, "Error joining multicast group on " << ip << ": " << ex.what());

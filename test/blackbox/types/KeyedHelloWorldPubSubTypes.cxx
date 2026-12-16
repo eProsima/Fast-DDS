@@ -20,8 +20,14 @@
  */
 
 
+<<<<<<< HEAD
 #include <fastcdr/FastBuffer.h>
 #include <fastcdr/Cdr.h>
+=======
+#include <algorithm>
+#include <cstring>
+#include <mutex>
+>>>>>>> 092b5ec (Extend try-catch with std::exception (#6671))
 
 #include "KeyedHelloWorldPubSubTypes.h"
 
@@ -72,6 +78,10 @@ bool KeyedHelloWorldPubSubType::serialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     // Get the serialized length
     payload->length = static_cast<uint32_t>(ser.getSerializedDataLength());
@@ -104,11 +114,49 @@ bool KeyedHelloWorldPubSubType::deserialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     return true;
 }
 
+<<<<<<< HEAD
 std::function<uint32_t()> KeyedHelloWorldPubSubType::getSerializedSizeProvider(
+=======
+uint32_t KeyedHelloWorldPubSubType::calculate_serialized_size(
+        const void* const data,
+        DataRepresentationId_t data_representation)
+{
+    try
+    {
+        eprosima::fastcdr::CdrSizeCalculator calculator(
+            data_representation == DataRepresentationId_t::XCDR_DATA_REPRESENTATION ?
+            eprosima::fastcdr::CdrVersion::XCDRv1 :eprosima::fastcdr::CdrVersion::XCDRv2);
+        size_t current_alignment {0};
+        const ::KeyedHelloWorld* p_type =
+                static_cast<const ::KeyedHelloWorld*>(data);
+        auto calc_size = calculator.calculate_serialized_size(*p_type, current_alignment);
+        return static_cast<uint32_t>(calc_size) + 4u /*encapsulation*/;
+    }
+    catch (eprosima::fastcdr::exception::Exception& /*exception*/)
+    {
+        return 0;
+    }
+    catch (const std::exception& /*exception*/)
+    {
+        return 0;
+    }
+}
+
+void* KeyedHelloWorldPubSubType::create_data()
+{
+    return reinterpret_cast<void*>(new ::KeyedHelloWorld());
+}
+
+void KeyedHelloWorldPubSubType::delete_data(
+>>>>>>> 092b5ec (Extend try-catch with std::exception (#6671))
         void* data)
 {
     return [data]() -> uint32_t
@@ -139,7 +187,15 @@ bool KeyedHelloWorldPubSubType::getKey(
         return false;
     }
 
+<<<<<<< HEAD
     KeyedHelloWorld* p_type = static_cast<KeyedHelloWorld*>(data);
+=======
+    // The key buffer is reused between calls, so clear it before serializing the key.
+    // Fast CDR skips alignment padding without writing it, and the non-MD5 path copies 16 bytes even when the
+    // serialized key is shorter. Without this, bytes from previously serialized keys would leak into the
+    // instance handle, and the same key could get different handles.
+    std::memset(key_buffer, 0, (std::max)(KeyedHelloWorld_max_key_cdr_typesize, 16u));
+>>>>>>> 092b5ec (Extend try-catch with std::exception (#6671))
 
     // Object that manages the raw buffer.
     eprosima::fastcdr::FastBuffer fastbuffer(reinterpret_cast<char*>(m_keyBuffer),

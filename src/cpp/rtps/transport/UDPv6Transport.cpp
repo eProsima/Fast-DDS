@@ -394,7 +394,7 @@ bool UDPv6Transport::OpenInputChannel(
                                 ip.scope_id()));
                     }
                 }
-                catch (asio::system_error const& e)
+                catch (const std::exception& e)
                 {
                     logWarning(RTPS_MSG_OUT, "UDPTransport Error binding " << locatorAddressStr << " at port: (" <<
                             IPLocator::getPhysicalPort(locator) << ") with msg: " << e.what());
@@ -422,7 +422,7 @@ bool UDPv6Transport::OpenInputChannel(
                             channelResource->socket()->set_option(ip::multicast::join_group(locatorAddress,
                                     ip.scope_id()));
                         }
-                        catch (std::system_error& ex)
+                        catch (const std::exception& ex)
                         {
                             (void)ex;
                             logWarning(RTPS_MSG_OUT, "Error joining multicast group on " << ip << ": " << ex.what());
@@ -436,7 +436,7 @@ bool UDPv6Transport::OpenInputChannel(
                     {
                         channelResource->socket()->set_option(ip::multicast::join_group(locatorAddress, ip.scope_id()));
                     }
-                    catch (std::system_error& ex)
+                    catch (const std::exception& ex)
                     {
                         (void)ex;
                         logWarning(RTPS_MSG_OUT, "Error joining multicast group on " << ip << ": " << ex.what());

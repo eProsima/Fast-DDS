@@ -141,7 +141,7 @@ void TCPChannelResourceSecure::connect(
                         }
                     });
         }
-        catch (const std::system_error& error)
+        catch (const std::exception& error)
         {
             logError(RTCP, "Openning socket " << error.what());
         }
