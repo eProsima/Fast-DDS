@@ -3183,24 +3183,37 @@ void SecurityManager::remove_reader(
 
     std::lock_guard<shared_mutex> _(mutex_);
 
+    if (!remove_associated_reader_nts(writer_guid, remote_reader_guid))
+    {
+        EPROSIMA_LOG_INFO(SECURITY, "Cannot find remote reader " << remote_reader_guid << std::endl);
+    }
+}
+
+bool SecurityManager::remove_associated_reader_nts(
+        const GUID_t& writer_guid,
+        const GUID_t& remote_reader_guid)
+{
+    if (crypto_plugin_ == nullptr)
+    {
+        return false;
+    }
+
     auto local_writer = writer_handles_.find(writer_guid);
 
     if (local_writer != writer_handles_.end())
     {
-        SecurityException exception;
-
         auto rit = local_writer->second.associated_readers.find(remote_reader_guid);
 
         if (rit != local_writer->second.associated_readers.end())
         {
+            SecurityException exception;
             crypto_plugin_->cryptokeyfactory()->unregister_datareader(std::get<1>(rit->second), exception);
             local_writer->second.associated_readers.erase(rit);
-        }
-        else
-        {
-            EPROSIMA_LOG_INFO(SECURITY, "Cannot find remote reader " << remote_reader_guid << std::endl);
+            return true;
         }
     }
+
+    return false;
 }
 
 bool SecurityManager::discovered_builtin_reader(
@@ -3285,6 +3298,9 @@ bool SecurityManager::discovered_reader(
             {
                 EPROSIMA_LOG_ERROR(SECURITY, "Error checking create remote reader " << remote_reader_data.guid
                                                                                     << " (" << exception.what() << ")");
+                // An approved reader waiting for its crypto tokens would be matched with the data stored when
+                // it was approved, without checking it again
+                remove_associated_reader_nts(writer_guid, remote_reader_data.guid);
             }
         }
     }
@@ -3549,24 +3565,37 @@ void SecurityManager::remove_writer(
 
     std::lock_guard<shared_mutex> _(mutex_);
 
+    if (!remove_associated_writer_nts(reader_guid, remote_writer_guid))
+    {
+        EPROSIMA_LOG_INFO(SECURITY, "Cannot find remote writer " << remote_writer_guid << std::endl);
+    }
+}
+
+bool SecurityManager::remove_associated_writer_nts(
+        const GUID_t& reader_guid,
+        const GUID_t& remote_writer_guid)
+{
+    if (crypto_plugin_ == nullptr)
+    {
+        return false;
+    }
+
     auto local_reader = reader_handles_.find(reader_guid);
 
     if (local_reader != reader_handles_.end())
     {
-        SecurityException exception;
-
         auto wit = local_reader->second.associated_writers.find(remote_writer_guid);
 
         if (wit != local_reader->second.associated_writers.end())
         {
+            SecurityException exception;
             crypto_plugin_->cryptokeyfactory()->unregister_datawriter(std::get<1>(wit->second), exception);
             local_reader->second.associated_writers.erase(wit);
-        }
-        else
-        {
-            EPROSIMA_LOG_INFO(SECURITY, "Cannot find remote writer " << remote_writer_guid << std::endl);
+            return true;
         }
     }
+
+    return false;
 }
 
 bool SecurityManager::discovered_builtin_writer(
@@ -3650,6 +3679,9 @@ bool SecurityManager::discovered_writer(
             {
                 EPROSIMA_LOG_ERROR(SECURITY, "Error checking create remote writer " << remote_writer_data.guid
                                                                                     << " (" << exception.what() << ")");
+                // An approved writer waiting for its crypto tokens would be matched with the data stored when
+                // it was approved, without checking it again
+                remove_associated_writer_nts(reader_guid, remote_writer_data.guid);
             }
         }
     }

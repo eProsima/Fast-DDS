@@ -491,15 +491,30 @@ bool DistinguishedNameSpecialized::operator ==(
         return false;
     }
 
+    // Each attribute must match a different attribute of the other name.
+    // Otherwise, a name repeating one of the attributes of the other name would match it.
+    std::array<bool, MAX_VALUES_> used {};
+
     for (size_t i = 0; i < size_; ++i)
     {
-        if (other.get_attribute(this->types_[i]) != this->values_[i])
+        bool found = false;
+
+        for (size_t j = 0; !found && j < other.size_; ++j)
+        {
+            if (!used[j] && other.types_[j] == this->types_[i] && other.values_[j] == this->values_[i])
+            {
+                used[j] = true;
+                found = true;
+            }
+        }
+
+        if (!found)
         {
             return false;
         }
     }
 
-    // If same size and all keys in A are in B, all keys in B are in A
+    // If same size and each attribute in A matches a different one in B, each attribute in B matches one in A
     return true;
 }
 

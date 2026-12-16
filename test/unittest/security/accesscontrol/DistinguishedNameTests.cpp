@@ -178,6 +178,43 @@ TEST(DistinguishedNameTests, rfc2253_string_compare_negative)
     ASSERT_FALSE(rfc2253_string_compare("CN=Admin\\", "CN=Admin"));
 }
 
+/*
+ * Regression test for advisory GHSA-3h5g-pcx7-88g6.
+ *
+ * Test rfc2253_string_compare function with repeated attribute types.
+ * Every attribute must match a different attribute of the other name, in both directions.
+ */
+TEST(DistinguishedNameTests, rfc2253_string_compare_repeated_attribute_types)
+{
+    const std::vector<std::pair<DistinguishedName, DistinguishedName>> equal_names = {
+        {"OU=Engineering,OU=Engineering", "OU=Engineering,OU=Engineering"},
+        {"CN=Admin,OU=Engineering,OU=Sales", "CN=Admin,OU=Engineering,OU=Sales"},
+        {"CN=Admin,OU=Engineering,OU=Sales", "OU=Sales,CN=Admin,OU=Engineering"},
+        {"CN=Admin,OU=Sales,OU=Sales,OU=Engineering", "OU=Sales,OU=Engineering,CN=Admin,OU=Sales"},
+    };
+
+    for (const auto& names : equal_names)
+    {
+        EXPECT_TRUE(rfc2253_string_compare(names.first, names.second)) << names.first << " != " << names.second;
+        EXPECT_TRUE(rfc2253_string_compare(names.second, names.first)) << names.second << " != " << names.first;
+    }
+
+    const std::vector<std::pair<DistinguishedName, DistinguishedName>> different_names = {
+        {"OU=Engineering,OU=Engineering", "CN=Attacker,OU=Engineering"},
+        {"OU=Engineering,OU=Engineering", "OU=Engineering,OU=Sales"},
+        {"CN=Admin,OU=Engineering,OU=Engineering", "CN=Admin,OU=Engineering,OU=Sales"},
+        {"OU=Engineering,OU=Engineering,OU=Engineering", "CN=Attacker,OU=Engineering,OU=Engineering"},
+        {"OU=Engineering,OU=Engineering,OU=Engineering", "CN=Attacker,OU=Sales,OU=Engineering"},
+        {"CN=Admin,CN=Admin,O=eProsima", "CN=Admin,O=eProsima,C=ES"},
+    };
+
+    for (const auto& names : different_names)
+    {
+        EXPECT_FALSE(rfc2253_string_compare(names.first, names.second)) << names.first << " == " << names.second;
+        EXPECT_FALSE(rfc2253_string_compare(names.second, names.first)) << names.second << " == " << names.first;
+    }
+}
+
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 // details functions
 

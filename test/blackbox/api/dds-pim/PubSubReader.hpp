@@ -877,6 +877,25 @@ public:
         std::cout << "Reader removal finished..." << std::endl;
     }
 
+    bool wait_writer_undiscovery(
+            std::chrono::seconds timeout,
+            unsigned int matched = 0)
+    {
+        std::unique_lock<std::mutex> lock(mutexDiscovery_);
+
+        std::cout << "Reader is waiting removal..." << std::endl;
+
+        bool ret_value = cvDiscovery_.wait_for(lock, timeout, [&]()
+                        {
+                            return matched_ <= matched;
+                        });
+
+        std::cout << "Reader removal finished " << (ret_value ? "successfully" : "unsuccessfully") << "..."
+                  << std::endl;
+
+        return ret_value;
+    }
+
     void wait_liveliness_recovered(
             unsigned int times = 1)
     {
@@ -1818,6 +1837,17 @@ public:
     {
         subscriber_qos_.partition().clear();
         subscriber_qos_.partition().push_back(partition.c_str());
+        return (eprosima::fastdds::dds::RETCODE_OK == subscriber_->set_qos(subscriber_qos_));
+    }
+
+    bool update_partitions(
+            const std::vector<std::string>& partitions)
+    {
+        subscriber_qos_.partition().clear();
+        for (const auto& partition : partitions)
+        {
+            subscriber_qos_.partition().push_back(partition.c_str());
+        }
         return (eprosima::fastdds::dds::RETCODE_OK == subscriber_->set_qos(subscriber_qos_));
     }
 

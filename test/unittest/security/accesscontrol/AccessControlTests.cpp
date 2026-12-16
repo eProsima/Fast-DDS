@@ -13,6 +13,7 @@
 // limitations under the License.
 
 #include <iostream>
+#include <limits>
 #include <string>
 
 #include <gtest/gtest.h>
@@ -22,6 +23,7 @@
 #include <rtps/builtin/data/WriterProxyData.hpp>
 #include <rtps/messages/CDRMessage.hpp>
 #include <security/accesscontrol/AccessPermissionsHandle.h>
+#include <security/accesscontrol/CommonParser.h>
 #include <security/accesscontrol/Permissions.h>
 #include <security/accesscontrol/PermissionsParser.h>
 #include <security/authentication/PKIDH.h>
@@ -83,6 +85,13 @@ public:
             bool success);
     void check_remote_datareader(
             const RTPSParticipantAttributes& participant_attr,
+            bool success);
+
+    /**
+     * Check the local and remote readers of the subscriber and the local and remote writers of the publisher,
+     * using the current topic_name, partitions and domain_id.
+     */
+    void check_all_endpoints(
             bool success);
 
     PKIDH authentication_plugin;
@@ -310,6 +319,22 @@ void AccessControlTest::check_remote_datawriter(
         ASSERT_FALSE(result);
     }
     ASSERT_TRUE(access_plugin.return_permissions_handle(access_handle, exception)) << exception.what();
+}
+
+void AccessControlTest::check_all_endpoints(
+        bool success)
+{
+    SCOPED_TRACE("topic " + topic_name + ", domain " + std::to_string(domain_id));
+
+    RTPSParticipantAttributes subscriber_participant_attr;
+    fill_subscriber_participant_security_attributes(subscriber_participant_attr);
+    check_local_datareader(subscriber_participant_attr, success);
+    check_remote_datareader(subscriber_participant_attr, success);
+
+    RTPSParticipantAttributes publisher_participant_attr;
+    fill_publisher_participant_security_attributes(publisher_participant_attr);
+    check_local_datawriter(publisher_participant_attr, success);
+    check_remote_datawriter(publisher_participant_attr, success);
 }
 
 TEST_F(AccessControlTest, validate_topic_access_ok_no_partitions)
@@ -724,6 +749,204 @@ TEST_F(AccessControlTest, validate_topic_access_fail_on_topic_allowed_in_other_d
     topic_name = "HelloWorldTopic_domain_10";
     check_local_datareader(subscriber_participant_attr, false);
     check_local_datawriter(publisher_participant_attr, false);
+}
+
+/**
+ * @test Regression test for advisories GHSA-v4pv-m292-pvvr and GHSA-rm47-vw8g-58r6.
+ *
+ * Each criteria of a rule binds its topics to its own partitions. The permissions allow, in the same rule,
+ * HelloWorldTopic_criteria_A on PartitionA, HelloWorldTopic_criteria_B on PartitionB and
+ * HelloWorldTopic_criteria_C on the default partition. A topic must not use the partitions of another criteria.
+ */
+TEST_F(AccessControlTest, validate_partition_access_fail_on_partition_of_other_criteria)
+{
+    permissions_file = "permissions_cross_criteria.smime";
+
+    // Pairs allowed by the permissions
+    topic_name = "HelloWorldTopic_criteria_A";
+    partitions = {"PartitionA"};
+    check_all_endpoints(true);
+
+    topic_name = "HelloWorldTopic_criteria_B";
+    partitions = {"PartitionB"};
+    check_all_endpoints(true);
+
+    topic_name = "HelloWorldTopic_criteria_C";
+    partitions.clear();
+    check_all_endpoints(true);
+
+    // Partition allowed only for another topic
+    topic_name = "HelloWorldTopic_criteria_A";
+    partitions = {"PartitionB"};
+    check_all_endpoints(false);
+
+    topic_name = "HelloWorldTopic_criteria_B";
+    partitions = {"PartitionA"};
+    check_all_endpoints(false);
+
+    // Only one of the partitions is allowed for the topic
+    topic_name = "HelloWorldTopic_criteria_A";
+    partitions = {"PartitionA", "PartitionB"};
+    check_all_endpoints(false);
+
+    // Default partition allowed only for another topic
+    topic_name = "HelloWorldTopic_criteria_A";
+    partitions.clear();
+    check_all_endpoints(false);
+
+    // Partition of another criteria for a topic without partitions
+    topic_name = "HelloWorldTopic_criteria_C";
+    partitions = {"PartitionA"};
+    check_all_endpoints(false);
+}
+
+/**
+ * @test Regression test for advisory GHSA-hx35-cfvv-j7hm.
+ *
+ * Endpoint partitions may contain wildcards, and discovery matches them in both directions.
+ * A wildcard partition must only be allowed when every partition it matches is allowed by the permissions.
+ * The permissions allow Partition? on HelloWorldTopic_partition_question_mark and Partition* on
+ * HelloWorldTopic_partition_star.
+ */
+TEST_F(AccessControlTest, validate_partition_access_fail_on_wildcard_partition_wider_than_permissions)
+{
+    permissions_file = "permissions_partition_wildcards.smime";
+
+    topic_name = "HelloWorldTopic_partition_question_mark";
+
+    // Allowed partitions
+    for (const char* partition : {"Partition1", "Partition?"})
+    {
+        partitions = {partition};
+        check_all_endpoints(true);
+    }
+
+    // Partitions matching partitions not allowed by Partition?
+    for (const char* partition : {"Partition*", "Partition1*", "Partition??", "*Partition?", "*", "Partition1?",
+                                  "Partition[12]"})
+    {
+        partitions = {partition};
+        check_all_endpoints(false);
+    }
+
+    topic_name = "HelloWorldTopic_partition_star";
+
+    // Allowed partitions
+    for (const char* partition : {"Partition", "Partition1", "Partition?", "Partition*", "Partition1*",
+                                  "Partition*1", "Partition??", "Partition[12]"})
+    {
+        partitions = {partition};
+        check_all_endpoints(true);
+    }
+
+    // Partitions matching partitions not allowed by Partition*
+    for (const char* partition : {"*", "Part*", "?artition", "*Partition", "Partitio?"})
+    {
+        partitions = {partition};
+        check_all_endpoints(false);
+    }
+}
+
+/**
+ * @test Regression test for advisory GHSA-3h5g-pcx7-88g6.
+ *
+ * The first grant of the permissions has a subject that repeats the ST attribute of the subscriber's subject,
+ * instead of its C attribute, and allows HelloWorldTopic_privileged.
+ * The subscriber must get its own grant, which only allows HelloWorldTopic_regular.
+ */
+TEST_F(AccessControlTest, validate_grant_fail_on_subject_with_repeated_attribute)
+{
+    permissions_file = "permissions_duplicate_dn_attributes.smime";
+
+    RTPSParticipantAttributes subscriber_participant_attr;
+    fill_subscriber_participant_security_attributes(subscriber_participant_attr);
+
+    topic_name = "HelloWorldTopic_regular";
+    check_local_datareader(subscriber_participant_attr, true);
+    check_remote_datareader(subscriber_participant_attr, true);
+
+    topic_name = "HelloWorldTopic_privileged";
+    check_local_datareader(subscriber_participant_attr, false);
+    check_remote_datareader(subscriber_participant_attr, false);
+}
+
+/**
+ * @test Regression test for advisory GHSA-r52w-32r3-mq5q.
+ *
+ * A domain range without max has no upper bound.
+ * The permissions deny HelloWorldTopic_deny_open_range from domain 1 on, before allowing it on domains [0, 230],
+ * and allow HelloWorldTopic_allow_open_range from domain 5 on.
+ */
+TEST_F(AccessControlTest, validate_topic_access_on_domain_range_without_max)
+{
+    permissions_file = "permissions_open_domain_range.smime";
+
+    topic_name = "HelloWorldTopic_deny_open_range";
+
+    domain_id = 0;
+    check_all_endpoints(true);
+
+    for (uint32_t domain : {1u, 2u, 230u})
+    {
+        domain_id = domain;
+        check_all_endpoints(false);
+    }
+
+    topic_name = "HelloWorldTopic_allow_open_range";
+
+    for (uint32_t domain : {0u, 4u})
+    {
+        domain_id = domain;
+        check_all_endpoints(false);
+    }
+
+    for (uint32_t domain : {5u, 6u, 230u})
+    {
+        domain_id = domain;
+        check_all_endpoints(true);
+    }
+}
+
+static bool parse_domain_id_range(
+        const std::string& range,
+        Domains& domains)
+{
+    tinyxml2::XMLDocument document;
+    const std::string xml = "<domains><id_range>" + range + "</id_range></domains>";
+    EXPECT_EQ(tinyxml2::XML_SUCCESS, document.Parse(xml.c_str()));
+    return parse_domain_id_set(document.RootElement(), domains);
+}
+
+TEST(AccessControlParserTest, parse_domain_id_range)
+{
+    using Range = std::pair<std::uint32_t, std::uint32_t>;
+
+    const std::vector<std::pair<std::string, Range>> valid_ranges {
+        {"<min>3</min><max>5</max>", {3u, 5u}},
+        {"<min>3</min>", {3u, std::numeric_limits<std::uint32_t>::max()}},
+        {"<max>5</max>", {0u, 5u}},
+    };
+
+    for (const auto& valid_range : valid_ranges)
+    {
+        Domains domains;
+        EXPECT_TRUE(parse_domain_id_range(valid_range.first, domains)) << valid_range.first;
+        EXPECT_EQ(std::vector<Range>{valid_range.second}, domains.ranges) << valid_range.first;
+    }
+
+    // Unexpected tags must not be ignored, since that could widen the range
+    const std::vector<std::string> invalid_ranges {
+        "<min>3</min><maximum>5</maximum>",
+        "<min>3</min><max>5</max><max>7</max>",
+        "<max>5</max><min>3</min>",
+        "<max>5</max><max>7</max>",
+    };
+
+    for (const auto& invalid_range : invalid_ranges)
+    {
+        Domains domains;
+        EXPECT_FALSE(parse_domain_id_range(invalid_range, domains)) << invalid_range;
+    }
 }
 
 int main(
