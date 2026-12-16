@@ -22,6 +22,7 @@
 #include <fastdds/dds/xtypes/type_representation/detail/dds_xtypes_typeobjectPubSubTypes.hpp>
 
 #include <algorithm>
+#include <cstring>
 #include <mutex>
 
 #include <fastdds/dds/log/Log.hpp>

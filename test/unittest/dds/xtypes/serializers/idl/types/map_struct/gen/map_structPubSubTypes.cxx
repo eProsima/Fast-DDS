@@ -22,6 +22,7 @@
 #include "map_structPubSubTypes.hpp"
 
 #include <algorithm>
+#include <cstring>
 #include <mutex>
 
 #include <fastdds/dds/log/Log.hpp>
@@ -79,6 +80,10 @@ bool ValueStructPubSubType::serialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     // Get the serialized length
     payload.length = static_cast<uint32_t>(ser.get_serialized_data_length());
@@ -112,6 +117,10 @@ bool ValueStructPubSubType::deserialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     return true;
 }
@@ -132,6 +141,10 @@ uint32_t ValueStructPubSubType::calculate_serialized_size(
         return static_cast<uint32_t>(calc_size) + 4u /*encapsulation*/;
     }
     catch (eprosima::fastcdr::exception::Exception& /*exception*/)
+    {
+        return 0;
+    }
+    catch (const std::exception& /*exception*/)
     {
         return 0;
     }
@@ -222,6 +235,10 @@ bool MapStructPubSubType::serialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     // Get the serialized length
     payload.length = static_cast<uint32_t>(ser.get_serialized_data_length());
@@ -255,6 +272,10 @@ bool MapStructPubSubType::deserialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     return true;
 }
@@ -275,6 +296,10 @@ uint32_t MapStructPubSubType::calculate_serialized_size(
         return static_cast<uint32_t>(calc_size) + 4u /*encapsulation*/;
     }
     catch (eprosima::fastcdr::exception::Exception& /*exception*/)
+    {
+        return 0;
+    }
+    catch (const std::exception& /*exception*/)
     {
         return 0;
     }

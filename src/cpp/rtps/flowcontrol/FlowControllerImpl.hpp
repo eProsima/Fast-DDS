@@ -1245,6 +1245,10 @@ protected:
             catch (RTPSMessageGroup::timeout&)
             {
             }
+            catch (const std::exception& e)
+            {
+                EPROSIMA_LOG_ERROR(RTPS_WRITER, "Error sending message: " << e.what());
+            }
         }
 
         return ret_value;
@@ -1464,6 +1468,12 @@ protected:
                     current_writer->getMutex().unlock();
                     break;
                 }
+                catch (const std::exception& e)
+                {
+                    EPROSIMA_LOG_ERROR(RTPS_WRITER, "Error flushing asynchronous message: " << e.what());
+                    current_writer->getMutex().unlock();
+                    break;
+                }
                 locator_selector.lock();
 
                 // Remove previously from queue, because deliver_sample_nts could call FlowController::remove_sample()
@@ -1524,6 +1534,10 @@ protected:
             catch (const RTPSMessageGroup::timeout&)
             {
                 EPROSIMA_LOG_ERROR(RTPS_WRITER, "Max blocking time reached flushing asynchronous message");
+            }
+            catch (const std::exception& e)
+            {
+                EPROSIMA_LOG_ERROR(RTPS_WRITER, "Error flushing asynchronous message: " << e.what());
             }
         }
     }

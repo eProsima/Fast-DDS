@@ -133,7 +133,7 @@ void TCPChannelResourceSecure::connect(
                         }
                     });
         }
-        catch (const std::system_error& error)
+        catch (const std::exception& error)
         {
             EPROSIMA_LOG_ERROR(RTCP, "Openning socket " << error.what());
         }

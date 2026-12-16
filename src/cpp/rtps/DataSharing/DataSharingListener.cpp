@@ -66,9 +66,9 @@ void DataSharingListener::run()
                         return !is_running_.load() || notification_->notification_->new_data.load();
                     });
         }
-        catch (const boost::interprocess::interprocess_exception& /*e*/)
+        catch (const std::exception&)
         {
-            // Timeout when locking
+            // Any failure while waiting on the shared-memory mutex
             continue;
         }
 
