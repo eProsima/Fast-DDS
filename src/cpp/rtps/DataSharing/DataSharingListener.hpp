@@ -20,6 +20,7 @@
 #define RTPS_DATASHARING_DATASHARINGLISTENER_HPP
 
 #include <atomic>
+#include <chrono>
 #include <map>
 #include <memory>
 
@@ -104,8 +105,15 @@ protected:
 
     /**
      * Processes a notification
+     *
+     * @param [out] retry_deadline  When true is returned, the earliest time at which a pool that stopped on a
+     *                              stale slot will skip it (see ReaderPool::stale_until).
+     *
+     * @return true if some pool stopped reading on a stale slot, and should be read again later
+     *         (see ReaderPool::get_next_unread_payload).
      */
-    void process_new_data();
+    bool process_new_data(
+            std::chrono::steady_clock::time_point& retry_deadline);
 
     struct WriterInfo
     {
