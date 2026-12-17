@@ -29,7 +29,6 @@
 #include "CLIParser.hpp"
 #include "Application.hpp"
 #include "HelloWorld.hpp"
-#include <fastcdr/FastCdr.h>
 
 using namespace eprosima::fastdds::rtps;
 
