@@ -140,7 +140,7 @@ static long double to_float(
  */
 static void to_string_value(
         const DDSFilterValue& in,
-        eprosima::fastcdr::string_255& out)
+        std::string& out)
 {
     assert(DDSFilterValue::ValueKind::CHAR == in.kind);
     out.assign(&in.char_value, 1);
@@ -268,7 +268,7 @@ int DDSFilterValue::compare(
 
             case ValueKind::STRING:
             {
-                eprosima::fastcdr::string_255 rvalue;
+                std::string rvalue;
                 to_string_value(rhs, rvalue);
                 return std::strcmp(lhs.string_value.c_str(), rvalue.c_str());
             }
@@ -308,7 +308,7 @@ void DDSFilterValue::value_has_changed()
                 break;
 
             case ValueKind::STRING:
-                expr = string_value.c_str();
+                expr = string_value;
                 break;
 
             default:
@@ -332,7 +332,7 @@ bool DDSFilterValue::is_like(
 {
     assert(other.regular_expr_);
 
-    eprosima::fastcdr::string_255 char_string_value;
+    std::string char_string_value;
 
     switch (kind)
     {
