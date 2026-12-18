@@ -55,17 +55,17 @@ void DataSharingPayloadPool::advance(
 
 uint64_t DataSharingPayloadPool::begin() const
 {
-    return descriptor_->notified_begin;
+    return descriptor_->notified_begin.load(std::memory_order_acquire);
 }
 
 uint64_t DataSharingPayloadPool::end() const
 {
-    return descriptor_->notified_end;
+    return descriptor_->notified_end.load(std::memory_order_acquire);
 }
 
 bool DataSharingPayloadPool::empty() const
 {
-    return descriptor_->notified_begin == descriptor_->notified_end;
+    return begin() == end();
 }
 
 const GUID_t& DataSharingPayloadPool::writer() const
@@ -75,7 +75,7 @@ const GUID_t& DataSharingPayloadPool::writer() const
 
 uint32_t DataSharingPayloadPool::last_liveliness_sequence() const
 {
-    return descriptor_->liveliness_sequence;
+    return descriptor_->liveliness_sequence.load(std::memory_order_relaxed);
 }
 
 bool DataSharingPayloadPool::check_sequence_number(
