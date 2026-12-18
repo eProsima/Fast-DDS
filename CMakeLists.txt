@@ -318,6 +318,13 @@ if(SECURITY AND QNX)
     set(OPENSSL_LIBRARIES ssl crypto)
 endif()
 
+if(QNX)
+    # QNX does not support SA_RESTART (it is commented out in <signal.h>), but asio's POSIX
+    # path defines ASIO_OS_DEF_SA_RESTART as SA_RESTART, so the thirdparty asio does not
+    # compile. Defining it to 0 ("no flag") is what the QNX-patched asio does.
+    add_compile_definitions(SA_RESTART=0)
+endif()
+
 option(SQLITE3_SUPPORT "Activate SQLITE3 support" ON)
 
 ###############################################################################
