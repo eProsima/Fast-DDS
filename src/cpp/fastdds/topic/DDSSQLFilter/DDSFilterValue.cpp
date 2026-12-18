@@ -146,6 +146,65 @@ static void to_string_value(
     out.assign(&in.char_value, 1);
 }
 
+/**
+ * Matches a string against a DDS-SQL LIKE wildcard pattern.
+ * Supports '%' and '*' (zero or more characters) and '_' and '?' (exactly one character).
+ * All other characters are matched literally.
+ *
+ * The algorithm is iterative and only remembers the position of the last wildcard, so its
+ * running time is bounded by O(N * M) and it uses constant memory, regardless of the number
+ * of wildcards in the pattern.
+ *
+ * @param [in] str      Null-terminated string to check.
+ * @param [in] pattern  Null-terminated LIKE pattern.
+ *
+ * @return true if @c str matches @c pattern, false otherwise.
+ */
+static bool match_like_pattern(
+        const char* str,
+        const char* pattern) noexcept
+{
+    if (nullptr == str || nullptr == pattern)
+    {
+        return false;
+    }
+
+    const char* s = str;
+    const char* p = pattern;
+    const char* star_p = nullptr;
+    const char* star_s = nullptr;
+
+    while ('\0' != *s)
+    {
+        if ('%' == *p || '*' == *p)
+        {
+            star_p = p++;
+            star_s = s;
+        }
+        else if ('_' == *p || '?' == *p || *p == *s)
+        {
+            ++p;
+            ++s;
+        }
+        else if (nullptr != star_p)
+        {
+            p = star_p + 1;
+            s = ++star_s;
+        }
+        else
+        {
+            return false;
+        }
+    }
+
+    while ('%' == *p || '*' == *p)
+    {
+        ++p;
+    }
+
+    return '\0' == *p;
+}
+
 void DDSFilterValue::copy_from(
         const DDSFilterValue& other,
         bool copy_regular_expression) noexcept
@@ -190,7 +249,8 @@ void DDSFilterValue::copy_from(
         regular_expr_kind_ = other.regular_expr_kind_;
         if (has_value())
         {
-            value_has_changed();
+            // Errors are reported through regular_expr_ being left empty
+            static_cast<void>(value_has_changed());
         }
     }
 }
@@ -285,19 +345,20 @@ int DDSFilterValue::compare(
     return 0;
 }
 
-void DDSFilterValue::as_regular_expression(
+bool DDSFilterValue::as_regular_expression(
         bool is_like_operand)
 {
     regular_expr_kind_ = is_like_operand ? RegExpKind::LIKE : RegExpKind::MATCH;
     if (has_value())
     {
-        value_has_changed();
+        return value_has_changed();
     }
+    return true;
 }
 
-void DDSFilterValue::value_has_changed()
+bool DDSFilterValue::value_has_changed()
 {
-    if (RegExpKind::NONE != regular_expr_kind_)
+    if (RegExpKind::MATCH == regular_expr_kind_)
     {
         std::string expr;
 
@@ -312,52 +373,91 @@ void DDSFilterValue::value_has_changed()
                 break;
 
             default:
-                assert(false);
+                regular_expr_.reset();
+                return false;
         }
 
-        if (RegExpKind::LIKE == regular_expr_kind_)
+        try
         {
-            expr = std::regex_replace(expr, std::regex("\\*"), ".*");
-            expr = std::regex_replace(expr, std::regex("\\?"), ".");
-            expr = std::regex_replace(expr, std::regex("%"), ".*");
-            expr = std::regex_replace(expr, std::regex("_"), ".");
+            regular_expr_.reset(new std::regex(expr));
         }
-
-        regular_expr_.reset(new std::regex(expr));
+        catch (const std::regex_error&)
+        {
+            regular_expr_.reset();
+            return false;
+        }
     }
+    else if (RegExpKind::LIKE == regular_expr_kind_)
+    {
+        // LIKE patterns are evaluated directly by match_like_pattern
+        regular_expr_.reset();
+        if (ValueKind::CHAR != kind && ValueKind::STRING != kind)
+        {
+            return false;
+        }
+    }
+
+    return true;
 }
 
 bool DDSFilterValue::is_like(
         const DDSFilterValue& other) const noexcept
 {
-    assert(other.regular_expr_);
-
     eprosima::fastcdr::string_255 char_string_value;
+    const char* lhs_cstr = nullptr;
 
     switch (kind)
     {
         case ValueKind::CHAR:
-            assert(ValueKind::STRING == other.kind);
             to_string_value(*this, char_string_value);
-            return std::regex_match(char_string_value.c_str(), *other.regular_expr_);
+            lhs_cstr = char_string_value.c_str();
+            break;
 
         case ValueKind::STRING:
-            switch (other.kind)
-            {
-                case ValueKind::CHAR:
-                case ValueKind::STRING:
-                    return std::regex_match(string_value.c_str(), *other.regular_expr_);
-
-                default:
-                    assert(false);
-            }
+            lhs_cstr = string_value.c_str();
             break;
 
         default:
             assert(false);
+            return false;
     }
 
-    return false;
+    if (ValueKind::CHAR != other.kind && ValueKind::STRING != other.kind)
+    {
+        assert(false);
+        return false;
+    }
+
+    switch (other.regular_expr_kind_)
+    {
+        case RegExpKind::LIKE:
+            if (ValueKind::CHAR == other.kind)
+            {
+                const char rhs_char[2] = { other.char_value, '\0' };
+                return match_like_pattern(lhs_cstr, rhs_char);
+            }
+            return match_like_pattern(lhs_cstr, other.string_value.c_str());
+
+        case RegExpKind::MATCH:
+            if (!other.regular_expr_)
+            {
+                // The pattern was not a valid regular expression
+                return false;
+            }
+            try
+            {
+                return std::regex_match(lhs_cstr, *other.regular_expr_);
+            }
+            catch (const std::regex_error&)
+            {
+                // Matching may fail on complex expressions (e.g. error_complexity, error_stack)
+                return false;
+            }
+
+        default:
+            assert(false);
+            return false;
+    }
 }
 
 }  // namespace DDSSQLFilter

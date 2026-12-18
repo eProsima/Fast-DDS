@@ -35,9 +35,7 @@ bool DDSFilterParameter::set_value(
     }
 
     copy_from(*node->left().value, false);
-    value_has_changed();
-
-    return true;
+    return value_has_changed();
 }
 
 }  // namespace DDSSQLFilter
