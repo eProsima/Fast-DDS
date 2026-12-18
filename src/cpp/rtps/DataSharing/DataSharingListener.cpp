@@ -21,6 +21,8 @@
 #include <utils/thread.hpp>
 #include <utils/threading.hpp>
 
+#include <algorithm>
+#include <chrono>
 #include <memory>
 #include <mutex>
 
@@ -53,15 +55,31 @@ DataSharingListener::~DataSharingListener()
 
 void DataSharingListener::run()
 {
+    // Whether some pool stopped reading on a stale slot, and should be read again
+    bool retry_pending = false;
+    // When the first of the pools that stopped on a stale slot will skip it
+    std::chrono::steady_clock::time_point retry_deadline;
+
     while (is_running_.load())
     {
         try
         {
-            std::unique_lock<Segment::mutex> lock(notification_->notification_->notification_mutex);
-            notification_->notification_->notification_cv.wait(lock, [&]
+            Notification* notification = notification_->notification_;
+            std::unique_lock<Segment::mutex> lock(notification->notification_mutex);
+            auto predicate = [&]
                     {
-                        return !is_running_.load() || notification_->notification_->new_data.load();
-                    });
+                        return !is_running_.load() || notification->new_data.load();
+                    };
+            if (retry_pending)
+            {
+                // Give the writers a chance to refill the stale slots, but do not wait forever, as they may have
+                // stopped writing. Once its deadline has passed, a pool skips its stale slots on the next pass.
+                notification->notification_cv.timed_wait(lock, retry_deadline, predicate);
+            }
+            else
+            {
+                notification->notification_cv.wait(lock, predicate);
+            }
         }
         catch (const boost::interprocess::interprocess_exception& /*e*/)
         {
@@ -77,7 +95,7 @@ void DataSharingListener::run()
 
         do
         {
-            process_new_data();
+            retry_pending = process_new_data(retry_deadline);
 
             // If some writer added new data, there may be something to read.
             // If there were matching/unmatching, we may not have finished our last loop
@@ -125,9 +143,13 @@ void DataSharingListener::stop()
     listening_thread_.join();
 }
 
-void DataSharingListener::process_new_data ()
+bool DataSharingListener::process_new_data (
+        std::chrono::steady_clock::time_point& retry_deadline)
 {
     EPROSIMA_LOG_INFO(RTPS_READER, "Received new data notification");
+
+    bool retry_pending = false;
+    retry_deadline = (std::chrono::steady_clock::time_point::max)();
 
     std::unique_lock<std::mutex> lock(mutex_);
 
@@ -163,7 +185,12 @@ void DataSharingListener::process_new_data ()
         {
             CacheChange_t ch;
             SequenceNumber_t last_sequence = c_SequenceNumber_Unknown;
-            pool->get_next_unread_payload(ch, last_sequence, last_payload);
+            if (pool->get_next_unread_payload(ch, last_sequence, last_payload))
+            {
+                // The pool stopped early on a stale slot: read it again, at the latest when it skips it
+                retry_pending = true;
+                retry_deadline = (std::min)(retry_deadline, pool->stale_until());
+            }
             has_new_payload = ch.sequenceNumber != c_SequenceNumber_Unknown;
 
             if (has_new_payload && ch.sequenceNumber > SequenceNumber_t(0, 0))
@@ -217,6 +244,8 @@ void DataSharingListener::process_new_data ()
             break;
         }
     }
+
+    return retry_pending;
 }
 
 bool DataSharingListener::add_datasharing_writer(
@@ -288,7 +317,12 @@ void DataSharingListener::notify(
 {
     if (same_thread)
     {
-        process_new_data();
+        std::chrono::steady_clock::time_point retry_deadline;
+        if (process_new_data(retry_deadline))
+        {
+            // Some pool stopped on a stale slot: let the listening thread retry it
+            notification_->notify();
+        }
     }
     else
     {
