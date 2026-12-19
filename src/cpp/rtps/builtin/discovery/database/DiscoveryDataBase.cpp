@@ -1438,12 +1438,28 @@ bool DiscoveryDataBase::process_dirty_topics()
     std::map<eprosima::fastdds::rtps::GUID_t, DiscoveryEndpointInfo>::iterator readers_it;
     std::map<eprosima::fastdds::rtps::GUID_t, DiscoveryEndpointInfo>::iterator writers_it;
 
+    // Every topic holds every virtual endpoint (add_writer_to_topic_, add_reader_to_topic_, create_topic_), so
+    // each pair of virtual endpoints shows up once per topic. What the loop below does for a pair only depends
+    // on the two endpoints and their participants, never on the topic, and nothing it does within one call
+    // changes whether a pair is matched or relevant. So the pairs of virtual endpoints are processed in the
+    // first topic that has them, and later topics take their result instead of repeating them: with P local
+    // participants this saves P^2 iterations per dirty topic.
+    bool virtual_pairs_done = false;
+    bool virtual_pairs_clearable = true;
+
     // Iterate over dirty_topics_
     for (auto topic_it = dirty_topics_.begin(); topic_it != dirty_topics_.end();)
     {
         EPROSIMA_LOG_INFO(DISCOVERY_DATABASE, "Processing topic: " << *topic_it);
         // Flag to store whether a topic can be cleared.
         bool is_clearable = true;
+
+        // Pairs of virtual endpoints already processed in an earlier topic are skipped, keeping their result
+        const bool skip_virtual_pairs = virtual_pairs_done;
+        if (skip_virtual_pairs && !virtual_pairs_clearable)
+        {
+            is_clearable = false;
+        }
 
         // Get all the writers in the topic
         std::vector<fastdds::rtps::GUID_t> writers;
@@ -1467,6 +1483,18 @@ bool DiscoveryDataBase::process_dirty_topics()
             // Iterate over readers in the topic:
             for (fastdds::rtps::GUID_t reader : readers)
             {
+                // Virtual endpoints are created with these entity ids (create_virtual_endpoints_)
+                const bool is_virtual_pair = writer.entityId == fastdds::rtps::ds_server_virtual_writer &&
+                        reader.entityId == fastdds::rtps::ds_server_virtual_reader;
+                if (is_virtual_pair)
+                {
+                    if (skip_virtual_pairs)
+                    {
+                        continue;
+                    }
+                    virtual_pairs_done = true;
+                }
+
                 EPROSIMA_LOG_INFO(DISCOVERY_DATABASE, "[" << *topic_it << "]" << " Processing reader: " << reader);
                 // Find participants with writer info and participant with reader info in participants_
                 parts_reader_it = participants_.find(reader.guidPrefix);
@@ -1510,6 +1538,10 @@ bool DiscoveryDataBase::process_dirty_topics()
                         }
                         // Set topic as not-clearable.
                         is_clearable = false;
+                        if (is_virtual_pair)
+                        {
+                            virtual_pairs_clearable = false;
+                        }
                     }
                 }
 
@@ -1551,6 +1583,10 @@ bool DiscoveryDataBase::process_dirty_topics()
                         }
                         // Set topic as not-clearable.
                         is_clearable = false;
+                        if (is_virtual_pair)
+                        {
+                            virtual_pairs_clearable = false;
+                        }
                     }
                 }
             }
