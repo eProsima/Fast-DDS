@@ -2337,6 +2337,75 @@ TEST(Discovery, discovery_server_no_external_to_external_relay)
         << ", Final: " << messages_final;
 }
 
+// This test checks that the clients of a Discovery Server match their endpoints and discover each other when
+// there are several topics. The server gives every client a virtual writer and a virtual reader in every
+// topic, so each dirty topic holds the same pairs of virtual endpoints, and every new client marks every
+// topic dirty. The writers join after the readers so that their joins dirty the topics of the readers.
+TEST(Discovery, discovery_server_clients_on_several_topics)
+{
+    using namespace eprosima::fastdds::dds;
+
+    constexpr unsigned int n_topics = 4;
+
+    // Create the server
+    auto server = std::make_shared<PubSubParticipant<HelloWorldPubSubType>>(0, 0, 0, 0);
+
+    Locator_t locator_server;  // UDPv4 locator by default
+    eprosima::fastdds::rtps::IPLocator::setIPv4(locator_server, 127, 0, 0, 1);
+    eprosima::fastdds::rtps::IPLocator::setPhysicalPort(locator_server, global_port);
+
+    WireProtocolConfigQos server_qos;
+    server_qos.builtin.discovery_config.discoveryProtocol = DiscoveryProtocol::SERVER;
+    server_qos.builtin.metatrafficUnicastLocatorList.push_back(locator_server);
+
+    server->wire_protocol(server_qos)
+            .setup_transports(eprosima::fastdds::rtps::BuiltinTransports::UDPv4);
+    ASSERT_TRUE(server->init_participant());
+
+    WireProtocolConfigQos client_qos;
+    client_qos.builtin.discovery_config.discoveryProtocol = DiscoveryProtocol::CLIENT;
+    client_qos.builtin.discovery_config.m_DiscoveryServers.push_back(locator_server);
+
+    // First the readers, one client per topic
+    std::vector<std::unique_ptr<PubSubReader<HelloWorldPubSubType>>> readers;
+    for (unsigned int i = 0; i < n_topics; ++i)
+    {
+        readers.emplace_back(new PubSubReader<HelloWorldPubSubType>(TEST_TOPIC_NAME + "_" + std::to_string(i)));
+        readers.back()->set_wire_protocol_qos(client_qos)
+                .setup_transports(eprosima::fastdds::rtps::BuiltinTransports::UDPv4)
+                .init();
+        ASSERT_TRUE(readers.back()->isInitialized());
+    }
+
+    // Then the writers, one client per topic
+    std::vector<std::unique_ptr<PubSubWriter<HelloWorldPubSubType>>> writers;
+    for (unsigned int i = 0; i < n_topics; ++i)
+    {
+        writers.emplace_back(new PubSubWriter<HelloWorldPubSubType>(TEST_TOPIC_NAME + "_" + std::to_string(i)));
+        writers.back()->set_wire_protocol_qos(client_qos)
+                .setup_transports(eprosima::fastdds::rtps::BuiltinTransports::UDPv4)
+                .init();
+        ASSERT_TRUE(writers.back()->isInitialized());
+    }
+
+    // Every endpoint matches the one of its topic
+    for (unsigned int i = 0; i < n_topics; ++i)
+    {
+        readers[i]->wait_discovery(std::chrono::seconds(10));
+        writers[i]->wait_discovery(std::chrono::seconds(10));
+        EXPECT_EQ(readers[i]->get_matched(), 1u) << "reader on topic " << i;
+        EXPECT_EQ(writers[i]->get_matched(), 1u) << "writer on topic " << i;
+    }
+
+    // Clients behave as super clients: every reader discovers the server and every other client
+    for (unsigned int i = 0; i < n_topics; ++i)
+    {
+        EXPECT_TRUE(readers[i]->wait_participant_discovery(2 * n_topics, std::chrono::seconds(10)))
+            << "reader on topic " << i << " discovered " << readers[i]->get_participants_matched()
+            << " participants";
+    }
+}
+
 // This test checks that a Discover Server does not send duplicated EDP messages when its routine
 // is triggered by EDP Listeners while it waits for ACKs
 TEST_P(Discovery, discovery_server_edp_messages_sent)
