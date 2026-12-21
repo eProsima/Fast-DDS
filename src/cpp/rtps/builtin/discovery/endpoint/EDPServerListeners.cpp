@@ -89,18 +89,28 @@ void EDPServerPUBListener::onNewCacheChangeAdded(
     if (change->kind == ALIVE)
     {
         // Note: add_writer_from_change() removes the change from the EDP publications' reader history, but it does not
-        // return it to the pool
-        add_writer_from_change(reader, reader_history, change, sedp_, false);
-
-        // Retrieve the topic after creating the WriterProxyData (in add_writer_from_change()). This way, not matter
-        // whether the DATA(w) is a new one or an update, the WriterProxyData exists, and so the topic can be retrieved
-        auto temp_writer_data = get_pdp()->get_temporary_writer_proxies_pool().get();
-        if (get_pdp()->lookupWriterProxyData(auxGUID, *temp_writer_data))
+        // return it to the pool. An ignored DATA(w) keeps the topic empty, so it is returned to the pool below
+        if (add_writer_from_change(reader, reader_history, change, sedp_, false))
         {
-            topic_name = temp_writer_data->topicName().to_string();
+            // Retrieve the topic after creating the WriterProxyData (in add_writer_from_change()). This way, not matter
+            // whether the DATA(w) is a new one or an update, the WriterProxyData exists, and so the topic can be
+            // retrieved
+            auto temp_writer_data = get_pdp()->get_temporary_writer_proxies_pool().get();
+            if (get_pdp()->lookupWriterProxyData(auxGUID, *temp_writer_data))
+            {
+                topic_name = temp_writer_data->topicName().to_string();
+            }
         }
     }
     // DATA(Uw) case
+    else if (!is_announcement_allowed(change->writerGUID, auxGUID))
+    {
+        EPROSIMA_LOG_WARNING(RTPS_EDP_LISTENER,
+                "Ignoring DATA(w) dispose of writer " << auxGUID << " sent by " << change->writerGUID);
+
+        // The topic is kept empty, so the change is returned to the pool below
+        reader_history->remove_change(reader_history->find_change(change), false);
+    }
     else
     {
         EPROSIMA_LOG_INFO(RTPS_EDP_LISTENER, "Disposed Remote Writer, removing...");
@@ -148,6 +158,15 @@ void EDPServerPUBListener::onNewCacheChangeAdded(
             "-------------------- " << sedp_->mp_RTPSParticipant->getGuid() << " --------------------");
     EPROSIMA_LOG_INFO(RTPS_EDP_LISTENER, "------------------ EDP PUB SERVER LISTENER END ------------------");
     EPROSIMA_LOG_INFO(RTPS_EDP_LISTENER, "");
+}
+
+bool EDPServerPUBListener::is_announcement_allowed(
+        const GUID_t& writer_guid,
+        const GUID_t& endpoint_guid) const
+{
+    // Other servers relay the announcements of the participants connected to them
+    return writer_guid.guidPrefix == endpoint_guid.guidPrefix ||
+           sedp_->get_pdp()->discovery_db().is_server(writer_guid.guidPrefix);
 }
 
 PDPServer* EDPServerSUBListener::get_pdp()
@@ -203,22 +222,32 @@ void EDPServerSUBListener::onNewCacheChangeAdded(
     if (change->kind == ALIVE)
     {
         // Note: add_reader_from_change() removes the change from the EDP subscriptions' reader history, but it does not
-        // return it to the pool
-        add_reader_from_change(reader, reader_history, change, sedp_, false);
-
-        // Retrieve the topic after creating the ReaderProxyData (in add_reader_from_change()). This way, not matter
-        // whether the DATA(r) is a new one or an update, the ReaderProxyData exists, and so the topic can be retrieved
-        auto temp_reader_data = get_pdp()->get_temporary_reader_proxies_pool().get();
-        if (get_pdp()->lookupReaderProxyData(auxGUID, *temp_reader_data))
+        // return it to the pool. An ignored DATA(r) keeps the topic empty, so it is returned to the pool below
+        if (add_reader_from_change(reader, reader_history, change, sedp_, false))
         {
-            topic_name = temp_reader_data->topicName().to_string();
-        }
-        else
-        {
-            EPROSIMA_LOG_WARNING(RTPS_EDP_LISTENER, "Reader Proxy Data missing for change " << auxGUID);
+            // Retrieve the topic after creating the ReaderProxyData (in add_reader_from_change()). This way, not matter
+            // whether the DATA(r) is a new one or an update, the ReaderProxyData exists, and so the topic can be
+            // retrieved
+            auto temp_reader_data = get_pdp()->get_temporary_reader_proxies_pool().get();
+            if (get_pdp()->lookupReaderProxyData(auxGUID, *temp_reader_data))
+            {
+                topic_name = temp_reader_data->topicName().to_string();
+            }
+            else
+            {
+                EPROSIMA_LOG_WARNING(RTPS_EDP_LISTENER, "Reader Proxy Data missing for change " << auxGUID);
+            }
         }
     }
     // DATA(Ur) case
+    else if (!is_announcement_allowed(change->writerGUID, auxGUID))
+    {
+        EPROSIMA_LOG_WARNING(RTPS_EDP_LISTENER,
+                "Ignoring DATA(r) dispose of reader " << auxGUID << " sent by " << change->writerGUID);
+
+        // The topic is kept empty, so the change is returned to the pool below
+        reader_history->remove_change(reader_history->find_change(change), false);
+    }
     else
     {
         //REMOVE WRITER FROM OUR READERS:
@@ -263,6 +292,15 @@ void EDPServerSUBListener::onNewCacheChangeAdded(
             "-------------------- " << sedp_->mp_RTPSParticipant->getGuid() << " --------------------");
     EPROSIMA_LOG_INFO(RTPS_EDP_LISTENER, "------------------ EDP SUB SERVER LISTENER END ------------------");
     EPROSIMA_LOG_INFO(RTPS_EDP_LISTENER, "");
+}
+
+bool EDPServerSUBListener::is_announcement_allowed(
+        const GUID_t& writer_guid,
+        const GUID_t& endpoint_guid) const
+{
+    // Other servers relay the announcements of the participants connected to them
+    return writer_guid.guidPrefix == endpoint_guid.guidPrefix ||
+           sedp_->get_pdp()->discovery_db().is_server(writer_guid.guidPrefix);
 }
 
 } /* namespace rtps */

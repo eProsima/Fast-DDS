@@ -4611,68 +4611,68 @@ TEST(Security, MaliciousHeartbeatIgnore)
     reader.block_for_all();
 }
 
+struct MaliciousEntityRemoval
+{
+    std::array<char, 4> rtps_id{ {'R', 'T', 'P', 'S'} };
+    std::array<uint8_t, 2> protocol_version{ {2, 3} };
+    std::array<uint8_t, 2> vendor_id{ {0x01, 0x0F} };
+    GuidPrefix_t sender_prefix{};
+
+    struct DataSubMsg
+    {
+        struct Header
+        {
+            uint8_t submessage_id = 0x15;
+#if FASTDDS_IS_BIG_ENDIAN_TARGET
+            uint8_t flags = 0x02;
+#else
+            uint8_t flags = 0x03;
+#endif  // FASTDDS_IS_BIG_ENDIAN_TARGET
+            uint16_t submessage_length = 2 + 2 + 4 + 4 + 8;
+            uint16_t extra_flags = 0;
+            uint16_t octets_to_inline_qos = 4 + 4 + 8;
+            EntityId_t reader_id{};
+            EntityId_t writer_id{};
+            SequenceNumber_t sn{};
+        };
+
+        struct InlineQos
+        {
+            struct KeyHash
+            {
+                uint16_t pid = 0x0070;  // PID_KEY_HASH
+                uint16_t plen = 16;
+                GUID_t guid{};
+            };
+
+            struct StatusInfo
+            {
+                uint16_t pid = 0x0071;  // PID_STATUS_INFO
+                uint16_t plen = 4;
+                uint8_t flags[4] = { 0x00, 0x00, 0x00, 0x03 };
+            };
+
+            struct Sentinel
+            {
+                uint16_t pid = 0x0001;  // PID_SENTINEL
+                uint16_t plen = 0;
+            };
+
+            KeyHash hash;
+            StatusInfo status;
+            Sentinel sentinel;
+        };
+
+        Header header;
+        InlineQos inline_qos;
+    }
+    data;
+};
+
 TEST_P(Security, MaliciousParticipantRemovalIgnore)
 {
     PubSubWriter<HelloWorldPubSubType> writer("HelloWorldTopic_MaliciousParticipantRemovalIgnore");
     PubSubReader<HelloWorldPubSubType> reader("HelloWorldTopic_MaliciousParticipantRemovalIgnore");
-
-    struct MaliciousParticipantRemoval
-    {
-        std::array<char, 4> rtps_id{ {'R', 'T', 'P', 'S'} };
-        std::array<uint8_t, 2> protocol_version{ {2, 3} };
-        std::array<uint8_t, 2> vendor_id{ {0x01, 0x0F} };
-        GuidPrefix_t sender_prefix{};
-
-        struct DataSubMsg
-        {
-            struct Header
-            {
-                uint8_t submessage_id = 0x15;
-#if FASTDDS_IS_BIG_ENDIAN_TARGET
-                uint8_t flags = 0x02;
-#else
-                uint8_t flags = 0x03;
-#endif  // FASTDDS_IS_BIG_ENDIAN_TARGET
-                uint16_t submessage_length = 2 + 2 + 4 + 4 + 8;
-                uint16_t extra_flags = 0;
-                uint16_t octets_to_inline_qos = 4 + 4 + 8;
-                EntityId_t reader_id{};
-                EntityId_t writer_id{};
-                SequenceNumber_t sn{};
-            };
-
-            struct InlineQos
-            {
-                struct KeyHash
-                {
-                    uint16_t pid = 0x0070;  // PID_KEY_HASH
-                    uint16_t plen = 16;
-                    GUID_t guid{};
-                };
-
-                struct StatusInfo
-                {
-                    uint16_t pid = 0x0071;  // PID_STATUS_INFO
-                    uint16_t plen = 4;
-                    uint8_t flags[4] = { 0x00, 0x00, 0x00, 0x03 };
-                };
-
-                struct Sentinel
-                {
-                    uint16_t pid = 0x0001;  // PID_SENTINEL
-                    uint16_t plen = 0;
-                };
-
-                KeyHash hash;
-                StatusInfo status;
-                Sentinel sentinel;
-            };
-
-            Header header;
-            InlineQos inline_qos;
-        }
-        data;
-    };
 
     // Set common QoS
     reader.history_depth(10).reliability(eprosima::fastrtps::RELIABLE_RELIABILITY_QOS);
@@ -4700,7 +4700,7 @@ TEST_P(Security, MaliciousParticipantRemovalIgnore)
         auto participant_guid = writer.participant_guid();
         auto domain_id = static_cast<uint32_t>(GET_PID() % 230);
 
-        MaliciousParticipantRemoval packet{};
+        MaliciousEntityRemoval packet{};
         packet.sender_prefix = writer_guid.guidPrefix;
         packet.data.header.submessage_length += sizeof(packet.data.inline_qos);
         packet.data.header.writer_id = c_EntityId_SPDPWriter;
@@ -5242,6 +5242,118 @@ TEST(Security, MaliciousParticipantGuidPreemptionIgnore_ForgedBuiltinEndpoints)
 TEST(Security, MaliciousParticipantGuidPreemptionIgnore_AdvisoryFields)
 {
     run_participant_guid_preemption_test(true, false, forge_advisory_fields);
+}
+
+TEST_P(Security, MaliciousUnprotectedWriterRemovalIgnore)
+{
+    PubSubWriter<HelloWorldPubSubType> writer("HelloWorldTopic_MaliciousUnprotectedWriterRemovalIgnore");
+    PubSubReader<HelloWorldPubSubType> reader("HelloWorldTopic_MaliciousUnprotectedWriterRemovalIgnore");
+
+    // Set common QoS
+    reader.history_depth(10).reliability(eprosima::fastdds::dds::RELIABLE_RELIABILITY_QOS);
+    writer.history_depth(10).reliability(eprosima::fastdds::dds::RELIABLE_RELIABILITY_QOS);
+
+    Locator_t reader_locator;
+    ASSERT_TRUE(IPLocator::setIPv4(reader_locator, "127.0.0.1"));
+    reader_locator.port = global_port;
+    reader.add_to_metatraffic_unicast_locator_list("127.0.0.1", global_port)
+            .add_to_metatraffic_multicast_locator_list("239.255.0.1", 0);
+
+    // Configure security
+    const std::string governance_file("governance_disable_rtps_helloworld_all_enable.smime");
+    const std::string permissions_file("permissions_helloworld.smime");
+    CommonPermissionsConfigure(reader, writer, governance_file, permissions_file);
+
+    // Initialize and wait for authorization and discovery
+    reader.init();
+    ASSERT_TRUE(reader.isInitialized());
+    writer.init();
+    ASSERT_TRUE(writer.isInitialized());
+    reader.wait_authorized();
+    writer.wait_authorized();
+    reader.wait_discovery();
+    writer.wait_discovery();
+
+    // Send a fake removal of the writer
+    UDPMessageSender fake_msg_sender;
+    {
+        auto writer_guid = writer.datawriter_guid();
+
+        MaliciousEntityRemoval packet{};
+        packet.sender_prefix = writer_guid.guidPrefix;
+        packet.data.header.submessage_length += sizeof(packet.data.inline_qos);
+        packet.data.header.writer_id = c_EntityId_SEDPPubWriter;
+        packet.data.header.reader_id = c_EntityId_SEDPPubReader;
+        packet.data.header.sn.low = 1;
+        packet.data.inline_qos.hash.guid = writer_guid;
+
+        CDRMessage_t msg(0);
+        uint32_t msg_len = static_cast<uint32_t>(sizeof(packet));
+        msg.init(reinterpret_cast<octet*>(&packet), msg_len);
+        msg.length = msg_len;
+        msg.pos = msg_len;
+        fake_msg_sender.send(msg, reader_locator);
+    }
+
+    // Allow some time for processing
+    std::this_thread::sleep_for(std::chrono::seconds(1));
+    EXPECT_EQ(reader.get_matched(), 1u);
+}
+
+TEST_P(Security, MaliciousUnprotectedReaderRemovalIgnore)
+{
+    PubSubWriter<HelloWorldPubSubType> writer("HelloWorldTopic_MaliciousUnprotectedReaderRemovalIgnore");
+    PubSubReader<HelloWorldPubSubType> reader("HelloWorldTopic_MaliciousUnprotectedReaderRemovalIgnore");
+
+    // Set common QoS
+    reader.history_depth(10).reliability(eprosima::fastdds::dds::RELIABLE_RELIABILITY_QOS);
+    writer.history_depth(10).reliability(eprosima::fastdds::dds::RELIABLE_RELIABILITY_QOS);
+
+    Locator_t writer_locator;
+    ASSERT_TRUE(IPLocator::setIPv4(writer_locator, "127.0.0.1"));
+    writer_locator.port = global_port;
+    writer.add_to_metatraffic_unicast_locator_list("127.0.0.1", global_port)
+            .add_to_metatraffic_multicast_locator_list("239.255.0.1", 0);
+
+    // Configure security
+    const std::string governance_file("governance_disable_rtps_helloworld_all_enable.smime");
+    const std::string permissions_file("permissions_helloworld.smime");
+    CommonPermissionsConfigure(reader, writer, governance_file, permissions_file);
+
+    // Initialize and wait for authorization and discovery
+    reader.init();
+    ASSERT_TRUE(reader.isInitialized());
+    writer.init();
+    ASSERT_TRUE(writer.isInitialized());
+    reader.wait_authorized();
+    writer.wait_authorized();
+    reader.wait_discovery();
+    writer.wait_discovery();
+
+    // Send a fake removal of the reader
+    UDPMessageSender fake_msg_sender;
+    {
+        auto reader_guid = reader.datareader_guid();
+
+        MaliciousEntityRemoval packet{};
+        packet.sender_prefix = reader_guid.guidPrefix;
+        packet.data.header.submessage_length += sizeof(packet.data.inline_qos);
+        packet.data.header.writer_id = c_EntityId_SEDPSubWriter;
+        packet.data.header.reader_id = c_EntityId_SEDPSubReader;
+        packet.data.header.sn.low = 1;
+        packet.data.inline_qos.hash.guid = reader_guid;
+
+        CDRMessage_t msg(0);
+        uint32_t msg_len = static_cast<uint32_t>(sizeof(packet));
+        msg.init(reinterpret_cast<octet*>(&packet), msg_len);
+        msg.length = msg_len;
+        msg.pos = msg_len;
+        fake_msg_sender.send(msg, writer_locator);
+    }
+
+    // Allow some time for processing
+    std::this_thread::sleep_for(std::chrono::seconds(1));
+    EXPECT_EQ(writer.get_matched(), 1u);
 }
 
 TEST(Security, ValidateAuthenticationHandshakePropertiesParsing)

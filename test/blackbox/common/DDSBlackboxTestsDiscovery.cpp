@@ -15,12 +15,15 @@
 #include <cstdlib>
 #include <ctime>
 
+#include <array>
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
 #include <future>
+#include <map>
 #include <memory>
 #include <mutex>
+#include <sstream>
 #include <string>
 #include <vector>
 
@@ -30,6 +33,7 @@
 #include "PubSubParticipant.hpp"
 #include "PubSubReader.hpp"
 #include "PubSubWriter.hpp"
+#include "UDPMessageSender.hpp"
 
 #include <fastdds/dds/core/policy/ParameterTypes.hpp>
 #include <fastdds/dds/core/policy/QosPolicies.hpp>
@@ -2776,4 +2780,1085 @@ TEST(DDSDiscovery, ServerRejectsNonNumericDSVersion)
 TEST(DDSDiscovery, ServerRejectsOutOfRangeDSVersion)
 {
     check_server_rejects_ds_version("1e99999");
+}
+
+//! RTPS message with a DATA dispose of the entity in its key hash
+struct DisposeDatagram
+{
+    struct RTPSHeader
+    {
+        std::array<char, 4> rtps_id{ {'R', 'T', 'P', 'S'} };
+        std::array<uint8_t, 2> protocol_version{ {2, 3} };
+        std::array<uint8_t, 2> vendor_id{ {0x01, 0x0F} };
+        eprosima::fastrtps::rtps::GuidPrefix_t sender_prefix{};
+    }
+    header;
+
+    static_assert(sizeof(RTPSHeader) == RTPSMESSAGE_HEADER_SIZE, "Unexpected size for RTPS header");
+
+    struct DataSubMsg
+    {
+        struct Header
+        {
+            uint8_t submessage_id = 0x15;
+#if FASTDDS_IS_BIG_ENDIAN_TARGET
+            uint8_t flags = 0x02; // Inline QoS
+#else
+            uint8_t flags = 0x03; // Inline QoS, endianness
+#endif  // FASTDDS_IS_BIG_ENDIAN_TARGET
+            uint16_t octets_to_next_header = 0x34;
+            uint16_t extra_flags = 0;
+            uint16_t octets_to_inline_qos = 0x10;
+            eprosima::fastrtps::rtps::EntityId_t reader_id{};
+            eprosima::fastrtps::rtps::EntityId_t writer_id{};
+            eprosima::fastrtps::rtps::SequenceNumber_t sn{};
+        };
+
+        static_assert(sizeof(Header) == RTPSMESSAGE_DATA_MIN_LENGTH, "Unexpected size for DATA header");
+
+        struct InlineQoS
+        {
+            // PID_KEY_HASH
+            struct KeyHash
+            {
+                uint16_t pid = 0x0070;
+                uint16_t length = 0x0010;
+                eprosima::fastrtps::rtps::GUID_t guid{};
+            };
+            // PID_STATUS_INFO (unregistered + disposed)
+            struct StatusInfo
+            {
+                uint16_t pid = 0x0071;
+                uint16_t length = 0x0004;
+                std::array<uint8_t, 4> status_value{ {0x00, 0x00, 0x00, 0x03} };
+            };
+            // PID_SENTINEL
+            struct Sentinel
+            {
+                uint16_t pid = 0x0001;
+                uint16_t length = 0x0000;
+            };
+
+            KeyHash key_hash;
+            StatusInfo status_info;
+            Sentinel sentinel;
+        };
+
+        static_assert(sizeof(InlineQoS) == 20 + 8 + 4, "Unexpected size for InlineQoS");
+
+        Header header;
+        InlineQoS qos;
+    }
+    data;
+
+    static_assert(
+        sizeof(DataSubMsg) == sizeof(DataSubMsg::Header) + sizeof(DataSubMsg::InlineQoS),
+        "Unexpected size for DataSubMsg");
+};
+
+/**
+ * @test A participant must not be able to dispose another participant.
+ *
+ * The attacker sends a DATA(p) dispose from its own SPDP writer, which the victim has matched, but
+ * keyed with the GUID of a third participant.
+ */
+TEST(DDSDiscovery, participant_dispose_of_another_participant_is_ignored)
+{
+    using namespace eprosima::fastdds::dds;
+    using namespace eprosima::fastrtps::rtps;
+
+    Locator_t victim_locator;
+    IPLocator::setIPv4(victim_locator, 127, 0, 0, 1);
+    victim_locator.port = global_port;
+
+    PubSubParticipant<HelloWorldPubSubType> victim(0u, 0u, 0u, 0u);
+    WireProtocolConfigQos victim_qos;
+    victim_qos.builtin.metatrafficUnicastLocatorList.push_back(victim_locator);
+    Locator_t victim_multicast;
+    IPLocator::setIPv4(victim_multicast, 239, 255, 0, 1);
+    victim_qos.builtin.metatrafficMulticastLocatorList.push_back(victim_multicast);
+    ASSERT_TRUE(victim.wire_protocol(victim_qos).init_participant());
+
+    PubSubParticipant<HelloWorldPubSubType> target(0u, 0u, 0u, 0u);
+    WireProtocolConfigQos target_qos;
+    std::istringstream("44.53.00.5f.45.50.52.4f.53.49.4d.41") >> target_qos.prefix;
+    ASSERT_TRUE(target.wire_protocol(target_qos).init_participant());
+
+    PubSubParticipant<HelloWorldPubSubType> attacker(0u, 0u, 0u, 0u);
+    WireProtocolConfigQos attacker_qos;
+    std::istringstream("44.53.00.5f.45.50.52.4f.53.49.4d.42") >> attacker_qos.prefix;
+    ASSERT_TRUE(attacker.wire_protocol(attacker_qos).init_participant());
+
+    ASSERT_TRUE(victim.wait_discovery(std::chrono::seconds(5), 2));
+
+    DisposeDatagram forged_dispose{};
+    forged_dispose.header.sender_prefix = attacker_qos.prefix;
+    forged_dispose.data.header.reader_id = c_EntityId_SPDPReader;
+    forged_dispose.data.header.writer_id = c_EntityId_SPDPWriter;
+    forged_dispose.data.header.sn = SequenceNumber_t{ 100 };
+    forged_dispose.data.qos.key_hash.guid = GUID_t(target_qos.prefix, c_EntityId_RTPSParticipant);
+
+    CDRMessage_t msg(0);
+    uint32_t msg_len = static_cast<uint32_t>(sizeof(forged_dispose));
+    msg.init(reinterpret_cast<octet*>(&forged_dispose), msg_len);
+    msg.length = msg_len;
+    msg.pos = msg_len;
+    UDPMessageSender fake_msg_sender;
+    fake_msg_sender.send(msg, victim_locator);
+
+    EXPECT_FALSE(victim.wait_discovery(std::chrono::seconds(3), 1, true));
+}
+
+/**
+ * @test Check that a participant cannot update the data of another participant.
+ */
+TEST(DDSDiscovery, participant_update_of_another_participant_is_ignored)
+{
+    using namespace eprosima::fastdds::dds;
+    using namespace eprosima::fastrtps::rtps;
+
+    struct ParticipantUpdateDatagram
+    {
+        struct RTPSHeader
+        {
+            std::array<char, 4> rtps_id{ {'R', 'T', 'P', 'S'} };
+            std::array<uint8_t, 2> protocol_version{ {2, 3} };
+            std::array<uint8_t, 2> vendor_id{ {0x01, 0x0F} };
+            GuidPrefix_t sender_prefix{};
+        }
+        header;
+
+        static_assert(sizeof(RTPSHeader) == RTPSMESSAGE_HEADER_SIZE, "Unexpected size for RTPS header");
+
+        struct DataSubMsg
+        {
+            struct Header
+            {
+                uint8_t submessage_id = 0x15;
+#if FASTDDS_IS_BIG_ENDIAN_TARGET
+                uint8_t flags = 0x04; // Data
+#else
+                uint8_t flags = 0x05; // Data, endianness
+#endif  // FASTDDS_IS_BIG_ENDIAN_TARGET
+                uint16_t octets_to_next_header = 0x40;
+                uint16_t extra_flags = 0;
+                uint16_t octets_to_inline_qos = 0x10;
+                EntityId_t reader_id{c_EntityId_SPDPReader};
+                EntityId_t writer_id{c_EntityId_SPDPWriter};
+                SequenceNumber_t sn{};
+            };
+
+            static_assert(sizeof(Header) == RTPSMESSAGE_DATA_MIN_LENGTH, "Unexpected size for DATA header");
+
+            struct SerializedData
+            {
+#if FASTDDS_IS_BIG_ENDIAN_TARGET
+                std::array<uint8_t, 4> encapsulation{ {0x00, 0x02, 0x00, 0x00} };
+#else
+                std::array<uint8_t, 4> encapsulation{ {0x00, 0x03, 0x00, 0x00} };
+#endif  // FASTDDS_IS_BIG_ENDIAN_TARGET
+
+                // PID_PARTICIPANT_GUID
+                struct ParticipantGuid
+                {
+                    uint16_t pid = 0x0050;
+                    uint16_t length = 0x0010;
+                    GUID_t guid{};
+                };
+                // PID_USER_DATA
+                struct UserData
+                {
+                    uint16_t pid = 0x002c;
+                    uint16_t length = 0x000c;
+                    uint32_t size = 6;
+                    std::array<uint8_t, 8> value{ {'h', 'i', 'j', 'a', 'c', 'k', 0x00, 0x00} };
+                };
+                // PID_SENTINEL
+                struct Sentinel
+                {
+                    uint16_t pid = 0x0001;
+                    uint16_t length = 0x0000;
+                };
+
+                ParticipantGuid participant_guid;
+                UserData user_data;
+                Sentinel sentinel;
+            };
+
+            static_assert(sizeof(SerializedData) == 4 + 20 + 16 + 4, "Unexpected size for SerializedData");
+
+            Header header;
+            SerializedData payload;
+        }
+        data;
+
+        static_assert(
+            sizeof(DataSubMsg) == sizeof(DataSubMsg::Header) + sizeof(DataSubMsg::SerializedData),
+            "Unexpected size for DataSubMsg");
+    };
+
+    const std::vector<octet> hijack_user_data{'h', 'i', 'j', 'a', 'c', 'k'};
+
+    Locator_t victim_locator;
+    IPLocator::setIPv4(victim_locator, 127, 0, 0, 1);
+    victim_locator.port = global_port;
+
+    PubSubParticipant<HelloWorldPubSubType> target(0u, 0u, 0u, 0u);
+    WireProtocolConfigQos target_qos;
+    std::istringstream("44.53.00.5f.45.50.52.4f.53.49.4d.41") >> target_qos.prefix;
+
+    PubSubParticipant<HelloWorldPubSubType> attacker(0u, 0u, 0u, 0u);
+    WireProtocolConfigQos attacker_qos;
+    std::istringstream("44.53.00.5f.45.50.52.4f.53.49.4d.42") >> attacker_qos.prefix;
+
+    std::atomic<bool> target_updated{false};
+    PubSubParticipant<HelloWorldPubSubType> victim(0u, 0u, 0u, 0u);
+    victim.set_on_participant_qos_update_function([&](const ParticipantDiscoveryInfo& info) -> bool
+            {
+                if (info.info.m_guid.guidPrefix == target_qos.prefix && info.info.m_userData == hijack_user_data)
+                {
+                    target_updated = true;
+                }
+                return info.info.m_guid.guidPrefix == attacker_qos.prefix && info.info.m_userData == hijack_user_data;
+            });
+    WireProtocolConfigQos victim_qos;
+    victim_qos.builtin.metatrafficUnicastLocatorList.push_back(victim_locator);
+    Locator_t victim_multicast;
+    IPLocator::setIPv4(victim_multicast, 239, 255, 0, 1);
+    victim_qos.builtin.metatrafficMulticastLocatorList.push_back(victim_multicast);
+    ASSERT_TRUE(victim.wire_protocol(victim_qos).init_participant());
+
+    ASSERT_TRUE(target.wire_protocol(target_qos).init_participant());
+    ASSERT_TRUE(attacker.wire_protocol(attacker_qos).init_participant());
+    ASSERT_TRUE(victim.wait_discovery(std::chrono::seconds(5), 2));
+
+    UDPMessageSender fake_msg_sender;
+    auto send_update = [&](const GuidPrefix_t& participant_prefix, uint32_t sn)
+            {
+                ParticipantUpdateDatagram forged_update{};
+                forged_update.header.sender_prefix = attacker_qos.prefix;
+                forged_update.data.header.sn.low = sn;
+                forged_update.data.payload.participant_guid.guid =
+                        GUID_t(participant_prefix, c_EntityId_RTPSParticipant);
+
+                CDRMessage_t msg(0);
+                uint32_t msg_len = static_cast<uint32_t>(sizeof(forged_update));
+                msg.init(reinterpret_cast<octet*>(&forged_update), msg_len);
+                msg.length = msg_len;
+                msg.pos = msg_len;
+                fake_msg_sender.send(msg, victim_locator);
+            };
+
+    // Check that the forged DATA(p) is valid with the data of the attacker itself
+    send_update(attacker_qos.prefix, 100);
+    victim.wait_qos_update();
+
+    send_update(target_qos.prefix, 101);
+
+    // Allow some time for processing
+    std::this_thread::sleep_for(std::chrono::seconds(1));
+    EXPECT_FALSE(target_updated.load());
+}
+
+//! Append a little endian 16 bit value to a buffer.
+static void append_u16(
+        std::vector<eprosima::fastrtps::rtps::octet>& buffer,
+        uint16_t value)
+{
+    buffer.push_back(static_cast<eprosima::fastrtps::rtps::octet>(value & 0xFF));
+    buffer.push_back(static_cast<eprosima::fastrtps::rtps::octet>(value >> 8));
+}
+
+//! Append a little endian 32 bit value to a buffer.
+static void append_u32(
+        std::vector<eprosima::fastrtps::rtps::octet>& buffer,
+        uint32_t value)
+{
+    append_u16(buffer, static_cast<uint16_t>(value & 0xFFFF));
+    append_u16(buffer, static_cast<uint16_t>(value >> 16));
+}
+
+//! Append a parameter to a parameter list, padding its value to a multiple of 4 bytes.
+static void append_parameter(
+        std::vector<eprosima::fastrtps::rtps::octet>& buffer,
+        eprosima::fastdds::dds::ParameterId_t pid,
+        const std::vector<eprosima::fastrtps::rtps::octet>& value)
+{
+    size_t padded_size = (value.size() + 3) & ~static_cast<size_t>(3);
+    append_u16(buffer, pid);
+    append_u16(buffer, static_cast<uint16_t>(padded_size));
+    buffer.insert(buffer.end(), value.begin(), value.end());
+    buffer.resize(buffer.size() + padded_size - value.size(), 0);
+}
+
+//! Serialize a string as CDR, padded to a multiple of 4 bytes.
+static std::vector<eprosima::fastrtps::rtps::octet> cdr_string(
+        const std::string& str)
+{
+    std::vector<eprosima::fastrtps::rtps::octet> value;
+    append_u32(value, static_cast<uint32_t>(str.size() + 1));
+    value.insert(value.end(), str.begin(), str.end());
+    value.push_back(0);
+    value.resize((value.size() + 3) & ~static_cast<size_t>(3), 0);
+    return value;
+}
+
+//! Serialize a GUID.
+static std::vector<eprosima::fastrtps::rtps::octet> guid_bytes(
+        const eprosima::fastrtps::rtps::GUID_t& guid)
+{
+    std::vector<eprosima::fastrtps::rtps::octet> value(guid.guidPrefix.value, guid.guidPrefix.value + 12);
+    value.insert(value.end(), guid.entityId.value, guid.entityId.value + 4);
+    return value;
+}
+
+//! Build an RTPS message with a single DATA, with optional inline QoS and serialized payload.
+static std::vector<eprosima::fastrtps::rtps::octet> build_data_message(
+        const eprosima::fastrtps::rtps::GuidPrefix_t& sender_prefix,
+        const eprosima::fastrtps::rtps::EntityId_t& reader_id,
+        const eprosima::fastrtps::rtps::EntityId_t& writer_id,
+        uint32_t sn,
+        const std::vector<eprosima::fastrtps::rtps::octet>& inline_qos,
+        const std::vector<eprosima::fastrtps::rtps::octet>& payload)
+{
+    using namespace eprosima::fastrtps::rtps;
+
+    uint8_t flags = 0x01; // Endianness
+    flags |= inline_qos.empty() ? 0x00 : 0x02;
+    flags |= payload.empty() ? 0x00 : 0x04;
+
+    std::vector<octet> msg{'R', 'T', 'P', 'S', 2, 3, 0x01, 0x0F};
+    msg.insert(msg.end(), sender_prefix.value, sender_prefix.value + 12);
+    msg.push_back(0x15);
+    msg.push_back(flags);
+    append_u16(msg, static_cast<uint16_t>(20 + inline_qos.size() + payload.size()));
+    append_u16(msg, 0);
+    append_u16(msg, 16);
+    msg.insert(msg.end(), reader_id.value, reader_id.value + 4);
+    msg.insert(msg.end(), writer_id.value, writer_id.value + 4);
+    append_u32(msg, 0);
+    append_u32(msg, sn);
+    msg.insert(msg.end(), inline_qos.begin(), inline_qos.end());
+    msg.insert(msg.end(), payload.begin(), payload.end());
+    return msg;
+}
+
+//! Build the inline QoS a Discovery Server client sends along with its discovery data.
+static std::vector<eprosima::fastrtps::rtps::octet> client_inline_qos(
+        const eprosima::fastrtps::rtps::GUID_t& key,
+        const eprosima::fastrtps::rtps::GUID_t& writer_guid,
+        uint32_t sn,
+        bool dispose)
+{
+    using namespace eprosima::fastdds::dds;
+    using namespace eprosima::fastrtps::rtps;
+
+    std::vector<octet> sample_identity = guid_bytes(writer_guid);
+    append_u32(sample_identity, 0);
+    append_u32(sample_identity, sn);
+
+    std::vector<octet> qos;
+    append_parameter(qos, PID_KEY_HASH, guid_bytes(key));
+    append_parameter(qos, PID_RELATED_SAMPLE_IDENTITY, sample_identity);
+    if (dispose)
+    {
+        // Unregistered + disposed
+        append_parameter(qos, PID_STATUS_INFO, {0x00, 0x00, 0x00, 0x03});
+    }
+    append_u16(qos, PID_SENTINEL);
+    append_u16(qos, 0);
+    return qos;
+}
+
+//! Build an RTPS message with a DATA announcing an endpoint with only its GUID, topic name and type name.
+static std::vector<eprosima::fastrtps::rtps::octet> build_endpoint_announcement(
+        const eprosima::fastrtps::rtps::GuidPrefix_t& sender_prefix,
+        const eprosima::fastrtps::rtps::EntityId_t& reader_id,
+        const eprosima::fastrtps::rtps::EntityId_t& writer_id,
+        const eprosima::fastrtps::rtps::GUID_t& endpoint_guid,
+        const std::string& topic_name,
+        uint32_t sn,
+        const std::vector<eprosima::fastrtps::rtps::octet>& inline_qos = {})
+{
+    using namespace eprosima::fastdds::dds;
+    using namespace eprosima::fastrtps::rtps;
+
+    std::vector<octet> payload{0x00, 0x03, 0x00, 0x00};
+    append_parameter(payload, PID_ENDPOINT_GUID, guid_bytes(endpoint_guid));
+    append_parameter(payload, PID_TOPIC_NAME, cdr_string(topic_name));
+    append_parameter(payload, PID_TYPE_NAME, cdr_string("HelloWorld"));
+    append_u16(payload, PID_SENTINEL);
+    append_u16(payload, 0);
+
+    return build_data_message(sender_prefix, reader_id, writer_id, sn, inline_qos, payload);
+}
+
+//! Send the bytes of an RTPS message to a locator.
+static void send_message(
+        UDPMessageSender& sender,
+        const std::vector<eprosima::fastrtps::rtps::octet>& bytes,
+        const eprosima::fastrtps::rtps::Locator_t& destination)
+{
+    eprosima::fastrtps::rtps::CDRMessage_t msg(0);
+    uint32_t msg_len = static_cast<uint32_t>(bytes.size());
+    msg.init(const_cast<eprosima::fastrtps::rtps::octet*>(bytes.data()), msg_len);
+    msg.length = msg_len;
+    msg.pos = msg_len;
+    sender.send(msg, destination);
+}
+
+/**
+ * @test Check that a participant cannot announce a writer with the prefix of another participant.
+ */
+TEST(DDSDiscovery, writer_announced_for_another_participant_is_ignored)
+{
+    using namespace eprosima::fastdds::dds;
+    using namespace eprosima::fastrtps::rtps;
+
+    std::ostringstream topic_name;
+    topic_name << TEST_TOPIC_NAME << "_" << asio::ip::host_name() << "_" << GET_PID();
+
+    Locator_t victim_locator;
+    IPLocator::setIPv4(victim_locator, 127, 0, 0, 1);
+    victim_locator.port = global_port;
+
+    PubSubReader<HelloWorldPubSubType> victim(TEST_TOPIC_NAME);
+    victim.reliability(eprosima::fastdds::dds::BEST_EFFORT_RELIABILITY_QOS)
+            .add_to_metatraffic_unicast_locator_list("127.0.0.1", global_port)
+            .add_to_metatraffic_multicast_locator_list("239.255.0.1", 0)
+            .init();
+    ASSERT_TRUE(victim.isInitialized());
+
+    PubSubParticipant<HelloWorldPubSubType> target(0u, 0u, 0u, 0u);
+    WireProtocolConfigQos target_qos;
+    std::istringstream("44.53.00.5f.45.50.52.4f.53.49.4d.41") >> target_qos.prefix;
+    ASSERT_TRUE(target.wire_protocol(target_qos).init_participant());
+
+    PubSubParticipant<HelloWorldPubSubType> attacker(0u, 0u, 0u, 0u);
+    WireProtocolConfigQos attacker_qos;
+    std::istringstream("44.53.00.5f.45.50.52.4f.53.49.4d.42") >> attacker_qos.prefix;
+    ASSERT_TRUE(attacker.wire_protocol(attacker_qos).init_participant());
+
+    ASSERT_TRUE(victim.wait_participant_discovery(2, std::chrono::seconds(5)));
+    // Wait for the victim to match the SEDP writer of the attacker
+    std::this_thread::sleep_for(std::chrono::milliseconds(500));
+
+    UDPMessageSender fake_msg_sender;
+
+    // Check that the forged DATA(w) is valid with a writer of the attacker itself
+    const EntityId_t writer_entity(0x00000103);
+    send_message(fake_msg_sender, build_endpoint_announcement(attacker_qos.prefix, c_EntityId_SEDPPubReader,
+            c_EntityId_SEDPPubWriter, GUID_t(attacker_qos.prefix, writer_entity), topic_name.str(), 1), victim_locator);
+    victim.wait_discovery(std::chrono::seconds(5), 1);
+    ASSERT_EQ(victim.get_matched(), 1u);
+
+    send_message(fake_msg_sender, build_endpoint_announcement(attacker_qos.prefix, c_EntityId_SEDPPubReader,
+            c_EntityId_SEDPPubWriter, GUID_t(target_qos.prefix, writer_entity), topic_name.str(), 2), victim_locator);
+    victim.wait_discovery(std::chrono::seconds(3), 2);
+    EXPECT_EQ(victim.get_matched(), 1u);
+}
+
+/**
+ * @test Check that a participant cannot announce a reader with the prefix of another participant.
+ */
+TEST(DDSDiscovery, reader_announced_for_another_participant_is_ignored)
+{
+    using namespace eprosima::fastdds::dds;
+    using namespace eprosima::fastrtps::rtps;
+
+    std::ostringstream topic_name;
+    topic_name << TEST_TOPIC_NAME << "_" << asio::ip::host_name() << "_" << GET_PID();
+
+    Locator_t victim_locator;
+    IPLocator::setIPv4(victim_locator, 127, 0, 0, 1);
+    victim_locator.port = global_port;
+
+    PubSubWriter<HelloWorldPubSubType> victim(TEST_TOPIC_NAME);
+    victim.add_to_metatraffic_unicast_locator_list("127.0.0.1", global_port)
+            .add_to_metatraffic_multicast_locator_list("239.255.0.1", 0)
+            .init();
+    ASSERT_TRUE(victim.isInitialized());
+
+    PubSubParticipant<HelloWorldPubSubType> target(0u, 0u, 0u, 0u);
+    WireProtocolConfigQos target_qos;
+    std::istringstream("44.53.00.5f.45.50.52.4f.53.49.4d.41") >> target_qos.prefix;
+    ASSERT_TRUE(target.wire_protocol(target_qos).init_participant());
+
+    PubSubParticipant<HelloWorldPubSubType> attacker(0u, 0u, 0u, 0u);
+    WireProtocolConfigQos attacker_qos;
+    std::istringstream("44.53.00.5f.45.50.52.4f.53.49.4d.42") >> attacker_qos.prefix;
+    ASSERT_TRUE(attacker.wire_protocol(attacker_qos).init_participant());
+
+    ASSERT_TRUE(attacker.wait_discovery(std::chrono::seconds(5), 2));
+    // Wait for the victim to match the SEDP writer of the attacker
+    std::this_thread::sleep_for(std::chrono::milliseconds(500));
+
+    UDPMessageSender fake_msg_sender;
+
+    // Check that the forged DATA(r) is valid with a reader of the attacker itself
+    const EntityId_t reader_entity(0x00000104);
+    send_message(fake_msg_sender, build_endpoint_announcement(attacker_qos.prefix, c_EntityId_SEDPSubReader,
+            c_EntityId_SEDPSubWriter, GUID_t(attacker_qos.prefix, reader_entity), topic_name.str(), 1), victim_locator);
+    victim.wait_discovery(1u, std::chrono::seconds(5));
+    ASSERT_EQ(victim.get_matched(), 1u);
+
+    send_message(fake_msg_sender, build_endpoint_announcement(attacker_qos.prefix, c_EntityId_SEDPSubReader,
+            c_EntityId_SEDPSubWriter, GUID_t(target_qos.prefix, reader_entity), topic_name.str(), 2), victim_locator);
+    victim.wait_discovery(2u, std::chrono::seconds(3));
+    EXPECT_EQ(victim.get_matched(), 1u);
+}
+
+/**
+ * @test Check that a participant cannot dispose a writer of another participant.
+ */
+TEST(DDSDiscovery, writer_dispose_of_another_participant_is_ignored)
+{
+    using namespace eprosima::fastdds::dds;
+    using namespace eprosima::fastrtps::rtps;
+
+    Locator_t victim_locator;
+    IPLocator::setIPv4(victim_locator, 127, 0, 0, 1);
+    victim_locator.port = global_port;
+
+    PubSubReader<HelloWorldPubSubType> victim(TEST_TOPIC_NAME);
+    victim.reliability(eprosima::fastdds::dds::BEST_EFFORT_RELIABILITY_QOS)
+            .add_to_metatraffic_unicast_locator_list("127.0.0.1", global_port)
+            .add_to_metatraffic_multicast_locator_list("239.255.0.1", 0)
+            .init();
+    ASSERT_TRUE(victim.isInitialized());
+
+    GuidPrefix_t target_prefix;
+    std::istringstream("44.53.00.5f.45.50.52.4f.53.49.4d.41") >> target_prefix;
+    PubSubWriter<HelloWorldPubSubType> target(TEST_TOPIC_NAME);
+    target.guid_prefix(target_prefix).init();
+    ASSERT_TRUE(target.isInitialized());
+
+    GuidPrefix_t attacker_prefix;
+    std::istringstream("44.53.00.5f.45.50.52.4f.53.49.4d.42") >> attacker_prefix;
+    PubSubWriter<HelloWorldPubSubType> attacker(TEST_TOPIC_NAME);
+    attacker.guid_prefix(attacker_prefix).init();
+    ASSERT_TRUE(attacker.isInitialized());
+
+    victim.wait_discovery(std::chrono::seconds(5), 2);
+    ASSERT_EQ(victim.get_matched(), 2u);
+
+    UDPMessageSender fake_msg_sender;
+    auto send_dispose = [&](const GUID_t& writer_guid, uint32_t sn)
+            {
+                DisposeDatagram forged_dispose{};
+                forged_dispose.header.sender_prefix = attacker_prefix;
+                forged_dispose.data.header.reader_id = c_EntityId_SEDPPubReader;
+                forged_dispose.data.header.writer_id = c_EntityId_SEDPPubWriter;
+                forged_dispose.data.header.sn = SequenceNumber_t{ sn };
+                forged_dispose.data.qos.key_hash.guid = writer_guid;
+
+                CDRMessage_t msg(0);
+                uint32_t msg_len = static_cast<uint32_t>(sizeof(forged_dispose));
+                msg.init(reinterpret_cast<octet*>(&forged_dispose), msg_len);
+                msg.length = msg_len;
+                msg.pos = msg_len;
+                fake_msg_sender.send(msg, victim_locator);
+            };
+
+    // Check that the forged dispose is valid with the writer of the attacker itself
+    send_dispose(attacker.datawriter_guid(), 2);
+    victim.wait_writer_undiscovery(1);
+
+    send_dispose(target.datawriter_guid(), 3);
+
+    // Allow some time for processing
+    std::this_thread::sleep_for(std::chrono::seconds(1));
+    EXPECT_EQ(victim.get_matched(), 1u);
+}
+
+/**
+ * @test Check that a participant cannot dispose a reader of another participant.
+ */
+TEST(DDSDiscovery, reader_dispose_of_another_participant_is_ignored)
+{
+    using namespace eprosima::fastdds::dds;
+    using namespace eprosima::fastrtps::rtps;
+
+    Locator_t victim_locator;
+    IPLocator::setIPv4(victim_locator, 127, 0, 0, 1);
+    victim_locator.port = global_port;
+
+    PubSubWriter<HelloWorldPubSubType> victim(TEST_TOPIC_NAME);
+    victim.add_to_metatraffic_unicast_locator_list("127.0.0.1", global_port)
+            .add_to_metatraffic_multicast_locator_list("239.255.0.1", 0)
+            .init();
+    ASSERT_TRUE(victim.isInitialized());
+
+    GuidPrefix_t target_prefix;
+    std::istringstream("44.53.00.5f.45.50.52.4f.53.49.4d.41") >> target_prefix;
+    PubSubReader<HelloWorldPubSubType> target(TEST_TOPIC_NAME);
+    target.guid_prefix(target_prefix).init();
+    ASSERT_TRUE(target.isInitialized());
+
+    GuidPrefix_t attacker_prefix;
+    std::istringstream("44.53.00.5f.45.50.52.4f.53.49.4d.42") >> attacker_prefix;
+    PubSubReader<HelloWorldPubSubType> attacker(TEST_TOPIC_NAME);
+    attacker.guid_prefix(attacker_prefix).init();
+    ASSERT_TRUE(attacker.isInitialized());
+
+    victim.wait_discovery(2u, std::chrono::seconds(5));
+    ASSERT_EQ(victim.get_matched(), 2u);
+
+    UDPMessageSender fake_msg_sender;
+    auto send_dispose = [&](const GUID_t& reader_guid, uint32_t sn)
+            {
+                DisposeDatagram forged_dispose{};
+                forged_dispose.header.sender_prefix = attacker_prefix;
+                forged_dispose.data.header.reader_id = c_EntityId_SEDPSubReader;
+                forged_dispose.data.header.writer_id = c_EntityId_SEDPSubWriter;
+                forged_dispose.data.header.sn = SequenceNumber_t{ sn };
+                forged_dispose.data.qos.key_hash.guid = reader_guid;
+
+                CDRMessage_t msg(0);
+                uint32_t msg_len = static_cast<uint32_t>(sizeof(forged_dispose));
+                msg.init(reinterpret_cast<octet*>(&forged_dispose), msg_len);
+                msg.length = msg_len;
+                msg.pos = msg_len;
+                fake_msg_sender.send(msg, victim_locator);
+            };
+
+    // Check that the forged dispose is valid with the reader of the attacker itself
+    send_dispose(attacker.datareader_guid(), 2);
+    victim.wait_reader_undiscovery(1);
+
+    send_dispose(target.datareader_guid(), 3);
+
+    // Allow some time for processing
+    std::this_thread::sleep_for(std::chrono::seconds(1));
+    EXPECT_EQ(victim.get_matched(), 1u);
+}
+
+//! GUID prefix of the Discovery Server used in the tests.
+static eprosima::fastrtps::rtps::GuidPrefix_t server_prefix()
+{
+    eprosima::fastrtps::rtps::GuidPrefix_t prefix;
+    std::istringstream("44.53.00.5f.45.50.52.4f.53.49.4d.40") >> prefix;
+    return prefix;
+}
+
+//! Build the QoS of a Discovery Server listening on a loopback locator.
+static eprosima::fastdds::dds::WireProtocolConfigQos loopback_server_qos(
+        eprosima::fastrtps::rtps::Locator_t& locator,
+        uint32_t port)
+{
+    using namespace eprosima::fastdds::dds;
+    using namespace eprosima::fastrtps::rtps;
+
+    WireProtocolConfigQos qos;
+    qos.builtin.discovery_config.discoveryProtocol = DiscoveryProtocol_t::SERVER;
+    qos.prefix = server_prefix();
+    IPLocator::setIPv4(locator, 127, 0, 0, 1);
+    locator.port = static_cast<uint16_t>(port);
+    qos.builtin.metatrafficUnicastLocatorList.push_back(locator);
+    return qos;
+}
+
+//! QoS of a client or superclient of a given server.
+static eprosima::fastdds::dds::WireProtocolConfigQos client_qos(
+        const eprosima::fastrtps::rtps::Locator_t& server_locator,
+        eprosima::fastrtps::rtps::DiscoveryProtocol_t protocol)
+{
+    using namespace eprosima::fastdds::dds;
+    using namespace eprosima::fastrtps::rtps;
+
+    RemoteServerAttributes server;
+    server.guidPrefix = server_prefix();
+    server.metatrafficUnicastLocatorList.push_back(server_locator);
+
+    WireProtocolConfigQos qos;
+    qos.builtin.discovery_config.discoveryProtocol = protocol;
+    qos.builtin.discovery_config.m_DiscoveryServers.push_back(server);
+    return qos;
+}
+
+//! PubSubParticipant adds host_name and PID to the topic. Build the same decorated name.
+static std::string decorated(
+        const std::string& name)
+{
+    std::ostringstream t;
+    t << name << "_" << asio::ip::host_name() << "_" << GET_PID();
+    return t.str();
+}
+
+/**
+ * @test Check that a server ignores a client disposing a writer of another participant.
+ */
+TEST(DDSDiscovery, server_ignores_writer_dispose_of_another_participant)
+{
+    using namespace eprosima::fastdds::dds;
+    using namespace eprosima::fastrtps::rtps;
+
+    Locator_t server_locator;
+    PubSubParticipant<HelloWorldPubSubType> server(0u, 0u, 0u, 0u);
+    ASSERT_TRUE(server.wire_protocol(loopback_server_qos(server_locator, global_port)).init_participant());
+
+    PubSubReader<HelloWorldPubSubType> victim(TEST_TOPIC_NAME);
+    victim.set_wire_protocol_qos(client_qos(server_locator, DiscoveryProtocol_t::CLIENT)).init();
+    ASSERT_TRUE(victim.isInitialized());
+
+    GuidPrefix_t target_prefix;
+    std::istringstream("44.53.00.5f.45.50.52.4f.53.49.4d.41") >> target_prefix;
+    PubSubWriter<HelloWorldPubSubType> target(TEST_TOPIC_NAME);
+    target.set_wire_protocol_qos(client_qos(server_locator, DiscoveryProtocol_t::CLIENT))
+            .guid_prefix(target_prefix).init();
+    ASSERT_TRUE(target.isInitialized());
+
+    GuidPrefix_t attacker_prefix;
+    std::istringstream("44.53.00.5f.45.50.52.4f.53.49.4d.42") >> attacker_prefix;
+    PubSubWriter<HelloWorldPubSubType> attacker(TEST_TOPIC_NAME);
+    attacker.set_wire_protocol_qos(client_qos(server_locator, DiscoveryProtocol_t::CLIENT))
+            .guid_prefix(attacker_prefix).init();
+    ASSERT_TRUE(attacker.isInitialized());
+
+    victim.wait_discovery(std::chrono::seconds(10), 2);
+    ASSERT_EQ(victim.get_matched(), 2u);
+
+    UDPMessageSender fake_msg_sender;
+    auto send_dispose = [&](const GUID_t& writer_guid, uint32_t sn)
+            {
+                const GUID_t sender_guid(attacker_prefix, c_EntityId_SEDPPubWriter);
+                send_message(fake_msg_sender, build_data_message(attacker_prefix, c_EntityId_SEDPPubReader,
+                        c_EntityId_SEDPPubWriter, sn, client_inline_qos(writer_guid, sender_guid, sn, true), {}),
+                        server_locator);
+            };
+
+    // Check that the forged dispose is valid with the writer of the attacker itself
+    send_dispose(attacker.datawriter_guid(), 2);
+    victim.wait_writer_undiscovery(1);
+
+    send_dispose(target.datawriter_guid(), 3);
+
+    // Allow some time for processing
+    std::this_thread::sleep_for(std::chrono::seconds(1));
+    EXPECT_EQ(victim.get_matched(), 1u);
+}
+
+/**
+ * @test Check that a server ignores a client disposing a reader of another participant.
+ */
+TEST(DDSDiscovery, server_ignores_reader_dispose_of_another_participant)
+{
+    using namespace eprosima::fastdds::dds;
+    using namespace eprosima::fastrtps::rtps;
+
+    Locator_t server_locator;
+    PubSubParticipant<HelloWorldPubSubType> server(0u, 0u, 0u, 0u);
+    ASSERT_TRUE(server.wire_protocol(loopback_server_qos(server_locator, global_port)).init_participant());
+
+    PubSubWriter<HelloWorldPubSubType> victim(TEST_TOPIC_NAME);
+    victim.set_wire_protocol_qos(client_qos(server_locator, DiscoveryProtocol_t::CLIENT)).init();
+    ASSERT_TRUE(victim.isInitialized());
+
+    GuidPrefix_t target_prefix;
+    std::istringstream("44.53.00.5f.45.50.52.4f.53.49.4d.41") >> target_prefix;
+    PubSubReader<HelloWorldPubSubType> target(TEST_TOPIC_NAME);
+    target.set_wire_protocol_qos(client_qos(server_locator, DiscoveryProtocol_t::CLIENT))
+            .guid_prefix(target_prefix).init();
+    ASSERT_TRUE(target.isInitialized());
+
+    GuidPrefix_t attacker_prefix;
+    std::istringstream("44.53.00.5f.45.50.52.4f.53.49.4d.42") >> attacker_prefix;
+    PubSubReader<HelloWorldPubSubType> attacker(TEST_TOPIC_NAME);
+    attacker.set_wire_protocol_qos(client_qos(server_locator, DiscoveryProtocol_t::CLIENT))
+            .guid_prefix(attacker_prefix).init();
+    ASSERT_TRUE(attacker.isInitialized());
+
+    victim.wait_discovery(2u, std::chrono::seconds(10));
+    ASSERT_EQ(victim.get_matched(), 2u);
+
+    UDPMessageSender fake_msg_sender;
+    auto send_dispose = [&](const GUID_t& reader_guid, uint32_t sn)
+            {
+                const GUID_t sender_guid(attacker_prefix, c_EntityId_SEDPSubWriter);
+                send_message(fake_msg_sender, build_data_message(attacker_prefix, c_EntityId_SEDPSubReader,
+                        c_EntityId_SEDPSubWriter, sn, client_inline_qos(reader_guid, sender_guid, sn, true), {}),
+                        server_locator);
+            };
+
+    // Check that the forged dispose is valid with the reader of the attacker itself
+    send_dispose(attacker.datareader_guid(), 2);
+    victim.wait_reader_undiscovery(1);
+
+    send_dispose(target.datareader_guid(), 3);
+
+    // Allow some time for processing
+    std::this_thread::sleep_for(std::chrono::seconds(1));
+    EXPECT_EQ(victim.get_matched(), 1u);
+}
+
+/**
+ * @test Check that a server ignores a client announcing a writer with the prefix of another participant.
+ */
+TEST(DDSDiscovery, server_ignores_writer_announced_for_another_participant)
+{
+    using namespace eprosima::fastdds::dds;
+    using namespace eprosima::fastrtps::rtps;
+
+    Locator_t server_locator;
+    PubSubParticipant<HelloWorldPubSubType> server(0u, 0u, 0u, 0u);
+    ASSERT_TRUE(server.wire_protocol(loopback_server_qos(server_locator, global_port)).init_participant());
+
+    PubSubReader<HelloWorldPubSubType> victim(TEST_TOPIC_NAME);
+    victim.reliability(eprosima::fastdds::dds::BEST_EFFORT_RELIABILITY_QOS)
+            .set_wire_protocol_qos(client_qos(server_locator, DiscoveryProtocol_t::CLIENT)).init();
+    ASSERT_TRUE(victim.isInitialized());
+
+    GuidPrefix_t target_prefix;
+    std::istringstream("44.53.00.5f.45.50.52.4f.53.49.4d.41") >> target_prefix;
+    PubSubWriter<HelloWorldPubSubType> target(TEST_TOPIC_NAME);
+    target.set_wire_protocol_qos(client_qos(server_locator, DiscoveryProtocol_t::CLIENT))
+            .guid_prefix(target_prefix).init();
+    ASSERT_TRUE(target.isInitialized());
+
+    GuidPrefix_t attacker_prefix;
+    std::istringstream("44.53.00.5f.45.50.52.4f.53.49.4d.42") >> attacker_prefix;
+    PubSubWriter<HelloWorldPubSubType> attacker(TEST_TOPIC_NAME);
+    attacker.set_wire_protocol_qos(client_qos(server_locator, DiscoveryProtocol_t::CLIENT))
+            .guid_prefix(attacker_prefix).init();
+    ASSERT_TRUE(attacker.isInitialized());
+
+    victim.wait_discovery(std::chrono::seconds(10), 2);
+    ASSERT_EQ(victim.get_matched(), 2u);
+
+    UDPMessageSender fake_msg_sender;
+    auto send_announcement = [&](const GUID_t& writer_guid, uint32_t sn)
+            {
+                const GUID_t sender_guid(attacker_prefix, c_EntityId_SEDPPubWriter);
+                send_message(fake_msg_sender, build_endpoint_announcement(attacker_prefix, c_EntityId_SEDPPubReader,
+                        c_EntityId_SEDPPubWriter, writer_guid, decorated(TEST_TOPIC_NAME), sn,
+                        client_inline_qos(writer_guid, sender_guid, sn, false)), server_locator);
+            };
+
+    // Check that the forged DATA(w) is valid with a writer of the attacker itself
+    const EntityId_t writer_entity(0x00000203);
+    send_announcement(GUID_t(attacker_prefix, writer_entity), 2);
+    victim.wait_discovery(std::chrono::seconds(10), 3);
+    ASSERT_EQ(victim.get_matched(), 3u);
+
+    send_announcement(GUID_t(target_prefix, writer_entity), 3);
+    victim.wait_discovery(std::chrono::seconds(3), 4);
+    EXPECT_EQ(victim.get_matched(), 3u);
+}
+
+/**
+ * @test Check that a server ignores a client announcing a reader with the prefix of another participant.
+ */
+TEST(DDSDiscovery, server_ignores_reader_announced_for_another_participant)
+{
+    using namespace eprosima::fastdds::dds;
+    using namespace eprosima::fastrtps::rtps;
+
+    Locator_t server_locator;
+    PubSubParticipant<HelloWorldPubSubType> server(0u, 0u, 0u, 0u);
+    ASSERT_TRUE(server.wire_protocol(loopback_server_qos(server_locator, global_port)).init_participant());
+
+    PubSubWriter<HelloWorldPubSubType> victim(TEST_TOPIC_NAME);
+    victim.set_wire_protocol_qos(client_qos(server_locator, DiscoveryProtocol_t::CLIENT)).init();
+    ASSERT_TRUE(victim.isInitialized());
+
+    GuidPrefix_t target_prefix;
+    std::istringstream("44.53.00.5f.45.50.52.4f.53.49.4d.41") >> target_prefix;
+    PubSubReader<HelloWorldPubSubType> target(TEST_TOPIC_NAME);
+    target.set_wire_protocol_qos(client_qos(server_locator, DiscoveryProtocol_t::CLIENT))
+            .guid_prefix(target_prefix).init();
+    ASSERT_TRUE(target.isInitialized());
+
+    GuidPrefix_t attacker_prefix;
+    std::istringstream("44.53.00.5f.45.50.52.4f.53.49.4d.42") >> attacker_prefix;
+    PubSubReader<HelloWorldPubSubType> attacker(TEST_TOPIC_NAME);
+    attacker.set_wire_protocol_qos(client_qos(server_locator, DiscoveryProtocol_t::CLIENT))
+            .guid_prefix(attacker_prefix).init();
+    ASSERT_TRUE(attacker.isInitialized());
+
+    victim.wait_discovery(2u, std::chrono::seconds(10));
+    ASSERT_EQ(victim.get_matched(), 2u);
+
+    UDPMessageSender fake_msg_sender;
+    auto send_announcement = [&](const GUID_t& reader_guid, uint32_t sn)
+            {
+                const GUID_t sender_guid(attacker_prefix, c_EntityId_SEDPSubWriter);
+                send_message(fake_msg_sender, build_endpoint_announcement(attacker_prefix, c_EntityId_SEDPSubReader,
+                        c_EntityId_SEDPSubWriter, reader_guid, decorated(TEST_TOPIC_NAME), sn,
+                        client_inline_qos(reader_guid, sender_guid, sn, false)), server_locator);
+            };
+
+    // Check that the forged DATA(r) is valid with a reader of the attacker itself
+    const EntityId_t reader_entity(0x00000204);
+    send_announcement(GUID_t(attacker_prefix, reader_entity), 2);
+    victim.wait_discovery(3u, std::chrono::seconds(10));
+    ASSERT_EQ(victim.get_matched(), 3u);
+
+    send_announcement(GUID_t(target_prefix, reader_entity), 3);
+    victim.wait_discovery(4u, std::chrono::seconds(3));
+    EXPECT_EQ(victim.get_matched(), 3u);
+}
+
+/**
+ * @test Check that a server ignores a client disposing another participant.
+ */
+TEST(DDSDiscovery, server_ignores_participant_dispose_of_another_participant)
+{
+    using namespace eprosima::fastdds::dds;
+    using namespace eprosima::fastrtps::rtps;
+
+    Locator_t server_locator;
+    PubSubParticipant<HelloWorldPubSubType> server(0u, 0u, 0u, 0u);
+    ASSERT_TRUE(server.wire_protocol(loopback_server_qos(server_locator, global_port)).init_participant());
+
+    PubSubReader<HelloWorldPubSubType> victim(TEST_TOPIC_NAME);
+    victim.set_wire_protocol_qos(client_qos(server_locator, DiscoveryProtocol_t::CLIENT)).init();
+    ASSERT_TRUE(victim.isInitialized());
+
+    GuidPrefix_t target_prefix;
+    std::istringstream("44.53.00.5f.45.50.52.4f.53.49.4d.41") >> target_prefix;
+    PubSubWriter<HelloWorldPubSubType> target(TEST_TOPIC_NAME);
+    target.set_wire_protocol_qos(client_qos(server_locator, DiscoveryProtocol_t::CLIENT))
+            .guid_prefix(target_prefix).init();
+    ASSERT_TRUE(target.isInitialized());
+
+    GuidPrefix_t attacker_prefix;
+    std::istringstream("44.53.00.5f.45.50.52.4f.53.49.4d.42") >> attacker_prefix;
+    PubSubWriter<HelloWorldPubSubType> attacker(TEST_TOPIC_NAME);
+    attacker.set_wire_protocol_qos(client_qos(server_locator, DiscoveryProtocol_t::CLIENT))
+            .guid_prefix(attacker_prefix).init();
+    ASSERT_TRUE(attacker.isInitialized());
+
+    victim.wait_discovery(std::chrono::seconds(10), 2);
+    ASSERT_EQ(victim.get_matched(), 2u);
+
+    UDPMessageSender fake_msg_sender;
+    auto send_dispose = [&](const GuidPrefix_t& participant_prefix, uint32_t sn)
+            {
+                const GUID_t sender_guid(attacker_prefix, c_EntityId_SPDPWriter);
+                const GUID_t participant_guid(participant_prefix, c_EntityId_RTPSParticipant);
+                send_message(fake_msg_sender, build_data_message(attacker_prefix, c_EntityId_SPDPReader,
+                        c_EntityId_SPDPWriter, sn, client_inline_qos(participant_guid, sender_guid, sn, true), {}),
+                        server_locator);
+            };
+
+    send_dispose(target_prefix, 2);
+
+    // Allow some time for processing
+    std::this_thread::sleep_for(std::chrono::seconds(1));
+    EXPECT_EQ(victim.get_matched(), 2u);
+
+    // Check that the forged DATA(Up) is valid with the attacker itself, once the attacker is no longer needed
+    send_dispose(attacker_prefix, 3);
+    victim.wait_writer_undiscovery(1);
+}
+
+/**
+ * @test Check that a server ignores a client updating the data of another participant.
+ */
+TEST(DDSDiscovery, server_ignores_participant_update_of_another_participant)
+{
+    using namespace eprosima::fastdds::dds;
+    using namespace eprosima::fastrtps::rtps;
+
+    const std::vector<octet> hijack_user_data{'h', 'i', 'j', 'a', 'c', 'k'};
+
+    GuidPrefix_t target_prefix;
+    std::istringstream("44.53.00.5f.45.50.52.4f.53.49.4d.41") >> target_prefix;
+    GuidPrefix_t attacker_prefix;
+    std::istringstream("44.53.00.5f.45.50.52.4f.53.49.4d.42") >> attacker_prefix;
+
+    std::atomic<bool> target_updated{false};
+    std::mutex known_locators_mutex;
+    std::map<GuidPrefix_t, std::pair<RemoteLocatorList, RemoteLocatorList>> known_locators;
+    Locator_t server_locator;
+    PubSubParticipant<HelloWorldPubSubType> server(0u, 0u, 0u, 0u);
+    server.set_on_discovery_function([&](const ParticipantDiscoveryInfo& info) -> bool
+            {
+                std::lock_guard<std::mutex> guard(known_locators_mutex);
+                known_locators[info.info.m_guid.guidPrefix] =
+                {info.info.metatraffic_locators, info.info.default_locators};
+                return true;
+            });
+    server.set_on_participant_qos_update_function([&](const ParticipantDiscoveryInfo& info) -> bool
+            {
+                if (info.info.m_guid.guidPrefix == target_prefix && info.info.m_userData == hijack_user_data)
+                {
+                    target_updated = true;
+                }
+                return info.info.m_guid.guidPrefix == attacker_prefix && info.info.m_userData == hijack_user_data;
+            });
+    ASSERT_TRUE(server.wire_protocol(loopback_server_qos(server_locator, global_port)).init_participant());
+
+    PubSubWriter<HelloWorldPubSubType> target(TEST_TOPIC_NAME);
+    target.set_wire_protocol_qos(client_qos(server_locator, DiscoveryProtocol_t::CLIENT))
+            .guid_prefix(target_prefix).init();
+    ASSERT_TRUE(target.isInitialized());
+
+    PubSubWriter<HelloWorldPubSubType> attacker(TEST_TOPIC_NAME);
+    attacker.set_wire_protocol_qos(client_qos(server_locator, DiscoveryProtocol_t::CLIENT))
+            .guid_prefix(attacker_prefix).init();
+    ASSERT_TRUE(attacker.isInitialized());
+
+    ASSERT_TRUE(server.wait_discovery(std::chrono::seconds(10), 2));
+
+    UDPMessageSender fake_msg_sender;
+    // Build a DATA(p) with only the participant GUID, the vendor, the user data, the participant type and the locators
+    auto send_update = [&](const GuidPrefix_t& participant_prefix, uint32_t sn)
+            {
+                const GUID_t sender_guid(attacker_prefix, c_EntityId_SPDPWriter);
+                const GUID_t participant_guid(participant_prefix, c_EntityId_RTPSParticipant);
+
+                std::vector<octet> user_data;
+                append_u32(user_data, static_cast<uint32_t>(hijack_user_data.size()));
+                user_data.insert(user_data.end(), hijack_user_data.begin(), hijack_user_data.end());
+
+                std::vector<octet> properties;
+                append_u32(properties, 1);
+                std::vector<octet> name = cdr_string(parameter_property_participant_type);
+                std::vector<octet> value = cdr_string(eprosima::fastdds::rtps::ParticipantType::CLIENT);
+                properties.insert(properties.end(), name.begin(), name.end());
+                properties.insert(properties.end(), value.begin(), value.end());
+
+                std::vector<octet> payload{0x00, 0x03, 0x00, 0x00};
+                append_parameter(payload, PID_PARTICIPANT_GUID, guid_bytes(participant_guid));
+                // The server only accepts DATA(p) from eProsima participants
+                append_parameter(payload, PID_VENDORID, {0x01, 0x0F});
+                append_parameter(payload, PID_USER_DATA, user_data);
+                append_parameter(payload, PID_PROPERTY_LIST, properties);
+
+                // Keep the locators known by the server, as it stores the ones in the DATA(p)
+                auto add_locators = [&payload](ParameterId_t pid, const RemoteLocatorList& locators)
+                        {
+                            for (const Locator_t& locator : locators.unicast)
+                            {
+                                std::vector<octet> value;
+                                append_u32(value, static_cast<uint32_t>(locator.kind));
+                                append_u32(value, locator.port);
+                                value.insert(value.end(), locator.address, locator.address + 16);
+                                append_parameter(payload, pid, value);
+                            }
+                        };
+                {
+                    std::lock_guard<std::mutex> guard(known_locators_mutex);
+                    add_locators(PID_METATRAFFIC_UNICAST_LOCATOR, known_locators[participant_prefix].first);
+                    add_locators(PID_DEFAULT_UNICAST_LOCATOR, known_locators[participant_prefix].second);
+                }
+
+                append_u16(payload, PID_SENTINEL);
+                append_u16(payload, 0);
+
+                send_message(fake_msg_sender, build_data_message(attacker_prefix, c_EntityId_SPDPReader,
+                        c_EntityId_SPDPWriter, sn, client_inline_qos(participant_guid, sender_guid, sn, false),
+                        payload), server_locator);
+            };
+
+    // Check that the forged DATA(p) is valid with the data of the attacker itself
+    send_update(attacker_prefix, 2);
+    server.wait_qos_update();
+
+    send_update(target_prefix, 3);
+
+    // Allow some time for processing
+    std::this_thread::sleep_for(std::chrono::seconds(1));
+    EXPECT_FALSE(target_updated.load());
 }

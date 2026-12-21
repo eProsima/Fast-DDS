@@ -131,6 +131,15 @@ void PDPServerListener::onNewCacheChangeAdded(
             return;
         }
 
+        if (!is_change_allowed(writer_guid, guid))
+        {
+            EPROSIMA_LOG_WARNING(RTPS_PDP_LISTENER,
+                    "Ignoring DATA(p) of participant " << guid << " sent by " << writer_guid);
+            EPROSIMA_LOG_INFO(RTPS_PDP_LISTENER, "------------------ PDP SERVER LISTENER END ------------------");
+            EPROSIMA_LOG_INFO(RTPS_PDP_LISTENER, "");
+            return;
+        }
+
         // Deserialize the payload to access the discovery info
         CDRMessage_t msg(change->serializedPayload);
         temp_participant_data_.clear();
@@ -401,6 +410,11 @@ void PDPServerListener::onNewCacheChangeAdded(
         }
     }
     // DATA(Up) case
+    else if (!is_change_allowed(writer_guid, guid))
+    {
+        EPROSIMA_LOG_WARNING(RTPS_PDP_LISTENER,
+                "Ignoring DATA(Up) of participant " << guid << " sent by " << writer_guid);
+    }
     else
     {
         // remove_remote_participant will try to remove the cache from the history and destroy it. We do it beforehand
@@ -451,6 +465,15 @@ void PDPServerListener::onNewCacheChangeAdded(
                                     << " --------------------");
     EPROSIMA_LOG_INFO(RTPS_PDP_LISTENER, "------------------ PDP SERVER LISTENER END ------------------");
     EPROSIMA_LOG_INFO(RTPS_PDP_LISTENER, "");
+}
+
+bool PDPServerListener::is_change_allowed(
+        const GUID_t& writer_guid,
+        const GUID_t& participant_guid) const
+{
+    // Other servers relay the DATA(p) of the participants connected to them
+    return writer_guid.guidPrefix == participant_guid.guidPrefix ||
+           static_cast<PDPServer*>(parent_pdp_)->discovery_db().is_server(writer_guid.guidPrefix);
 }
 
 } /* namespace rtps */

@@ -58,6 +58,21 @@ protected:
     //! returns true if loading info from persistency database
     static bool ongoingDeserialization(
             EDP* edp);
+
+    /**
+     * Checks whether an incoming DATA(w) or DATA(r) may add or update an endpoint.
+     *
+     * @param [in] writer_guid    GUID of the writer that sent the announcement.
+     * @param [in] endpoint_guid  GUID of the endpoint in the announcement.
+     * @return Whether the announcement should be processed.
+     */
+    virtual bool is_announcement_allowed(
+            const GUID_t& /*writer_guid*/,
+            const GUID_t& /*endpoint_guid*/) const
+    {
+        return true;
+    }
+
 };
 
 /**
@@ -74,7 +89,11 @@ public:
 
 protected:
 
-    void add_writer_from_change(
+    /**
+     * @return false when the DATA(w) is ignored by is_announcement_allowed().
+     * The change is removed from the history in that case, returning it to the pool only if release_change is true.
+     */
+    bool add_writer_from_change(
             RTPSReader* reader,
             ReaderHistory* reader_history,
             CacheChange_t* change,
@@ -96,7 +115,11 @@ public:
 
 protected:
 
-    void add_reader_from_change(
+    /**
+     * @return false when the DATA(r) is ignored by is_announcement_allowed().
+     * The change is removed from the history in that case, returning it to the pool only if release_change is true.
+     */
+    bool add_reader_from_change(
             RTPSReader* reader,
             ReaderHistory* reader_history,
             CacheChange_t* change,
@@ -146,6 +169,10 @@ public:
 
 protected:
 
+    bool is_announcement_allowed(
+            const GUID_t& writer_guid,
+            const GUID_t& endpoint_guid) const override;
+
     //!Pointer to the EDPSimple
     EDPSimple* sedp_;
 };
@@ -187,6 +214,12 @@ public:
     void onWriterChangeReceivedByAll(
             RTPSWriter* writer,
             CacheChange_t* change) override;
+
+protected:
+
+    bool is_announcement_allowed(
+            const GUID_t& writer_guid,
+            const GUID_t& endpoint_guid) const override;
 
 private:
 

@@ -17,6 +17,7 @@
  *
  */
 
+#include <algorithm>
 #include <fstream>
 #include <iostream>
 #include <mutex>
@@ -633,6 +634,21 @@ void PDPServer::assignRemoteEndpoints(
 {
     EPROSIMA_LOG_INFO(RTPS_PDP_SERVER, "Assigning remote endpoint for RTPSParticipant: " << pdata->m_guid.guidPrefix);
 
+    // Servers that are not in the list of remote servers may also relay the discovery data of other participants
+    auto participant_type = std::find_if(
+        pdata->m_properties.begin(),
+        pdata->m_properties.end(),
+        [](const dds::ParameterProperty_t& property)
+        {
+            return property.first() == dds::parameter_property_participant_type;
+        });
+    if (participant_type != pdata->m_properties.end() &&
+            (participant_type->second() == ParticipantType::SERVER ||
+            participant_type->second() == ParticipantType::BACKUP))
+    {
+        discovery_db_.add_announced_server(pdata->m_guid.guidPrefix);
+    }
+
     match_reliable_pdp_endpoints(*pdata);
 
 #if HAVE_SECURITY
@@ -705,6 +721,7 @@ void PDPServer::removeRemoteEndpoints(
         ParticipantProxyData* pdata)
 {
     EPROSIMA_LOG_INFO(RTPS_PDP_SERVER, "For RTPSParticipant: " << pdata->m_guid);
+    discovery_db_.remove_announced_server(pdata->m_guid.guidPrefix);
     uint32_t endp = pdata->m_availableBuiltinEndpoints;
 
     auto endpoints = static_cast<fastdds::rtps::DiscoveryServerPDPEndpoints*>(builtin_endpoints_.get());

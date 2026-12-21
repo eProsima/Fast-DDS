@@ -92,7 +92,8 @@ public:
         AckedFunctor(
                 AckedFunctor&& r)
         // delegates in copy constructor
-            : AckedFunctor(r)
+            : AckedFunctor(
+                    r)
         {
         }
 
@@ -351,6 +352,18 @@ public:
     void add_server(
             fastrtps::rtps::GuidPrefix_t server);
 
+    //! Add a participant that announced itself as a server
+    void add_announced_server(
+            const fastrtps::rtps::GuidPrefix_t& participant_prefix);
+
+    //! Remove a participant from the list of participants that announced themselves as servers
+    void remove_announced_server(
+            const fastrtps::rtps::GuidPrefix_t& participant_prefix);
+
+    //! Check whether a participant is a remote server or announced itself as one
+    bool is_server(
+            const fastrtps::rtps::GuidPrefix_t& participant_prefix);
+
     // Removes all the changes whose original sender was entity_guid_prefix from writer_history
     void remove_related_alive_from_history_nts(
             fastrtps::rtps::WriterHistory* writer_history,
@@ -573,6 +586,9 @@ protected:
 
     //! List of GUID prefixes of the remote servers
     std::set<fastrtps::rtps::GuidPrefix_t> servers_;
+
+    //! List of GUID prefixes of the participants that announced themselves as servers
+    std::set<fastrtps::rtps::GuidPrefix_t> announced_servers_;
 
     // The virtual topic associated with virtual writers and readers
     const std::string virtual_topic_ = "eprosima_server_virtual_topic";
