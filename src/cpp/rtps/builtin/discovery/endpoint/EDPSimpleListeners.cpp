@@ -83,6 +83,14 @@ void EDPBasePUBListener::add_writer_from_change(
             return;
         }
 
+        if (!is_announcement_allowed(change->writerGUID, temp_writer_data->guid))
+        {
+            EPROSIMA_LOG_WARNING(RTPS_EDP, "Ignoring DATA(w) of writer " << temp_writer_data->guid
+                                                                         << " sent by " << change->writerGUID);
+            reader_history->remove_change(reader_history->find_change(change));
+            return;
+        }
+
         // Callback function to continue after typelookup is complete
         fastdds::dds::builtin::AsyncGetTypeWriterCallback after_typelookup_callback =
                 [reader, change, edp, &network, writer_added_callback]
@@ -192,10 +200,30 @@ void EDPSimplePUBListener::on_new_cache_change_added(
         //REMOVE WRITER FROM OUR READERS:
         EPROSIMA_LOG_INFO(RTPS_EDP, "Disposed Remote Writer, removing...");
         GUID_t writer_guid = iHandle2GUID(change->instanceHandle);
+        GUID_t sender_guid = change->writerGUID;
         //Removing change from history
         reader_history->remove_change(change);
         reader->getMutex().unlock();
-        this->sedp_->mp_PDP->removeWriterProxyData(writer_guid);
+#if HAVE_SECURITY
+        auto temp_writer_data = sedp_->get_temporary_writer_proxies_pool().get();
+#endif // if HAVE_SECURITY
+        if (!is_announcement_allowed(sender_guid, writer_guid))
+        {
+            EPROSIMA_LOG_WARNING(RTPS_EDP, "Ignoring DATA(w) dispose of writer " << writer_guid
+                                                                                 << " sent by " << sender_guid);
+        }
+#if HAVE_SECURITY
+        else if (reader != sedp_->publications_secure_reader_.first &&
+                sedp_->mp_PDP->lookupWriterProxyData(writer_guid, *temp_writer_data) &&
+                (temp_writer_data->security_attributes_ & ENDPOINT_SECURITY_ATTRIBUTES_FLAG_IS_DISCOVERY_PROTECTED))
+        {
+            EPROSIMA_LOG_WARNING(RTPS_EDP, "Ignoring unprotected DATA(w) dispose of writer " << writer_guid);
+        }
+#endif // if HAVE_SECURITY
+        else
+        {
+            this->sedp_->mp_PDP->removeWriterProxyData(writer_guid);
+        }
         reader->getMutex().lock();
     }
 }
@@ -225,6 +253,14 @@ void EDPBaseSUBListener::add_reader_from_change(
         if (temp_reader_data->guid.guidPrefix == edp->mp_RTPSParticipant->getGuid().guidPrefix)
         {
             EPROSIMA_LOG_INFO(RTPS_EDP, "From own RTPSParticipant, ignoring");
+            return;
+        }
+
+        if (!is_announcement_allowed(change->writerGUID, temp_reader_data->guid))
+        {
+            EPROSIMA_LOG_WARNING(RTPS_EDP, "Ignoring DATA(r) of reader " << temp_reader_data->guid
+                                                                         << " sent by " << change->writerGUID);
+            reader_history->remove_change(reader_history->find_change(change));
             return;
         }
 
@@ -338,10 +374,30 @@ void EDPSimpleSUBListener::on_new_cache_change_added(
         EPROSIMA_LOG_INFO(RTPS_EDP, "Disposed Remote Reader, removing...");
 
         GUID_t reader_guid = iHandle2GUID(change->instanceHandle);
+        GUID_t sender_guid = change->writerGUID;
         //Removing change from history
         reader_history->remove_change(change);
         reader->getMutex().unlock();
-        this->sedp_->mp_PDP->removeReaderProxyData(reader_guid);
+#if HAVE_SECURITY
+        auto temp_reader_data = sedp_->get_temporary_reader_proxies_pool().get();
+#endif // if HAVE_SECURITY
+        if (!is_announcement_allowed(sender_guid, reader_guid))
+        {
+            EPROSIMA_LOG_WARNING(RTPS_EDP, "Ignoring DATA(r) dispose of reader " << reader_guid
+                                                                                 << " sent by " << sender_guid);
+        }
+#if HAVE_SECURITY
+        else if (reader != sedp_->subscriptions_secure_reader_.first &&
+                sedp_->mp_PDP->lookupReaderProxyData(reader_guid, *temp_reader_data) &&
+                (temp_reader_data->security_attributes_ & ENDPOINT_SECURITY_ATTRIBUTES_FLAG_IS_DISCOVERY_PROTECTED))
+        {
+            EPROSIMA_LOG_WARNING(RTPS_EDP, "Ignoring unprotected DATA(r) dispose of reader " << reader_guid);
+        }
+#endif // if HAVE_SECURITY
+        else
+        {
+            this->sedp_->mp_PDP->removeReaderProxyData(reader_guid);
+        }
         reader->getMutex().lock();
     }
 }
@@ -383,6 +439,20 @@ void EDPSimpleSUBListener::on_writer_change_received_by_all(
         writer_history->remove_change(change);
     }
 
+}
+
+bool EDPSimplePUBListener::is_announcement_allowed(
+        const GUID_t& writer_guid,
+        const GUID_t& endpoint_guid) const
+{
+    return sedp_->receives_relayed_announcements() || writer_guid.guidPrefix == endpoint_guid.guidPrefix;
+}
+
+bool EDPSimpleSUBListener::is_announcement_allowed(
+        const GUID_t& writer_guid,
+        const GUID_t& endpoint_guid) const
+{
+    return sedp_->receives_relayed_announcements() || writer_guid.guidPrefix == endpoint_guid.guidPrefix;
 }
 
 } /* namespace rtps */

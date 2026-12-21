@@ -59,6 +59,21 @@ protected:
     //! returns true if loading info from persistency database
     static bool ongoingDeserialization(
             EDP* edp);
+
+    /**
+     * Checks whether an incoming DATA(w) or DATA(r) may add or update an endpoint.
+     *
+     * @param [in] writer_guid    GUID of the writer that sent the announcement.
+     * @param [in] endpoint_guid  GUID of the endpoint in the announcement.
+     * @return Whether the announcement should be processed.
+     */
+    virtual bool is_announcement_allowed(
+            const GUID_t& /*writer_guid*/,
+            const GUID_t& /*endpoint_guid*/) const
+    {
+        return true;
+    }
+
 };
 
 /**
@@ -151,6 +166,10 @@ public:
 
 protected:
 
+    bool is_announcement_allowed(
+            const GUID_t& writer_guid,
+            const GUID_t& endpoint_guid) const override;
+
     //!Pointer to the EDPSimple
     EDPSimple* sedp_;
 };
@@ -192,6 +211,12 @@ public:
     void on_writer_change_received_by_all(
             RTPSWriter* writer,
             CacheChange_t* change) override;
+
+protected:
+
+    bool is_announcement_allowed(
+            const GUID_t& writer_guid,
+            const GUID_t& endpoint_guid) const override;
 
 private:
 

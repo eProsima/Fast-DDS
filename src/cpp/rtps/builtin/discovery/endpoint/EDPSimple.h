@@ -152,6 +152,14 @@ public:
      */
     bool remove_writer(
             RTPSWriter* rtps_writer) override;
+    /**
+     * Checks whether this EDP receives announcements relayed on behalf of other participants.
+     * @return Whether endpoints announced by a participant other than the sender are accepted.
+     */
+    virtual bool receives_relayed_announcements() const
+    {
+        return false;
+    }
 
 protected:
 

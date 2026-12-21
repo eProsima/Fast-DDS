@@ -64,6 +64,12 @@ public:
             fastdds::rtps::RTPSReader* reader,
             const fastdds::rtps::CacheChange_t* const change) override;
 
+protected:
+
+    bool is_announcement_allowed(
+            const fastdds::rtps::GUID_t& writer_guid,
+            const fastdds::rtps::GUID_t& endpoint_guid) const override;
+
 private:
 
     std::string get_writer_proxy_topic_name(
@@ -109,6 +115,12 @@ public:
     void on_new_cache_change_added(
             fastdds::rtps::RTPSReader* reader,
             const fastdds::rtps::CacheChange_t* const change) override;
+
+protected:
+
+    bool is_announcement_allowed(
+            const fastdds::rtps::GUID_t& writer_guid,
+            const fastdds::rtps::GUID_t& endpoint_guid) const override;
 
 private:
 

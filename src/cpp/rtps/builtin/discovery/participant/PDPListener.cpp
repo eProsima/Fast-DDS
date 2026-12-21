@@ -152,14 +152,22 @@ void PDPListener::on_new_cache_change_added(
                 }
             }
 
+            if (nullptr != pdata && !is_change_allowed(writer_guid, guid))
+            {
+                EPROSIMA_LOG_INFO(RTPS_PDP, "Ignoring DATA(p) of participant " << guid << " sent by " << writer_guid);
+            }
             // Only process the DATA(p) if it is not a repeated one
-            if (!already_processed)
+            else if (!already_processed)
             {
                 temp_participant_data_.m_sample_identity.writer_guid(change->writerGUID);
                 temp_participant_data_.m_sample_identity.sequence_number(change->sequenceNumber);
                 process_alive_data(pdata, temp_participant_data_, writer_guid, reader, lock);
             }
         }
+    }
+    else if (!is_change_allowed(writer_guid, guid))
+    {
+        EPROSIMA_LOG_WARNING(RTPS_PDP, "Ignoring DATA(Up) of participant " << guid << " sent by " << writer_guid);
     }
     else if (reader->matched_writer_is_matched(writer_guid))
     {
@@ -301,6 +309,13 @@ bool PDPListener::check_discovery_conditions(
     }
 
     return ret;
+}
+
+bool PDPListener::is_change_allowed(
+        const GUID_t& writer_guid,
+        const GUID_t& participant_guid) const
+{
+    return writer_guid.guidPrefix == participant_guid.guidPrefix;
 }
 
 bool PDPListener::get_key(

@@ -58,6 +58,14 @@ bool PDPClientListener::check_discovery_conditions(
     return true;
 }
 
+bool PDPClientListener::is_change_allowed(
+        const GUID_t& /* writer_guid */,
+        const GUID_t& /* participant_guid */) const
+{
+    // Clients only match the PDP writers of their servers, which relay the DATA(p) of other participants
+    return true;
+}
+
 } /* namespace rtps */
 } /* namespace fastdds */
 } /* namespace eprosima */

@@ -79,6 +79,11 @@ public:
      */
     bool remove_writer(
             RTPSWriter* rtps_writer) override;
+    /**
+     * Clients only match the EDP writers of their servers, which relay the announcements of other participants.
+     * @return Always true.
+     */
+    bool receives_relayed_announcements() const override;
 
 };
 

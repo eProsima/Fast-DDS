@@ -93,6 +93,17 @@ protected:
             ParticipantProxyData& participant_data);
 
     /**
+     * Checks whether an incoming DATA(p) or DATA(Up) may change a known participant.
+     *
+     * @param [in] writer_guid       GUID of the writer that sent the message.
+     * @param [in] participant_guid  GUID of the participant the message updates or disposes.
+     * @return Whether the participant should be changed.
+     */
+    virtual bool is_change_allowed(
+            const GUID_t& writer_guid,
+            const GUID_t& participant_guid) const;
+
+    /**
      * Get the key of a CacheChange_t
      * @param change Pointer to the CacheChange_t
      * @return True on success

@@ -73,6 +73,10 @@ protected:
     std::pair<bool, bool> check_server_discovery_conditions(
             const fastdds::rtps::ParticipantProxyData& participant_data,
             std::string& participant_type_str);
+
+    bool is_change_allowed(
+            const fastdds::rtps::GUID_t& writer_guid,
+            const fastdds::rtps::GUID_t& participant_guid) const override;
 };
 
 

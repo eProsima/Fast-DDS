@@ -104,6 +104,14 @@ void EDPServerPUBListener::on_new_cache_change_added(
         GUID_t auxGUID = iHandle2GUID(change->instanceHandle);
         std::string topic_name = get_writer_proxy_topic_name(auxGUID);
 
+        if (!is_announcement_allowed(change->writerGUID, auxGUID))
+        {
+            EPROSIMA_LOG_WARNING(RTPS_EDP_LISTENER,
+                    "Ignoring DATA(w) dispose of writer " << auxGUID << " sent by " << change->writerGUID);
+            reader_history->remove_change(reader_history->find_change(change));
+            return;
+        }
+
         // Remove WriterProxy data information
         get_pdp()->removeWriterProxyData(auxGUID);
 
@@ -168,6 +176,15 @@ void EDPServerPUBListener::continue_with_writer(
 {
     std::string topic_name = get_writer_proxy_topic_name(iHandle2GUID(change->instanceHandle));
     notify_discoverydatabase(topic_name, reader, change);
+}
+
+bool EDPServerPUBListener::is_announcement_allowed(
+        const GUID_t& writer_guid,
+        const GUID_t& endpoint_guid) const
+{
+    // Other servers relay the announcements of the participants connected to them
+    return writer_guid.guidPrefix == endpoint_guid.guidPrefix ||
+           sedp_->get_pdp()->discovery_db().is_server(writer_guid.guidPrefix);
 }
 
 PDPServer* EDPServerSUBListener::get_pdp()
@@ -243,6 +260,14 @@ void EDPServerSUBListener::on_new_cache_change_added(
         GUID_t auxGUID = iHandle2GUID(change->instanceHandle);
         std::string topic_name = get_reader_proxy_topic_name(auxGUID);
 
+        if (!is_announcement_allowed(change->writerGUID, auxGUID))
+        {
+            EPROSIMA_LOG_WARNING(RTPS_EDP_LISTENER,
+                    "Ignoring DATA(r) dispose of reader " << auxGUID << " sent by " << change->writerGUID);
+            reader_history->remove_change(reader_history->find_change(change));
+            return;
+        }
+
         // Remove ReaderProxy data information
         get_pdp()->removeReaderProxyData(auxGUID);
 
@@ -307,6 +332,15 @@ void EDPServerSUBListener::continue_with_reader(
 {
     std::string topic_name = get_reader_proxy_topic_name(iHandle2GUID(change->instanceHandle));
     notify_discoverydatabase(topic_name, reader, change);
+}
+
+bool EDPServerSUBListener::is_announcement_allowed(
+        const GUID_t& writer_guid,
+        const GUID_t& endpoint_guid) const
+{
+    // Other servers relay the announcements of the participants connected to them
+    return writer_guid.guidPrefix == endpoint_guid.guidPrefix ||
+           sedp_->get_pdp()->discovery_db().is_server(writer_guid.guidPrefix);
 }
 
 } /* namespace rtps */

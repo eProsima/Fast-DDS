@@ -350,6 +350,10 @@ public:
     void remove_server(
             const fastdds::rtps::GuidPrefix_t server);
 
+    //! Check whether a participant is in the list of remote servers
+    bool is_server(
+            const fastdds::rtps::GuidPrefix_t& participant_prefix);
+
     // Removes all the changes whose original sender was entity_guid_prefix from writer_history
     void remove_related_alive_from_history_nts(
             fastdds::rtps::WriterHistory* writer_history,

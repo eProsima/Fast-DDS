@@ -84,6 +84,13 @@ void DiscoveryDataBase::remove_server(
     }
 }
 
+bool DiscoveryDataBase::is_server(
+        const fastdds::rtps::GuidPrefix_t& participant_prefix)
+{
+    std::lock_guard<std::recursive_mutex> guard(mutex_);
+    return servers_.count(participant_prefix) > 0;
+}
+
 void DiscoveryDataBase::remove_related_alive_from_history_nts(
         fastdds::rtps::WriterHistory* writer_history,
         const fastdds::rtps::GuidPrefix_t& entity_guid_prefix)

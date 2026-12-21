@@ -201,6 +201,11 @@ bool EDPClient::remove_reader(
     return mp_PDP->removeReaderProxyData(rtps_reader->getGuid());
 }
 
+bool EDPClient::receives_relayed_announcements() const
+{
+    return true;
+}
+
 } /* namespace rtps */
 } /* namespace fastdds */
 } /* namespace eprosima */

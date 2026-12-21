@@ -49,6 +49,10 @@ protected:
     bool check_discovery_conditions(
             ParticipantProxyData& pdata) override;
 
+    bool is_change_allowed(
+            const GUID_t& writer_guid,
+            const GUID_t& participant_guid) const override;
+
 };
 
 
