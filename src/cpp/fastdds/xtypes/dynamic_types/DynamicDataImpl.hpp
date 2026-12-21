@@ -15,6 +15,7 @@
 #ifndef FASTDDS_XTYPES_DYNAMIC_TYPES_DYNAMICDATAIMPL_HPP
 #define FASTDDS_XTYPES_DYNAMIC_TYPES_DYNAMICDATAIMPL_HPP
 
+#include <limits>
 #include <map>
 #include <vector>
 
@@ -432,6 +433,19 @@ public:
     size_t calculate_serialized_size(
             eprosima::fastcdr::CdrSizeCalculator& calculator,
             size_t& current_alignment) const noexcept;
+
+    /*!
+     * @brief Calculates the maximum serialized size of the key of a type, as serialized by @ref serialize_key.
+     * @param [in] type Type whose key size is calculated.
+     * @param [in] current_alignment Current alignment in the serialization.
+     * @param [in] stop_above Size above which the calculation stops.
+     * @return The maximum serialized size of the key, or a value greater than @p stop_above if it is exceeded.
+     * std::numeric_limits<std::size_t>::max() if the key contains an unbounded sequence or map.
+     */
+    static std::size_t calculate_max_key_serialized_size(
+            traits<DynamicType>::ref_type type,
+            std::size_t current_alignment = 0,
+            std::size_t stop_above = (std::numeric_limits<std::size_t>::max)());
 
     bool deserialize(
             eprosima::fastcdr::Cdr& cdr);

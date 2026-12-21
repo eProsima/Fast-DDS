@@ -1199,6 +1199,78 @@ TEST_F(DynamicTypesDDSTypesTest, DDSTypesTest_KeyedMutable)
     EXPECT_EQ(DynamicDataFactory::get_instance()->delete_data(data), RETCODE_OK);
 }
 
+template<typename static_data, typename static_pubsub>
+void check_key_hash_of_keyed_string_type(
+        DynamicTypesDDSTypesTest& test,
+        const char* type_name,
+        ExtensibilityKind extensibility)
+{
+    DynamicTypeBuilderFactory::_ref_type factory {DynamicTypeBuilderFactory::get_instance()};
+
+    TypeDescriptor::_ref_type type_descriptor {traits<TypeDescriptor>::make_shared()};
+    type_descriptor->kind(TK_STRUCTURE);
+    type_descriptor->name(type_name);
+    type_descriptor->extensibility_kind(extensibility);
+    DynamicTypeBuilder::_ref_type type_builder {factory->create_type(type_descriptor)};
+    ASSERT_TRUE(type_builder);
+
+    MemberDescriptor::_ref_type member_descriptor {traits<MemberDescriptor>::make_shared()};
+    member_descriptor->name(var_key_long_name);
+    member_descriptor->type(factory->get_primitive_type(TK_INT32));
+    member_descriptor->is_key(true);
+    member_descriptor->id(2);
+    type_builder->add_member(member_descriptor);
+
+    member_descriptor = traits<MemberDescriptor>::make_shared();
+    member_descriptor->name(var_key_short_name);
+    member_descriptor->type(factory->get_primitive_type(TK_INT16));
+    member_descriptor->is_key(true);
+    member_descriptor->id(1);
+    type_builder->add_member(member_descriptor);
+
+    member_descriptor = traits<MemberDescriptor>::make_shared();
+    member_descriptor->name(var_key_string_name);
+    member_descriptor->type(factory->create_string_type(static_cast<uint32_t>(LENGTH_UNLIMITED))->build());
+    member_descriptor->is_key(true);
+    member_descriptor->id(0);
+    type_builder->add_member(member_descriptor);
+
+    DynamicType::_ref_type struct_type {type_builder->build()};
+    ASSERT_TRUE(struct_type);
+
+    // "" and "RED" give keys of 16 bytes or less; "my_string" and the long one, keys of more than 16 bytes.
+    for (const std::string& key_string : {std::string(), std::string("RED"), std::string("my_string"),
+                                          std::string(200, 'A')})
+    {
+        DynamicData::_ref_type data {DynamicDataFactory::get_instance()->create_data(struct_type)};
+        ASSERT_TRUE(data);
+        EXPECT_EQ(data->set_int32_value(data->get_member_id_by_name(var_key_long_name), 3), RETCODE_OK);
+        EXPECT_EQ(data->set_int16_value(data->get_member_id_by_name(var_key_short_name), 2), RETCODE_OK);
+        EXPECT_EQ(data->set_string_value(data->get_member_id_by_name(var_key_string_name), key_string), RETCODE_OK);
+
+        for (auto encoding : encodings)
+        {
+            static_data struct_data;
+            TypeSupport static_pubsubType {new static_pubsub()};
+            // Compares, among the rest, the dynamic and the generated instance handle (all 16 bytes)
+            test.check_serialization_deserialization(struct_type, data, encoding, struct_data, static_pubsubType);
+            EXPECT_EQ(struct_data.key_string(), key_string);
+        }
+
+        EXPECT_EQ(DynamicDataFactory::get_instance()->delete_data(data), RETCODE_OK);
+    }
+}
+
+TEST_F(DynamicTypesDDSTypesTest, DDSTypesTest_KeyHashOfShortKeysAsGeneratedCode)
+{
+    check_key_hash_of_keyed_string_type<KeyedFinal, KeyedFinalPubSubType>(
+        *this, struct_final_name, ExtensibilityKind::FINAL);
+    check_key_hash_of_keyed_string_type<KeyedAppendable, KeyedAppendablePubSubType>(
+        *this, struct_appendable_name, ExtensibilityKind::APPENDABLE);
+    check_key_hash_of_keyed_string_type<KeyedMutable, KeyedMutablePubSubType>(
+        *this, struct_mutable_name, ExtensibilityKind::MUTABLE);
+}
+
 } // dds
 } // fastdds
 } // eprosima
