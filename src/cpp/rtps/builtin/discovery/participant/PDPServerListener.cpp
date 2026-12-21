@@ -57,8 +57,8 @@ void PDPServerListener::onNewCacheChangeAdded(
     logInfo(RTPS_PDP_LISTENER, "");
     logInfo(RTPS_PDP_LISTENER, "------------------ PDP SERVER LISTENER START ------------------");
     logInfo(RTPS_PDP_LISTENER,
-            "-------------------- " << pdp_server()->mp_RTPSParticipant->getGuid() <<
-            " --------------------");
+            "-------------------- " << pdp_server()->mp_RTPSParticipant->getGuid()
+                                    << " --------------------");
     logInfo(RTPS_PDP_LISTENER, "PDP Server Message received: " << change_in->instanceHandle);
 
     auto endpoints = static_cast<fastdds::rtps::DiscoveryServerPDPEndpoints*>(pdp_server()->builtin_endpoints_.get());
@@ -125,6 +125,15 @@ void PDPServerListener::onNewCacheChangeAdded(
         {
             // Observation: It never reaches this point
             logWarning(RTPS_PDP_LISTENER, "Message from own RTPSParticipant, ignoring");
+            logInfo(RTPS_PDP_LISTENER, "------------------ PDP SERVER LISTENER END ------------------");
+            logInfo(RTPS_PDP_LISTENER, "");
+            return;
+        }
+
+        if (!is_change_allowed(writer_guid, guid))
+        {
+            logWarning(RTPS_PDP_LISTENER,
+                    "Ignoring DATA(p) of participant " << guid << " sent by " << writer_guid);
             logInfo(RTPS_PDP_LISTENER, "------------------ PDP SERVER LISTENER END ------------------");
             logInfo(RTPS_PDP_LISTENER, "");
             return;
@@ -381,6 +390,11 @@ void PDPServerListener::onNewCacheChangeAdded(
         }
     }
     // DATA(Up) case
+    else if (!is_change_allowed(writer_guid, guid))
+    {
+        logWarning(RTPS_PDP_LISTENER,
+                "Ignoring DATA(Up) of participant " << guid << " sent by " << writer_guid);
+    }
     else
     {
         // remove_remote_participant will try to remove the cache from the history and destroy it. We do it beforehand
@@ -427,10 +441,19 @@ void PDPServerListener::onNewCacheChangeAdded(
     // happens at this point
 
     logInfo(RTPS_PDP_LISTENER,
-            "-------------------- " << pdp_server()->mp_RTPSParticipant->getGuid() <<
-            " --------------------");
+            "-------------------- " << pdp_server()->mp_RTPSParticipant->getGuid()
+                                    << " --------------------");
     logInfo(RTPS_PDP_LISTENER, "------------------ PDP SERVER LISTENER END ------------------");
     logInfo(RTPS_PDP_LISTENER, "");
+}
+
+bool PDPServerListener::is_change_allowed(
+        const GUID_t& writer_guid,
+        const GUID_t& participant_guid) const
+{
+    // Other servers relay the DATA(p) of the participants connected to them
+    return writer_guid.guidPrefix == participant_guid.guidPrefix ||
+           static_cast<PDPServer*>(parent_pdp_)->discovery_db().is_server(writer_guid.guidPrefix);
 }
 
 } /* namespace rtps */

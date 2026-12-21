@@ -65,8 +65,30 @@ DiscoveryDataBase::~DiscoveryDataBase()
 void DiscoveryDataBase::add_server(
         fastrtps::rtps::GuidPrefix_t server)
 {
+    std::lock_guard<std::recursive_mutex> guard(mutex_);
     logInfo(DISCOVERY_DATABASE, "Server " << server << " added");
     servers_.insert(server);
+}
+
+void DiscoveryDataBase::add_announced_server(
+        const fastrtps::rtps::GuidPrefix_t& participant_prefix)
+{
+    std::lock_guard<std::recursive_mutex> guard(mutex_);
+    announced_servers_.insert(participant_prefix);
+}
+
+void DiscoveryDataBase::remove_announced_server(
+        const fastrtps::rtps::GuidPrefix_t& participant_prefix)
+{
+    std::lock_guard<std::recursive_mutex> guard(mutex_);
+    announced_servers_.erase(participant_prefix);
+}
+
+bool DiscoveryDataBase::is_server(
+        const fastrtps::rtps::GuidPrefix_t& participant_prefix)
+{
+    std::lock_guard<std::recursive_mutex> guard(mutex_);
+    return servers_.count(participant_prefix) > 0 || announced_servers_.count(participant_prefix) > 0;
 }
 
 void DiscoveryDataBase::remove_related_alive_from_history_nts(
@@ -156,6 +178,7 @@ std::vector<fastrtps::rtps::CacheChange_t*> DiscoveryDataBase::clear()
     std::vector<fastrtps::rtps::CacheChange_t*> leftover_changes = changes_to_release_;
     changes_to_release_.clear();
     servers_.clear();
+    announced_servers_.clear();
 
     /* Return the collection of changes that are no longer owned by the database */
     return leftover_changes;
@@ -492,15 +515,17 @@ void DiscoveryDataBase::process_pdp_data_queue()
         if (data_queue_info.change()->kind == eprosima::fastrtps::rtps::ALIVE)
         {
             // Update participants map
-            logInfo(DISCOVERY_DATABASE, "DATA(p) of entity " << data_queue_info.change()->instanceHandle <<
-                    " received from: " << data_queue_info.change()->writerGUID);
+            logInfo(DISCOVERY_DATABASE, "DATA(p) of entity " << data_queue_info.change()->instanceHandle
+                                                             << " received from: "
+                                                             << data_queue_info.change()->writerGUID);
             create_participant_from_change_(data_queue_info.change(), data_queue_info.participant_change_data());
         }
         // If the change is a DATA(Up)
         else
         {
-            logInfo(DISCOVERY_DATABASE, "DATA(Up) of entity " << data_queue_info.change()->instanceHandle <<
-                    " received from: " << data_queue_info.change()->writerGUID);
+            logInfo(DISCOVERY_DATABASE, "DATA(Up) of entity " << data_queue_info.change()->instanceHandle
+                                                              << " received from: "
+                                                              << data_queue_info.change()->writerGUID);
             process_dispose_participant_(data_queue_info.change());
         }
 
@@ -1754,8 +1779,9 @@ void DiscoveryDataBase::AckedFunctor::operator () (
                     auto remote_server_it = db_->participants_.find(*it);
                     if (remote_server_it == db_->participants_.end())
                     {
-                        logInfo(DISCOVERY_DATABASE, "Change " << change_->instanceHandle <<
-                                "check as acked for " << reader_proxy->guid() << " as it has not answered pinging yet");
+                        logInfo(DISCOVERY_DATABASE, "Change " << change_->instanceHandle
+                                                              << "check as acked for " << reader_proxy->guid()
+                                                              << " as it has not answered pinging yet");
                         return;
                     }
 
@@ -2522,8 +2548,8 @@ bool DiscoveryDataBase::from_json(
             }
 
             logInfo(DISCOVERY_DATABASE,
-                    "Writer " << guid_aux << " created with instance handle " <<
-                    wit.first->second.change()->instanceHandle);
+                    "Writer " << guid_aux << " created with instance handle "
+                              << wit.first->second.change()->instanceHandle);
 
             if (change->kind != fastrtps::rtps::ALIVE)
             {

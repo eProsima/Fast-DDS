@@ -72,6 +72,12 @@ public:
             fastrtps::rtps::RTPSReader* reader,
             const fastrtps::rtps::CacheChange_t* const change) override;
 
+protected:
+
+    bool is_announcement_allowed(
+            const fastrtps::rtps::GUID_t& writer_guid,
+            const fastrtps::rtps::GUID_t& endpoint_guid) const override;
+
 private:
 
     //!Pointer to the EDPServer
@@ -105,6 +111,12 @@ public:
     void onNewCacheChangeAdded(
             fastrtps::rtps::RTPSReader* reader,
             const fastrtps::rtps::CacheChange_t* const change) override;
+
+protected:
+
+    bool is_announcement_allowed(
+            const fastrtps::rtps::GUID_t& writer_guid,
+            const fastrtps::rtps::GUID_t& endpoint_guid) const override;
 
 private:
 

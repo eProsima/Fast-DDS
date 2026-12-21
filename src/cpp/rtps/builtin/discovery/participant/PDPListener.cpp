@@ -32,6 +32,7 @@
 #include <fastrtps/utils/TimeConversion.h>
 
 #include <fastdds/core/policy/ParameterList.hpp>
+#include <rtps/builtin/discovery/participant/PDPClient.h>
 #include <rtps/builtin/discovery/participant/PDPEndpoints.hpp>
 #include <rtps/participant/RTPSParticipantImpl.h>
 
@@ -42,6 +43,16 @@ using ParameterList = eprosima::fastdds::dds::ParameterList;
 namespace eprosima {
 namespace fastrtps {
 namespace rtps {
+
+static bool is_change_allowed(
+        const PDP* pdp,
+        const GUID_t& writer_guid,
+        const GUID_t& participant_guid)
+{
+    // Clients only match the PDP writers of their servers, which relay the DATA(p) of other participants
+    return nullptr != dynamic_cast<const fastdds::rtps::PDPClient*>(pdp) ||
+           writer_guid.guidPrefix == participant_guid.guidPrefix;
+}
 
 PDPListener::PDPListener(
         PDP* parent)
@@ -130,14 +141,22 @@ void PDPListener::onNewCacheChangeAdded(
                 }
             }
 
+            if (nullptr != pdata && !is_change_allowed(parent_pdp_, writer_guid, guid))
+            {
+                logInfo(RTPS_PDP, "Ignoring DATA(p) of participant " << guid << " sent by " << writer_guid);
+            }
             // Only process the DATA(p) if it is not a repeated one
-            if (!already_processed)
+            else if (!already_processed)
             {
                 temp_participant_data_.m_sample_identity.writer_guid(change->writerGUID);
                 temp_participant_data_.m_sample_identity.sequence_number(change->sequenceNumber);
                 process_alive_data(pdata, temp_participant_data_, writer_guid, reader, lock);
             }
         }
+    }
+    else if (!is_change_allowed(parent_pdp_, writer_guid, guid))
+    {
+        logWarning(RTPS_PDP, "Ignoring DATA(Up) of participant " << guid << " sent by " << writer_guid);
     }
     else if (reader->matched_writer_is_matched(writer_guid))
     {
