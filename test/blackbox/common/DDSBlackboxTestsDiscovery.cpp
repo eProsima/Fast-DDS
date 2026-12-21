@@ -3039,8 +3039,8 @@ TEST(DDSDiscovery, discovery_server_relays_remote_client_endpoints)
                 ASSERT_NE(nullptr, subscriber->create_datareader(topic_r, DATAREADER_QOS_DEFAULT));
             };
 
-    create_endpoints(client_1, client_1_writer_topic, client_1_reader_topic);
-    create_endpoints(client_2, client_2_writer_topic, client_2_reader_topic);
+    ASSERT_NO_FATAL_FAILURE(create_endpoints(client_1, client_1_writer_topic, client_1_reader_topic));
+    ASSERT_NO_FATAL_FAILURE(create_endpoints(client_2, client_2_writer_topic, client_2_reader_topic));
 
     // Each client must end up knowing both endpoints of the other one
     EXPECT_TRUE(client_2_listener.wait_for_endpoints(
