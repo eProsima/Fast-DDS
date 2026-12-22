@@ -102,6 +102,11 @@ public:
 
     MOCK_CONST_METHOD0(network_factory, const NetworkFactory& ());
 
+    bool has_shm_transport()
+    {
+        return false;
+    }
+
 #if HAVE_SECURITY
     MOCK_CONST_METHOD0(security_attributes, const security::ParticipantSecurityAttributes& ());
 

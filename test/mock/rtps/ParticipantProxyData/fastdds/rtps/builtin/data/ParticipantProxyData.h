@@ -47,6 +47,12 @@ class ParticipantProxyData
         {
         }
 
+        void copy(
+                const ParticipantProxyData& pdata)
+        {
+            *this = pdata;
+        }
+
         bool writeToCDRMessage(CDRMessage_t* /*msg*/, bool /*write_encapsulation*/) { return true; }
         bool readFromCDRMessage(CDRMessage_t* /*msg*/) { return true; }
 
