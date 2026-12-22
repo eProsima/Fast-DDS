@@ -187,7 +187,7 @@ void MyEnumStruct::serializeKey(
         eprosima::fastcdr::Cdr& scdr) const
 {
     (void) scdr;
-     
+
 }
 
 MyBadEnumStruct::MyBadEnumStruct()
@@ -340,7 +340,7 @@ void MyBadEnumStruct::serializeKey(
         eprosima::fastcdr::Cdr& scdr) const
 {
     (void) scdr;
-     
+
 }
 
 
@@ -494,7 +494,7 @@ void MyAliasEnumStruct::serializeKey(
         eprosima::fastcdr::Cdr& scdr) const
 {
     (void) scdr;
-     
+
 }
 
 BasicStruct::BasicStruct()
@@ -741,7 +741,7 @@ void BasicStruct::serializeKey(
         eprosima::fastcdr::Cdr& scdr) const
 {
     (void) scdr;
-       
+
 }
 
 BasicNamesStruct::BasicNamesStruct()
@@ -988,7 +988,7 @@ void BasicNamesStruct::serializeKey(
         eprosima::fastcdr::Cdr& scdr) const
 {
     (void) scdr;
-       
+
 }
 
 BasicBadStruct::BasicBadStruct()
@@ -1235,7 +1235,7 @@ void BasicBadStruct::serializeKey(
         eprosima::fastcdr::Cdr& scdr) const
 {
     (void) scdr;
-       
+
 }
 
 BasicWideStruct::BasicWideStruct()
@@ -1577,7 +1577,7 @@ void BasicWideStruct::serializeKey(
         eprosima::fastcdr::Cdr& scdr) const
 {
     (void) scdr;
-         
+
 }
 
 BadBasicWideStruct::BadBasicWideStruct()
@@ -1919,7 +1919,7 @@ void BadBasicWideStruct::serializeKey(
         eprosima::fastcdr::Cdr& scdr) const
 {
     (void) scdr;
-         
+
 }
 
 StringStruct::StringStruct()
@@ -2073,7 +2073,7 @@ void StringStruct::serializeKey(
         eprosima::fastcdr::Cdr& scdr) const
 {
     (void) scdr;
-     
+
 }
 
 LargeStringStruct::LargeStringStruct()
@@ -2231,7 +2231,7 @@ void LargeStringStruct::serializeKey(
         eprosima::fastcdr::Cdr& scdr) const
 {
     (void) scdr;
-     
+
 }
 
 WStringStruct::WStringStruct()
@@ -2386,7 +2386,7 @@ void WStringStruct::serializeKey(
         eprosima::fastcdr::Cdr& scdr) const
 {
     (void) scdr;
-     
+
 }
 
 LargeWStringStruct::LargeWStringStruct()
@@ -2541,7 +2541,7 @@ void LargeWStringStruct::serializeKey(
         eprosima::fastcdr::Cdr& scdr) const
 {
     (void) scdr;
-     
+
 }
 
 ArrayStruct::ArrayStruct()
@@ -2620,7 +2620,7 @@ size_t ArrayStruct::getCdrSerializedSize(
     size_t initial_alignment = current_alignment;
 
 
-    if ((2) > 0)
+    // if ((2) > 0)
     {
         current_alignment += ((2) * 4) + eprosima::fastcdr::Cdr::alignment(current_alignment, 4);
     }
@@ -2702,7 +2702,7 @@ void ArrayStruct::serializeKey(
         eprosima::fastcdr::Cdr& scdr) const
 {
     (void) scdr;
-     
+
 }
 
 ArrayStructEqual::ArrayStructEqual()
@@ -2781,7 +2781,7 @@ size_t ArrayStructEqual::getCdrSerializedSize(
     size_t initial_alignment = current_alignment;
 
 
-    if ((2) > 0)
+    // if ((2) > 0)
     {
         current_alignment += ((2) * 4) + eprosima::fastcdr::Cdr::alignment(current_alignment, 4);
     }
@@ -2863,7 +2863,7 @@ void ArrayStructEqual::serializeKey(
         eprosima::fastcdr::Cdr& scdr) const
 {
     (void) scdr;
-     
+
 }
 
 ArrayBadStruct::ArrayBadStruct()
@@ -2942,7 +2942,7 @@ size_t ArrayBadStruct::getCdrSerializedSize(
     size_t initial_alignment = current_alignment;
 
 
-    if ((2) > 0)
+    // if ((2) > 0)
     {
         current_alignment += ((2) * 1) + eprosima::fastcdr::Cdr::alignment(current_alignment, 1);
     }
@@ -3024,7 +3024,7 @@ void ArrayBadStruct::serializeKey(
         eprosima::fastcdr::Cdr& scdr) const
 {
     (void) scdr;
-     
+
 }
 
 ArrayDimensionsStruct::ArrayDimensionsStruct()
@@ -3103,7 +3103,7 @@ size_t ArrayDimensionsStruct::getCdrSerializedSize(
     size_t initial_alignment = current_alignment;
 
 
-    if ((2 * 2) > 0)
+    // if ((2 * 2) > 0)
     {
         current_alignment += ((2 * 2) * 4) + eprosima::fastcdr::Cdr::alignment(current_alignment, 4);
     }
@@ -3185,7 +3185,7 @@ void ArrayDimensionsStruct::serializeKey(
         eprosima::fastcdr::Cdr& scdr) const
 {
     (void) scdr;
-     
+
 }
 
 ArraySizeStruct::ArraySizeStruct()
@@ -3264,7 +3264,7 @@ size_t ArraySizeStruct::getCdrSerializedSize(
     size_t initial_alignment = current_alignment;
 
 
-    if ((5) > 0)
+    // if ((5) > 0)
     {
         current_alignment += ((5) * 4) + eprosima::fastcdr::Cdr::alignment(current_alignment, 4);
     }
@@ -3346,7 +3346,7 @@ void ArraySizeStruct::serializeKey(
         eprosima::fastcdr::Cdr& scdr) const
 {
     (void) scdr;
-     
+
 }
 
 SequenceStruct::SequenceStruct()
@@ -3510,7 +3510,7 @@ void SequenceStruct::serializeKey(
         eprosima::fastcdr::Cdr& scdr) const
 {
     (void) scdr;
-     
+
 }
 
 SequenceStructEqual::SequenceStructEqual()
@@ -3674,7 +3674,7 @@ void SequenceStructEqual::serializeKey(
         eprosima::fastcdr::Cdr& scdr) const
 {
     (void) scdr;
-     
+
 }
 
 SequenceBadStruct::SequenceBadStruct()
@@ -3838,7 +3838,7 @@ void SequenceBadStruct::serializeKey(
         eprosima::fastcdr::Cdr& scdr) const
 {
     (void) scdr;
-     
+
 }
 
 SequenceBoundsStruct::SequenceBoundsStruct()
@@ -4002,7 +4002,7 @@ void SequenceBoundsStruct::serializeKey(
         eprosima::fastcdr::Cdr& scdr) const
 {
     (void) scdr;
-     
+
 }
 
 SequenceSequenceStruct::SequenceSequenceStruct()
@@ -4178,7 +4178,7 @@ void SequenceSequenceStruct::serializeKey(
         eprosima::fastcdr::Cdr& scdr) const
 {
     (void) scdr;
-     
+
 }
 
 SequenceSequenceBoundsStruct::SequenceSequenceBoundsStruct()
@@ -4354,7 +4354,7 @@ void SequenceSequenceBoundsStruct::serializeKey(
         eprosima::fastcdr::Cdr& scdr) const
 {
     (void) scdr;
-     
+
 }
 
 MapStruct::MapStruct()
@@ -4528,7 +4528,7 @@ void MapStruct::serializeKey(
         eprosima::fastcdr::Cdr& scdr) const
 {
     (void) scdr;
-     
+
 }
 
 MapStructEqual::MapStructEqual()
@@ -4702,7 +4702,7 @@ void MapStructEqual::serializeKey(
         eprosima::fastcdr::Cdr& scdr) const
 {
     (void) scdr;
-     
+
 }
 
 MapBadKeyStruct::MapBadKeyStruct()
@@ -4876,7 +4876,7 @@ void MapBadKeyStruct::serializeKey(
         eprosima::fastcdr::Cdr& scdr) const
 {
     (void) scdr;
-     
+
 }
 
 MapBadElemStruct::MapBadElemStruct()
@@ -5050,7 +5050,7 @@ void MapBadElemStruct::serializeKey(
         eprosima::fastcdr::Cdr& scdr) const
 {
     (void) scdr;
-     
+
 }
 
 MapBoundsStruct::MapBoundsStruct()
@@ -5224,7 +5224,7 @@ void MapBoundsStruct::serializeKey(
         eprosima::fastcdr::Cdr& scdr) const
 {
     (void) scdr;
-     
+
 }
 
 MapMapStruct::MapMapStruct()
@@ -5416,7 +5416,7 @@ void MapMapStruct::serializeKey(
         eprosima::fastcdr::Cdr& scdr) const
 {
     (void) scdr;
-     
+
 }
 
 MapMapBoundsStruct::MapMapBoundsStruct()
@@ -5608,7 +5608,7 @@ void MapMapBoundsStruct::serializeKey(
         eprosima::fastcdr::Cdr& scdr) const
 {
     (void) scdr;
-     
+
 }
 
 SimpleUnion::SimpleUnion()
@@ -5886,7 +5886,7 @@ size_t SimpleUnion::getMaxCdrSerializedSize(
         if(union_max_size_serialized < reset_alignment)
             union_max_size_serialized = reset_alignment;
 
-        
+
         reset_alignment = current_alignment;
 
         reset_alignment += 8 + eprosima::fastcdr::Cdr::alignment(reset_alignment, 8);
@@ -5895,7 +5895,7 @@ size_t SimpleUnion::getMaxCdrSerializedSize(
         if(union_max_size_serialized < reset_alignment)
             union_max_size_serialized = reset_alignment;
 
-        
+
 
     return union_max_size_serialized - initial_alignment;
 }
@@ -6241,7 +6241,7 @@ size_t SimpleUnionNames::getMaxCdrSerializedSize(
         if(union_max_size_serialized < reset_alignment)
             union_max_size_serialized = reset_alignment;
 
-        
+
         reset_alignment = current_alignment;
 
         reset_alignment += 8 + eprosima::fastcdr::Cdr::alignment(reset_alignment, 8);
@@ -6250,7 +6250,7 @@ size_t SimpleUnionNames::getMaxCdrSerializedSize(
         if(union_max_size_serialized < reset_alignment)
             union_max_size_serialized = reset_alignment;
 
-        
+
 
     return union_max_size_serialized - initial_alignment;
 }
@@ -6596,7 +6596,7 @@ size_t SimpleTypeUnion::getMaxCdrSerializedSize(
         if(union_max_size_serialized < reset_alignment)
             union_max_size_serialized = reset_alignment;
 
-        
+
         reset_alignment = current_alignment;
 
         reset_alignment += 8 + eprosima::fastcdr::Cdr::alignment(reset_alignment, 8);
@@ -6605,7 +6605,7 @@ size_t SimpleTypeUnion::getMaxCdrSerializedSize(
         if(union_max_size_serialized < reset_alignment)
             union_max_size_serialized = reset_alignment;
 
-        
+
 
     return union_max_size_serialized - initial_alignment;
 }
@@ -6951,7 +6951,7 @@ size_t SimpleBadUnion::getMaxCdrSerializedSize(
         if(union_max_size_serialized < reset_alignment)
             union_max_size_serialized = reset_alignment;
 
-        
+
         reset_alignment = current_alignment;
 
         reset_alignment += 8 + eprosima::fastcdr::Cdr::alignment(reset_alignment, 8);
@@ -6960,7 +6960,7 @@ size_t SimpleBadUnion::getMaxCdrSerializedSize(
         if(union_max_size_serialized < reset_alignment)
             union_max_size_serialized = reset_alignment;
 
-        
+
 
     return union_max_size_serialized - initial_alignment;
 }
@@ -7306,7 +7306,7 @@ size_t SimpleBadDiscUnion::getMaxCdrSerializedSize(
         if(union_max_size_serialized < reset_alignment)
             union_max_size_serialized = reset_alignment;
 
-        
+
         reset_alignment = current_alignment;
 
         reset_alignment += 8 + eprosima::fastcdr::Cdr::alignment(reset_alignment, 8);
@@ -7315,7 +7315,7 @@ size_t SimpleBadDiscUnion::getMaxCdrSerializedSize(
         if(union_max_size_serialized < reset_alignment)
             union_max_size_serialized = reset_alignment;
 
-        
+
 
     return union_max_size_serialized - initial_alignment;
 }
@@ -7538,7 +7538,7 @@ void SimpleUnionStruct::serializeKey(
         eprosima::fastcdr::Cdr& scdr) const
 {
     (void) scdr;
-     
+
 }
 
 SimpleUnionStructEqual::SimpleUnionStructEqual()
@@ -7693,7 +7693,7 @@ void SimpleUnionStructEqual::serializeKey(
         eprosima::fastcdr::Cdr& scdr) const
 {
     (void) scdr;
-     
+
 }
 
 SimpleUnionNamesStruct::SimpleUnionNamesStruct()
@@ -7848,7 +7848,7 @@ void SimpleUnionNamesStruct::serializeKey(
         eprosima::fastcdr::Cdr& scdr) const
 {
     (void) scdr;
-     
+
 }
 
 SimpleTypeUnionStruct::SimpleTypeUnionStruct()
@@ -8003,7 +8003,7 @@ void SimpleTypeUnionStruct::serializeKey(
         eprosima::fastcdr::Cdr& scdr) const
 {
     (void) scdr;
-     
+
 }
 
 SimpleBadUnionStruct::SimpleBadUnionStruct()
@@ -8158,7 +8158,7 @@ void SimpleBadUnionStruct::serializeKey(
         eprosima::fastcdr::Cdr& scdr) const
 {
     (void) scdr;
-     
+
 }
 
 SimplBadDiscUnionStruct::SimplBadDiscUnionStruct()
@@ -8313,5 +8313,5 @@ void SimplBadDiscUnionStruct::serializeKey(
         eprosima::fastcdr::Cdr& scdr) const
 {
     (void) scdr;
-     
+
 }
