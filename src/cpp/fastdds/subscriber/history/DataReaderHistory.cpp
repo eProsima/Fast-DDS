@@ -18,11 +18,14 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <exception>
 #include <limits>
 #include <memory>
 #include <mutex>
 
 #include "DataReaderHistory.hpp"
+
+#include <fastcdr/exceptions/Exception.h>
 
 #include <fastdds/dds/topic/TopicDescription.hpp>
 #include <fastdds/dds/topic/TypeSupport.hpp>
@@ -185,8 +188,30 @@ DataReaderHistory::DataReaderHistory(
 #if HAVE_SECURITY
                         is_key_protected = mp_reader->getAttributes().security_attributes().is_key_protected;
 #endif // if HAVE_SECURITY
-                        return type_->compute_key_ctx(context_, a_change->serializedPayload, a_change->instanceHandle,
-                                       is_key_protected);
+                        // This runs on the reception thread with a payload sent by a remote writer, so an exception
+                        // thrown by the type support cannot be let through. The change is dropped instead.
+                        // The reader already logs the dropped change as an error, so only a warning is logged here.
+                        try
+                        {
+                            return type_->compute_key_ctx(context_, a_change->serializedPayload,
+                                           a_change->instanceHandle, is_key_protected);
+                        }
+                        catch (const eprosima::fastcdr::exception::Exception& exception)
+                        {
+                            EPROSIMA_LOG_WARNING(SUBSCRIBER, "Cannot compute the key of a change in topic "
+                                    << topic_name_.c_str() << ": " << exception.what());
+                        }
+                        catch (const std::exception& exception)
+                        {
+                            EPROSIMA_LOG_WARNING(SUBSCRIBER, "Cannot compute the key of a change in topic "
+                                    << topic_name_.c_str() << ": " << exception.what());
+                        }
+                        catch (...)
+                        {
+                            EPROSIMA_LOG_WARNING(SUBSCRIBER, "Cannot compute the key of a change in topic "
+                                    << topic_name_.c_str() << ": unknown exception");
+                        }
+                        return false;
                     }
 
                     EPROSIMA_LOG_WARNING(SUBSCRIBER, "NO KEY in topic: " << topic_name_

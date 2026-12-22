@@ -542,6 +542,146 @@ TEST(TransportUDP, DatagramInjection)
     DatagramInjectionTransport::deliver_datagram_from_file(receivers, "datagrams/20660.bin");
 }
 
+// Regression test for GHSA-pfrm-c2hm-5mrc.
+// A participant that does not exist sends TypeLookup replies carrying the member `types` twice. The second copy is
+// deserialized over the first one, and the discriminator of its TypeObject does not select any member. The one selected
+// by the first copy was destroyed twice, corrupting the heap of the process.
+TEST(TransportUDP, MaliciousTypeLookupReplyWithRepeatedTypes)
+{
+    PubSubReader<HelloWorldPubSubType> reader(TEST_TOPIC_NAME);
+    PubSubWriter<HelloWorldPubSubType> writer(TEST_TOPIC_NAME);
+
+    // The malicious messages are sent to a known metatraffic unicast locator of the reader
+    Locator_t reader_locator;
+    ASSERT_TRUE(IPLocator::setIPv4(reader_locator, "127.0.0.1"));
+    reader_locator.port = global_port;
+
+    auto udp_transport = std::make_shared<UDPv4TransportDescriptor>();
+    reader.disable_builtin_transport()
+            .add_user_transport_to_pparams(udp_transport)
+            .add_to_metatraffic_unicast_locator_list("127.0.0.1", global_port)
+            .init();
+    ASSERT_TRUE(reader.isInitialized());
+
+    // RTPS header of a participant that does not exist
+    const std::vector<uint8_t> rtps_header = {
+        'R', 'T', 'P', 'S', 0x02, 0x03, 0x01, 0x0f,
+        0x01, 0x0f, 0x5a, 0x5a, 0x5a, 0x5a, 0x5a, 0x5a, 0x5a, 0x5a, 0x5a, 0x03
+    };
+
+    // SPDP DATA(p) of that participant
+    const std::vector<uint8_t> spdp_data = {
+        // DATA, octetsToNextHeader = 140, octetsToInlineQos = 16, readerId, writerId, writerSN = 1
+        0x15, 0x05, 0x8c, 0x00, 0x00, 0x00, 0x10, 0x00, 0x00, 0x01, 0x00, 0xc7, 0x00, 0x01, 0x00, 0xc2,
+        0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00,
+        // PL_CDR_LE
+        0x00, 0x03, 0x00, 0x00,
+        // PID_PROTOCOL_VERSION
+        0x15, 0x00, 0x04, 0x00, 0x02, 0x03, 0x00, 0x00,
+        // PID_VENDORID
+        0x16, 0x00, 0x04, 0x00, 0x01, 0x0f, 0x00, 0x00,
+        // PID_PARTICIPANT_GUID
+        0x50, 0x00, 0x10, 0x00,
+        0x01, 0x0f, 0x5a, 0x5a, 0x5a, 0x5a, 0x5a, 0x5a, 0x5a, 0x5a, 0x5a, 0x03, 0x00, 0x00, 0x01, 0xc1,
+        // PID_METATRAFFIC_UNICAST_LOCATOR: UDPv4 127.0.0.1:7999
+        0x32, 0x00, 0x18, 0x00, 0x01, 0x00, 0x00, 0x00, 0x3f, 0x1f, 0x00, 0x00,
+        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x7f, 0x00, 0x00, 0x01,
+        // PID_DEFAULT_UNICAST_LOCATOR: UDPv4 127.0.0.1:7999
+        0x31, 0x00, 0x18, 0x00, 0x01, 0x00, 0x00, 0x00, 0x3f, 0x1f, 0x00, 0x00,
+        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x7f, 0x00, 0x00, 0x01,
+        // PID_PARTICIPANT_LEASE_DURATION: 100 s
+        0x02, 0x00, 0x08, 0x00, 0x64, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+        // PID_BUILTIN_ENDPOINT_SET: SPDP and SEDP endpoints, and the TypeLookup reply writer
+        0x58, 0x00, 0x04, 0x00, 0x3f, 0x40, 0x00, 0x00,
+        // PID_SENTINEL
+        0x01, 0x00, 0x00, 0x00
+    };
+
+    // TypeLookup reply. The second TypeObject only has its discriminator.
+    auto type_lookup_reply = [](uint8_t sequence_number, uint8_t second_discriminator)
+            {
+                return std::vector<uint8_t>{
+                // DATA, octetsToNextHeader = 193, octetsToInlineQos = 16, readerId, writerId, writerSN
+                0x15, 0x05, 0xc1, 0x00, 0x00, 0x00, 0x10, 0x00, 0x00, 0x03, 0x01, 0xc4, 0x00, 0x03, 0x01, 0xc3,
+                0x00, 0x00, 0x00, 0x00, sequence_number, 0x00, 0x00, 0x00,
+                // CDR2_LE
+                0x00, 0x07, 0x00, 0x00,
+                // ReplyHeader: relatedRequestId, remoteEx = REMOTE_EX_OK
+                0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+                0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+                0x00, 0x00, 0x00, 0x00,
+                // TypeLookup_Return: DHEADER, getTypes
+                0x89, 0x00, 0x00, 0x00, 0xd3, 0x52, 0x82, 0x01,
+                // TypeLookup_getTypes_Result: DHEADER, RETCODE_OK
+                0x81, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+                // TypeLookup_getTypes_Out: DHEADER
+                0x79, 0x00, 0x00, 0x00,
+                // First `types`: EMHEADER, NEXTINT, DHEADER, length = 1
+                0xd1, 0x4a, 0x80, 0x42, 0x4c, 0x00, 0x00, 0x00, 0x48, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00,
+                // TypeIdentifier: EK_COMPLETE, hash
+                0xf2, 0x5a, 0x5a, 0x5a, 0x5a, 0x5a, 0x5a, 0x5a, 0x5a, 0x5a, 0x5a, 0x5a, 0x5a, 0x5a, 0x5a, 0x00,
+                // TypeObject: DHEADER, EK_COMPLETE, TK_STRUCTURE, a struct with one int32 member
+                0x30, 0x00, 0x00, 0x00, 0xf2, 0x51, 0x00, 0x00,
+                0x0c, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x04, 0x00, 0x00, 0x00, 'P', 'o', 'c', 0x00,
+                0x18, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x10, 0x00, 0x00, 0x00,
+                0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x04, 0x00, 0x02, 0x00, 0x00, 0x00, 'a', 0x00, 0x00, 0x00,
+                // Second `types`: EMHEADER, NEXTINT, DHEADER, length = 1
+                0xd1, 0x4a, 0x80, 0x42, 0x1d, 0x00, 0x00, 0x00, 0x19, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00,
+                // TypeIdentifier: EK_COMPLETE, hash
+                0xf2, 0x5a, 0x5a, 0x5a, 0x5a, 0x5a, 0x5a, 0x5a, 0x5a, 0x5a, 0x5a, 0x5a, 0x5a, 0x5a, 0x5a, 0x00,
+                // TypeObject: DHEADER, discriminator
+                0x01, 0x00, 0x00, 0x00, second_discriminator
+                };
+            };
+
+    UDPMessageSender fake_msg_sender;
+    auto send = [&](const std::vector<uint8_t>& submessage)
+            {
+                std::vector<uint8_t> datagram(rtps_header);
+                datagram.insert(datagram.end(), submessage.begin(), submessage.end());
+
+                CDRMessage_t msg(0);
+                uint32_t msg_len = static_cast<uint32_t>(datagram.size());
+                msg.init(datagram.data(), msg_len);
+                msg.length = msg_len;
+                msg.pos = msg_len;
+                fake_msg_sender.send(msg, reader_locator);
+            };
+
+    // Announce the participant first, so the TypeLookup reply writer is matched
+    for (int i = 0; i < 3; ++i)
+    {
+        send(spdp_data);
+        std::this_thread::sleep_for(std::chrono::milliseconds(500));
+    }
+
+    // A discriminator that selects a member (EK_COMPLETE), and then one that does not
+    send(type_lookup_reply(1, 0xf2));
+    send(type_lookup_reply(2, 0x00));
+
+    // Let the replies be processed
+    std::this_thread::sleep_for(std::chrono::milliseconds(500));
+
+    // The participant is still alive: it discovers a writer and receives its samples.
+    // The reader only listens on its metatraffic unicast locator, so the writer announces itself there.
+    LocatorList_t writer_initial_peers;
+    writer_initial_peers.push_back(reader_locator);
+    writer.disable_builtin_transport()
+            .add_user_transport_to_pparams(udp_transport)
+            .initial_peers(writer_initial_peers)
+            .init();
+    ASSERT_TRUE(writer.isInitialized());
+
+    reader.wait_discovery();
+    writer.wait_discovery();
+
+    auto data = default_helloworld_data_generator();
+    reader.startReception(data);
+    writer.send(data);
+    ASSERT_TRUE(data.empty());
+    reader.block_for_all();
+}
+
 TEST(TransportUDP, MaliciousManipulatedDataOctetsToNextHeaderIgnore)
 {
     // Force using UDP transport

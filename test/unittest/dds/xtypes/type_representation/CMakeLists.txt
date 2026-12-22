@@ -14,6 +14,7 @@
 
 set(TYPEOBJECTUTILSTESTS_SOURCE TypeObjectUtilsTests.cpp)
 set(TYPEOBJECTREGISTRYTESTS_SOURCE TypeObjectRegistryTests.cpp)
+set(UNIONWITHOUTDEFAULTTESTS_SOURCE UnionWithoutDefaultTests.cpp)
 
 add_executable(TypeObjectUtilsTests ${TYPEOBJECTUTILSTESTS_SOURCE})
 target_include_directories(TypeObjectUtilsTests PRIVATE
@@ -38,3 +39,19 @@ target_link_libraries(TypeObjectRegistryTests
     GTest::gtest
     ${CMAKE_DL_LIBS})
     gtest_discover_tests(TypeObjectRegistryTests SOURCES ${TYPEOBJECTREGISTRYTESTS_SOURCE})
+
+add_executable(UnionWithoutDefaultTests ${UNIONWITHOUTDEFAULTTESTS_SOURCE}
+    ${PROJECT_SOURCE_DIR}/test/dds-types-test/helpers/basic_inner_typesPubSubTypes.cxx
+    ${PROJECT_SOURCE_DIR}/test/dds-types-test/helpers/basic_inner_typesTypeObjectSupport.cxx
+    ${PROJECT_SOURCE_DIR}/test/dds-types-test/unionsPubSubTypes.cxx
+    ${PROJECT_SOURCE_DIR}/test/dds-types-test/unionsTypeObjectSupport.cxx)
+target_include_directories(UnionWithoutDefaultTests PRIVATE
+    ${PROJECT_SOURCE_DIR}/include ${PROJECT_BINARY_DIR}/include
+    ${PROJECT_SOURCE_DIR}/src/cpp
+    )
+target_link_libraries(UnionWithoutDefaultTests
+    fastcdr
+    fastdds
+    GTest::gtest
+    ${CMAKE_DL_LIBS})
+gtest_discover_tests(UnionWithoutDefaultTests SOURCES ${UNIONWITHOUTDEFAULTTESTS_SOURCE})

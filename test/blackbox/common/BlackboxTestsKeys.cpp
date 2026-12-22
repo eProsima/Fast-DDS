@@ -14,12 +14,19 @@
 
 #include "BlackboxTests.hpp"
 
+#include <algorithm>
+#include <chrono>
+#include <cstddef>
+#include <cstdint>
 #include <iterator>
 #include <list>
 #include <memory>
 #include <mutex>
+#include <stdexcept>
 #include <string>
+#include <vector>
 
+#include <fastcdr/exceptions/NotEnoughMemoryException.h>
 #include <fastdds/dds/core/policy/ParameterTypes.hpp>
 #include <fastdds/dds/topic/TypeSupport.hpp>
 #include <fastdds/rtps/common/CDRMessage_t.hpp>
@@ -587,6 +594,337 @@ TEST(KeyedTopic, instance_handle_does_not_depend_on_previous_keys)
     reader.startReception(expected);
     EXPECT_EQ(expected.size(), reader.block_for_all(std::chrono::seconds(5)));
     EXPECT_TRUE(reader.data_not_received().empty());
+}
+
+namespace {
+
+using eprosima::fastdds::rtps::octet;
+
+KeyedString make_keyed_string(
+        std::size_t key_length,
+        uint32_t index)
+{
+    KeyedString sample;
+    sample.name(std::string(key_length, 'K'));
+    sample.id(1);
+    sample.index(index);
+    return sample;
+}
+
+/**
+ * Sends samples of type KeyedString to a DataReader on behalf of a matched DataWriter, without the KEY_HASH parameter.
+ * The DataReader has to compute the key from the payload.
+ */
+class NoKeyHashSender
+{
+public:
+
+    NoKeyHashSender(
+            const eprosima::fastdds::rtps::GUID_t& writer_guid,
+            const eprosima::fastdds::rtps::GUID_t& reader_guid,
+            const eprosima::fastdds::rtps::Locator_t& reader_locator)
+        : writer_guid_(writer_guid)
+        , reader_guid_(reader_guid)
+        , reader_locator_(reader_locator)
+    {
+    }
+
+    //! Send the sample in a DATA submessage
+    void send_data(
+            const KeyedString& sample,
+            uint32_t sequence_number)
+    {
+        std::vector<octet> payload = serialize(sample);
+
+        std::vector<octet> msg = rtps_header();
+        // Flags: payload contains data, and there is no inline QoS
+        append_submessage_header(msg, 0x15, 0x04, static_cast<uint16_t>(20 + payload.size()));
+        append_entities(msg, 16, sequence_number);
+        msg.insert(msg.end(), payload.begin(), payload.end());
+        send(msg);
+    }
+
+    //! Send the sample in several DATA_FRAG submessages, each one in its own RTPS message
+    void send_data_frags(
+            const KeyedString& sample,
+            uint32_t sequence_number)
+    {
+        constexpr uint16_t fragment_size = 128;
+
+        std::vector<octet> payload = serialize(sample);
+        uint32_t sample_size = static_cast<uint32_t>(payload.size());
+        ASSERT_GT(sample_size, fragment_size);
+
+        uint32_t fragment_number = 1;
+        for (uint32_t pos = 0; pos < sample_size; pos += fragment_size)
+        {
+            uint32_t length = (std::min)(static_cast<uint32_t>(fragment_size), sample_size - pos);
+
+            std::vector<octet> msg = rtps_header();
+            // Flags: payload contains data, and there is no inline QoS
+            append_submessage_header(msg, 0x16, 0x00, static_cast<uint16_t>(32 + length));
+            append_entities(msg, 28, sequence_number);
+            append(msg, fragment_number++);
+            append(msg, static_cast<uint16_t>(1));
+            append(msg, fragment_size);
+            append(msg, sample_size);
+            msg.insert(msg.end(), payload.begin() + pos, payload.begin() + pos + length);
+            send(msg);
+        }
+    }
+
+private:
+
+    template<typename T>
+    static void append(
+            std::vector<octet>& msg,
+            const T& value)
+    {
+        const octet* begin = reinterpret_cast<const octet*>(&value);
+        msg.insert(msg.end(), begin, begin + sizeof(T));
+    }
+
+    static std::vector<octet> serialize(
+            const KeyedString& sample)
+    {
+        KeyedStringPubSubType type;
+        eprosima::fastdds::rtps::SerializedPayload_t payload(
+            type.calculate_serialized_size(&sample, eprosima::fastdds::dds::XCDR_DATA_REPRESENTATION));
+        EXPECT_TRUE(type.serialize(&sample, payload, eprosima::fastdds::dds::XCDR_DATA_REPRESENTATION));
+        std::vector<octet> ret(payload.data, payload.data + payload.length);
+        // Submessages are aligned to 4 bytes
+        ret.resize((ret.size() + 3u) & ~static_cast<std::size_t>(3u), 0);
+        return ret;
+    }
+
+    std::vector<octet> rtps_header() const
+    {
+        std::vector<octet> msg{ 'R', 'T', 'P', 'S', 2, 3, 0x01, 0x0F };
+        msg.insert(msg.end(), writer_guid_.guidPrefix.value, writer_guid_.guidPrefix.value + 12);
+        return msg;
+    }
+
+    static void append_submessage_header(
+            std::vector<octet>& msg,
+            octet id,
+            octet flags,
+            uint16_t length)
+    {
+#if !FASTDDS_IS_BIG_ENDIAN_TARGET
+        flags |= 0x01;
+#endif  // !FASTDDS_IS_BIG_ENDIAN_TARGET
+        msg.push_back(id);
+        msg.push_back(flags);
+        append(msg, length);
+    }
+
+    void append_entities(
+            std::vector<octet>& msg,
+            uint16_t octets_to_inline_qos,
+            uint32_t sequence_number) const
+    {
+        append(msg, static_cast<uint16_t>(0));
+        append(msg, octets_to_inline_qos);
+        msg.insert(msg.end(), reader_guid_.entityId.value, reader_guid_.entityId.value + 4);
+        msg.insert(msg.end(), writer_guid_.entityId.value, writer_guid_.entityId.value + 4);
+        append(msg, static_cast<int32_t>(0));
+        append(msg, sequence_number);
+    }
+
+    void send(
+            std::vector<octet>& msg)
+    {
+        eprosima::fastdds::rtps::CDRMessage_t cdr_msg(0);
+        uint32_t length = static_cast<uint32_t>(msg.size());
+        cdr_msg.init(msg.data(), length);
+        cdr_msg.length = length;
+        cdr_msg.pos = length;
+        sender_.send(cdr_msg, reader_locator_);
+    }
+
+    eprosima::fastdds::rtps::GUID_t writer_guid_;
+    eprosima::fastdds::rtps::GUID_t reader_guid_;
+    eprosima::fastdds::rtps::Locator_t reader_locator_;
+    UDPMessageSender sender_;
+};
+
+//! Create a DataWriter and a DataReader that receives in a known UDP port, and wait until they match.
+template<typename ReaderType>
+void init_no_key_hash_test(
+        PubSubWriter<KeyedStringPubSubType>& writer,
+        PubSubReader<ReaderType>& reader,
+        eprosima::fastdds::dds::ReliabilityQosPolicyKind reliability,
+        eprosima::fastdds::rtps::Locator_t& reader_locator)
+{
+    auto udp_transport = std::make_shared<eprosima::fastdds::rtps::UDPv4TransportDescriptor>();
+
+    ASSERT_TRUE(eprosima::fastdds::rtps::IPLocator::setIPv4(reader_locator, "127.0.0.1"));
+    reader_locator.port = global_port;
+
+    reader.
+            reliability(reliability).
+            add_to_unicast_locator_list("127.0.0.1", global_port).
+            disable_builtin_transport().
+            add_user_transport_to_pparams(udp_transport).
+            init();
+    ASSERT_TRUE(reader.isInitialized());
+
+    writer.
+            reliability(reliability).
+            disable_builtin_transport().
+            add_user_transport_to_pparams(udp_transport).
+            init();
+    ASSERT_TRUE(writer.isInitialized());
+
+    writer.wait_discovery();
+    reader.wait_discovery();
+}
+
+/**
+ * The maximum key size of the generated types counts an unbounded string as 255 characters. Check that a DataReader
+ * receives samples without KEY_HASH whose string key is at that limit, just above it, and well above it.
+ */
+void test_long_string_key_without_key_hash(
+        eprosima::fastdds::dds::ReliabilityQosPolicyKind reliability)
+{
+    PubSubWriter<KeyedStringPubSubType> writer(TEST_TOPIC_NAME);
+    PubSubReader<KeyedStringPubSubType> reader(TEST_TOPIC_NAME);
+    eprosima::fastdds::rtps::Locator_t reader_locator;
+    ASSERT_NO_FATAL_FAILURE(init_no_key_hash_test(writer, reader, reliability, reader_locator));
+
+    NoKeyHashSender sender(writer.datawriter_guid(), reader.datareader_guid(), reader_locator);
+
+    uint32_t sequence_number = 0;
+    for (std::size_t key_length : {10u, 255u, 256u, 300u, 5000u})
+    {
+        KeyedString sample = make_keyed_string(key_length, ++sequence_number);
+        reader.startReception(std::list<KeyedString>{sample});
+        sender.send_data(sample, sequence_number);
+        EXPECT_EQ(1u, reader.block_for_all(std::chrono::seconds(5))) << "Key of " << key_length << " characters";
+    }
+
+    // The same long key in a fragmented sample
+    KeyedString sample = make_keyed_string(300u, ++sequence_number);
+    reader.startReception(std::list<KeyedString>{sample});
+    sender.send_data_frags(sample, sequence_number);
+    EXPECT_EQ(1u, reader.block_for_all(std::chrono::seconds(5))) << "Fragmented sample";
+}
+
+struct ThrowNotEnoughMemory
+{
+    static void raise()
+    {
+        throw eprosima::fastcdr::exception::NotEnoughMemoryException(
+                  eprosima::fastcdr::exception::NotEnoughMemoryException::NOT_ENOUGH_MEMORY_MESSAGE_DEFAULT);
+    }
+
+};
+
+struct ThrowStdException
+{
+    static void raise()
+    {
+        throw std::length_error("Key too long");
+    }
+
+};
+
+/**
+ * Type support whose compute_key_ctx() throws when the key is long, like the one generated by the versions of
+ * Fast DDS-Gen that serialize the key into a buffer of fixed size without catching the exceptions of Fast CDR.
+ */
+template<typename Thrower>
+struct ThrowingKeyTypeSupport : public KeyedStringPubSubType
+{
+    typedef KeyedStringPubSubType::type type;
+    using KeyedStringPubSubType::compute_key_ctx;
+
+    bool compute_key_ctx(
+            const std::shared_ptr<eprosima::fastdds::dds::TopicDataType::Context>& context,
+            eprosima::fastdds::rtps::SerializedPayload_t& payload,
+            eprosima::fastdds::rtps::InstanceHandle_t& handle,
+            bool force_md5) override
+    {
+        if (payload.length > max_serialized_type_size)
+        {
+            Thrower::raise();
+        }
+        return KeyedStringPubSubType::compute_key_ctx(context, payload, handle, force_md5);
+    }
+
+};
+
+/**
+ * Check that a DataReader drops the samples without KEY_HASH whose key cannot be computed because the type support
+ * throws, and that it keeps receiving the following ones.
+ */
+template<typename Thrower>
+void test_compute_key_throws(
+        eprosima::fastdds::dds::ReliabilityQosPolicyKind reliability)
+{
+    PubSubWriter<KeyedStringPubSubType> writer(TEST_TOPIC_NAME);
+    PubSubReader<ThrowingKeyTypeSupport<Thrower>> reader(TEST_TOPIC_NAME);
+    eprosima::fastdds::rtps::Locator_t reader_locator;
+    ASSERT_NO_FATAL_FAILURE(init_no_key_hash_test(writer, reader, reliability, reader_locator));
+
+    NoKeyHashSender sender(writer.datawriter_guid(), reader.datareader_guid(), reader_locator);
+
+    // The reader fails the test if it receives a sample that is not in this list, such as the ones with a long key
+    KeyedString first = make_keyed_string(10u, 1);
+    KeyedString last = make_keyed_string(10u, 4);
+    reader.startReception(std::list<KeyedString>{first, last});
+
+    sender.send_data(first, 1);
+    sender.send_data(make_keyed_string(300u, 2), 2);
+    sender.send_data_frags(make_keyed_string(300u, 3), 3);
+    sender.send_data(last, 4);
+
+    EXPECT_EQ(2u, reader.block_for_all(std::chrono::seconds(5)));
+    EXPECT_TRUE(reader.data_not_received().empty());
+}
+
+} // namespace
+
+/*
+ * Regression tests for GHSA-qfxv-qf7x-8mg8
+ *
+ * The generated compute_key() serialized the key into a buffer that counts an unbounded string as 255 characters.
+ * With a longer key, the exception thrown by Fast CDR was not caught on the reception thread when the DataReader
+ * computed the key of a sample without KEY_HASH, and the process was terminated.
+ */
+TEST(KeyedTopic, long_string_key_without_key_hash_best_effort)
+{
+    test_long_string_key_without_key_hash(eprosima::fastdds::dds::BEST_EFFORT_RELIABILITY_QOS);
+}
+
+TEST(KeyedTopic, long_string_key_without_key_hash_reliable)
+{
+    test_long_string_key_without_key_hash(eprosima::fastdds::dds::RELIABLE_RELIABILITY_QOS);
+}
+
+/*
+ * Regression tests for GHSA-qfxv-qf7x-8mg8
+ *
+ * Applications can keep using type supports generated before the fix of Fast DDS-Gen, or written by hand.
+ */
+TEST(KeyedTopic, compute_key_throws_fastcdr_exception_best_effort)
+{
+    test_compute_key_throws<ThrowNotEnoughMemory>(eprosima::fastdds::dds::BEST_EFFORT_RELIABILITY_QOS);
+}
+
+TEST(KeyedTopic, compute_key_throws_fastcdr_exception_reliable)
+{
+    test_compute_key_throws<ThrowNotEnoughMemory>(eprosima::fastdds::dds::RELIABLE_RELIABILITY_QOS);
+}
+
+TEST(KeyedTopic, compute_key_throws_std_exception_best_effort)
+{
+    test_compute_key_throws<ThrowStdException>(eprosima::fastdds::dds::BEST_EFFORT_RELIABILITY_QOS);
+}
+
+TEST(KeyedTopic, compute_key_throws_std_exception_reliable)
+{
+    test_compute_key_throws<ThrowStdException>(eprosima::fastdds::dds::RELIABLE_RELIABILITY_QOS);
 }
 
 /* Uncomment when DDS API supports NO_WRITERS_ALIVE
