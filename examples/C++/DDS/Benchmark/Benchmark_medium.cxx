@@ -36,9 +36,9 @@ using namespace eprosima::fastcdr::exception;
 
 BenchMarkMedium::BenchMarkMedium()
 {
-    // m_data com.eprosima.idl.parser.typecode.ArrayTypeCode@543c6f6d
+    // m_data com.eprosima.idl.parser.typecode.ArrayTypeCode@60285225
     memset(&m_data, 0, (524288) * 1);
-    // m_index com.eprosima.idl.parser.typecode.PrimitiveTypeCode@7403c468
+    // m_index com.eprosima.idl.parser.typecode.PrimitiveTypeCode@42d8062c
     m_index = 0;
 
 }
@@ -120,7 +120,7 @@ size_t BenchMarkMedium::getCdrSerializedSize(
     size_t initial_alignment = current_alignment;
 
 
-    // if ((524288) > 0)
+    if ((524288) > 0)
     {
         current_alignment += ((524288) * 1) + eprosima::fastcdr::Cdr::alignment(current_alignment, 1);
     }

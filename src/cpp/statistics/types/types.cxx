@@ -36,7 +36,7 @@ using namespace eprosima::fastcdr::exception;
 
 eprosima::fastdds::statistics::detail::EntityId_s::EntityId_s()
 {
-    // m_value com.eprosima.idl.parser.typecode.ArrayTypeCode@cb0ed20
+    // m_value com.eprosima.idl.parser.typecode.ArrayTypeCode@7a9273a8
     memset(&m_value, 0, (4) * 1);
 
 }
@@ -108,7 +108,7 @@ size_t eprosima::fastdds::statistics::detail::EntityId_s::getCdrSerializedSize(
     size_t initial_alignment = current_alignment;
 
 
-    // if ((4) > 0)
+    if ((4) > 0)
     {
         current_alignment += ((4) * 1) + eprosima::fastcdr::Cdr::alignment(current_alignment, 1);
     }
@@ -195,7 +195,7 @@ void eprosima::fastdds::statistics::detail::EntityId_s::serializeKey(
 
 eprosima::fastdds::statistics::detail::GuidPrefix_s::GuidPrefix_s()
 {
-    // m_value com.eprosima.idl.parser.typecode.ArrayTypeCode@43738a82
+    // m_value com.eprosima.idl.parser.typecode.ArrayTypeCode@cb51256
     memset(&m_value, 0, (12) * 1);
 
 }
@@ -267,7 +267,7 @@ size_t eprosima::fastdds::statistics::detail::GuidPrefix_s::getCdrSerializedSize
     size_t initial_alignment = current_alignment;
 
 
-    // if ((12) > 0)
+    if ((12) > 0)
     {
         current_alignment += ((12) * 1) + eprosima::fastcdr::Cdr::alignment(current_alignment, 1);
     }
@@ -354,9 +354,9 @@ void eprosima::fastdds::statistics::detail::GuidPrefix_s::serializeKey(
 
 eprosima::fastdds::statistics::detail::GUID_s::GUID_s()
 {
-    // m_guidPrefix com.eprosima.fastdds.idl.parser.typecode.StructTypeCode@6cc7b4de
+    // m_guidPrefix com.eprosima.fastdds.idl.parser.typecode.StructTypeCode@4bb4de6a
 
-    // m_entityId com.eprosima.fastdds.idl.parser.typecode.StructTypeCode@32cf48b7
+    // m_entityId com.eprosima.fastdds.idl.parser.typecode.StructTypeCode@7ba18f1b
 
 
 }
@@ -558,9 +558,9 @@ void eprosima::fastdds::statistics::detail::GUID_s::serializeKey(
 
 eprosima::fastdds::statistics::detail::SequenceNumber_s::SequenceNumber_s()
 {
-    // m_high com.eprosima.idl.parser.typecode.PrimitiveTypeCode@23bb8443
+    // m_high com.eprosima.idl.parser.typecode.PrimitiveTypeCode@7f416310
     m_high = 0;
-    // m_low com.eprosima.idl.parser.typecode.PrimitiveTypeCode@1176dcec
+    // m_low com.eprosima.idl.parser.typecode.PrimitiveTypeCode@1cab0bfb
     m_low = 0;
 
 }
@@ -752,9 +752,9 @@ void eprosima::fastdds::statistics::detail::SequenceNumber_s::serializeKey(
 
 eprosima::fastdds::statistics::detail::SampleIdentity_s::SampleIdentity_s()
 {
-    // m_writer_guid com.eprosima.fastdds.idl.parser.typecode.StructTypeCode@1445d7f
+    // m_writer_guid com.eprosima.fastdds.idl.parser.typecode.StructTypeCode@de3a06f
 
-    // m_sequence_number com.eprosima.fastdds.idl.parser.typecode.StructTypeCode@6a396c1e
+    // m_sequence_number com.eprosima.fastdds.idl.parser.typecode.StructTypeCode@76b10754
 
 
 }
@@ -956,11 +956,11 @@ void eprosima::fastdds::statistics::detail::SampleIdentity_s::serializeKey(
 
 eprosima::fastdds::statistics::detail::Locator_s::Locator_s()
 {
-    // m_kind com.eprosima.idl.parser.typecode.PrimitiveTypeCode@6b0c2d26
+    // m_kind com.eprosima.idl.parser.typecode.PrimitiveTypeCode@2f490758
     m_kind = 0;
-    // m_port com.eprosima.idl.parser.typecode.PrimitiveTypeCode@3d3fcdb0
+    // m_port com.eprosima.idl.parser.typecode.PrimitiveTypeCode@101df177
     m_port = 0;
-    // m_address com.eprosima.idl.parser.typecode.ArrayTypeCode@641147d0
+    // m_address com.eprosima.idl.parser.typecode.ArrayTypeCode@166fa74d
     memset(&m_address, 0, (16) * 1);
 
 }
@@ -1056,7 +1056,7 @@ size_t eprosima::fastdds::statistics::detail::Locator_s::getCdrSerializedSize(
     current_alignment += 4 + eprosima::fastcdr::Cdr::alignment(current_alignment, 4);
 
 
-    // if ((16) > 0)
+    if ((16) > 0)
     {
         current_alignment += ((16) * 1) + eprosima::fastcdr::Cdr::alignment(current_alignment, 1);
     }
@@ -1208,17 +1208,17 @@ void eprosima::fastdds::statistics::detail::Locator_s::serializeKey(
 
 eprosima::fastdds::statistics::DiscoveryTime::DiscoveryTime()
 {
-    // m_local_participant_guid com.eprosima.fastdds.idl.parser.typecode.StructTypeCode@1445d7f
+    // m_local_participant_guid com.eprosima.fastdds.idl.parser.typecode.StructTypeCode@de3a06f
 
-    // m_remote_entity_guid com.eprosima.fastdds.idl.parser.typecode.StructTypeCode@1445d7f
+    // m_remote_entity_guid com.eprosima.fastdds.idl.parser.typecode.StructTypeCode@de3a06f
 
-    // m_time com.eprosima.idl.parser.typecode.PrimitiveTypeCode@35cabb2a
+    // m_time com.eprosima.idl.parser.typecode.PrimitiveTypeCode@4d9e68d0
     m_time = 0;
-    // m_host com.eprosima.idl.parser.typecode.StringTypeCode@7e07db1f
+    // m_host com.eprosima.idl.parser.typecode.StringTypeCode@42e99e4a
     m_host ="";
-    // m_user com.eprosima.idl.parser.typecode.StringTypeCode@1189dd52
+    // m_user com.eprosima.idl.parser.typecode.StringTypeCode@14dd9eb7
     m_user ="";
-    // m_process com.eprosima.idl.parser.typecode.StringTypeCode@36bc55de
+    // m_process com.eprosima.idl.parser.typecode.StringTypeCode@52e6fdee
     m_process ="";
 
 }
@@ -1611,9 +1611,9 @@ void eprosima::fastdds::statistics::DiscoveryTime::serializeKey(
 
 eprosima::fastdds::statistics::EntityCount::EntityCount()
 {
-    // m_guid com.eprosima.fastdds.idl.parser.typecode.StructTypeCode@1445d7f
+    // m_guid com.eprosima.fastdds.idl.parser.typecode.StructTypeCode@de3a06f
 
-    // m_count com.eprosima.idl.parser.typecode.PrimitiveTypeCode@158d2680
+    // m_count com.eprosima.idl.parser.typecode.PrimitiveTypeCode@3ce1e309
     m_count = 0;
 
 }
@@ -1811,9 +1811,9 @@ void eprosima::fastdds::statistics::EntityCount::serializeKey(
 
 eprosima::fastdds::statistics::SampleIdentityCount::SampleIdentityCount()
 {
-    // m_sample_id com.eprosima.fastdds.idl.parser.typecode.StructTypeCode@7f0eb4b4
+    // m_sample_id com.eprosima.fastdds.idl.parser.typecode.StructTypeCode@7c729a55
 
-    // m_count com.eprosima.idl.parser.typecode.PrimitiveTypeCode@5c33f1a9
+    // m_count com.eprosima.idl.parser.typecode.PrimitiveTypeCode@3bb9a3ff
     m_count = 0;
 
 }
@@ -2011,15 +2011,15 @@ void eprosima::fastdds::statistics::SampleIdentityCount::serializeKey(
 
 eprosima::fastdds::statistics::Entity2LocatorTraffic::Entity2LocatorTraffic()
 {
-    // m_src_guid com.eprosima.fastdds.idl.parser.typecode.StructTypeCode@1445d7f
+    // m_src_guid com.eprosima.fastdds.idl.parser.typecode.StructTypeCode@de3a06f
 
-    // m_dst_locator com.eprosima.fastdds.idl.parser.typecode.StructTypeCode@6069db50
+    // m_dst_locator com.eprosima.fastdds.idl.parser.typecode.StructTypeCode@6356695f
 
-    // m_packet_count com.eprosima.idl.parser.typecode.PrimitiveTypeCode@4efbca5a
+    // m_packet_count com.eprosima.idl.parser.typecode.PrimitiveTypeCode@4f18837a
     m_packet_count = 0;
-    // m_byte_count com.eprosima.idl.parser.typecode.PrimitiveTypeCode@1b7cc17c
+    // m_byte_count com.eprosima.idl.parser.typecode.PrimitiveTypeCode@359f7cdf
     m_byte_count = 0;
-    // m_byte_magnitude_order com.eprosima.idl.parser.typecode.PrimitiveTypeCode@59662a0b
+    // m_byte_magnitude_order com.eprosima.idl.parser.typecode.PrimitiveTypeCode@1fa268de
     m_byte_magnitude_order = 0;
 
 }
@@ -2349,11 +2349,11 @@ void eprosima::fastdds::statistics::Entity2LocatorTraffic::serializeKey(
 
 eprosima::fastdds::statistics::WriterReaderData::WriterReaderData()
 {
-    // m_writer_guid com.eprosima.fastdds.idl.parser.typecode.StructTypeCode@1445d7f
+    // m_writer_guid com.eprosima.fastdds.idl.parser.typecode.StructTypeCode@de3a06f
 
-    // m_reader_guid com.eprosima.fastdds.idl.parser.typecode.StructTypeCode@1445d7f
+    // m_reader_guid com.eprosima.fastdds.idl.parser.typecode.StructTypeCode@de3a06f
 
-    // m_data com.eprosima.idl.parser.typecode.PrimitiveTypeCode@2f9f7dcf
+    // m_data com.eprosima.idl.parser.typecode.PrimitiveTypeCode@4fb61f4a
     m_data = 0.0;
 
 }
@@ -2599,11 +2599,11 @@ void eprosima::fastdds::statistics::WriterReaderData::serializeKey(
 
 eprosima::fastdds::statistics::Locator2LocatorData::Locator2LocatorData()
 {
-    // m_src_locator com.eprosima.fastdds.idl.parser.typecode.StructTypeCode@6069db50
+    // m_src_locator com.eprosima.fastdds.idl.parser.typecode.StructTypeCode@6356695f
 
-    // m_dst_locator com.eprosima.fastdds.idl.parser.typecode.StructTypeCode@6069db50
+    // m_dst_locator com.eprosima.fastdds.idl.parser.typecode.StructTypeCode@6356695f
 
-    // m_data com.eprosima.idl.parser.typecode.PrimitiveTypeCode@747ddf94
+    // m_data com.eprosima.idl.parser.typecode.PrimitiveTypeCode@4fb0f2b9
     m_data = 0.0;
 
 }
@@ -2849,9 +2849,9 @@ void eprosima::fastdds::statistics::Locator2LocatorData::serializeKey(
 
 eprosima::fastdds::statistics::EntityData::EntityData()
 {
-    // m_guid com.eprosima.fastdds.idl.parser.typecode.StructTypeCode@1445d7f
+    // m_guid com.eprosima.fastdds.idl.parser.typecode.StructTypeCode@de3a06f
 
-    // m_data com.eprosima.idl.parser.typecode.PrimitiveTypeCode@35e2d654
+    // m_data com.eprosima.idl.parser.typecode.PrimitiveTypeCode@79924b
     m_data = 0.0;
 
 }
@@ -3049,13 +3049,13 @@ void eprosima::fastdds::statistics::EntityData::serializeKey(
 
 eprosima::fastdds::statistics::PhysicalData::PhysicalData()
 {
-    // m_participant_guid com.eprosima.fastdds.idl.parser.typecode.StructTypeCode@1445d7f
+    // m_participant_guid com.eprosima.fastdds.idl.parser.typecode.StructTypeCode@de3a06f
 
-    // m_host com.eprosima.idl.parser.typecode.StringTypeCode@7d8995e
+    // m_host com.eprosima.idl.parser.typecode.StringTypeCode@294425a7
     m_host ="";
-    // m_user com.eprosima.idl.parser.typecode.StringTypeCode@130d63be
+    // m_user com.eprosima.idl.parser.typecode.StringTypeCode@67d48005
     m_user ="";
-    // m_process com.eprosima.idl.parser.typecode.StringTypeCode@42a48628
+    // m_process com.eprosima.idl.parser.typecode.StringTypeCode@9f116cc
     m_process ="";
 
 }
@@ -3360,21 +3360,21 @@ void eprosima::fastdds::statistics::PhysicalData::serializeKey(
 eprosima::fastdds::statistics::Data::Data()
 {
     m__d = HISTORY2HISTORY_LATENCY;
-    // m_writer_reader_data com.eprosima.fastdds.idl.parser.typecode.StructTypeCode@235834f2
+    // m_writer_reader_data com.eprosima.fastdds.idl.parser.typecode.StructTypeCode@77847718
 
-    // m_locator2locator_data com.eprosima.fastdds.idl.parser.typecode.StructTypeCode@5656be13
+    // m_locator2locator_data com.eprosima.fastdds.idl.parser.typecode.StructTypeCode@7f3b84b8
 
-    // m_entity_data com.eprosima.fastdds.idl.parser.typecode.StructTypeCode@4218d6a3
+    // m_entity_data com.eprosima.fastdds.idl.parser.typecode.StructTypeCode@57a3af25
 
-    // m_entity2locator_traffic com.eprosima.fastdds.idl.parser.typecode.StructTypeCode@76505305
+    // m_entity2locator_traffic com.eprosima.fastdds.idl.parser.typecode.StructTypeCode@2b662a77
 
-    // m_entity_count com.eprosima.fastdds.idl.parser.typecode.StructTypeCode@14cd1699
+    // m_entity_count com.eprosima.fastdds.idl.parser.typecode.StructTypeCode@7f0eb4b4
 
-    // m_discovery_time com.eprosima.fastdds.idl.parser.typecode.StructTypeCode@77888435
+    // m_discovery_time com.eprosima.fastdds.idl.parser.typecode.StructTypeCode@5c33f1a9
 
-    // m_sample_identity_count com.eprosima.fastdds.idl.parser.typecode.StructTypeCode@73a1e9a9
+    // m_sample_identity_count com.eprosima.fastdds.idl.parser.typecode.StructTypeCode@1623b78d
 
-    // m_physical_data com.eprosima.fastdds.idl.parser.typecode.StructTypeCode@71d44a3
+    // m_physical_data com.eprosima.fastdds.idl.parser.typecode.StructTypeCode@c8c12ac
 
 }
 

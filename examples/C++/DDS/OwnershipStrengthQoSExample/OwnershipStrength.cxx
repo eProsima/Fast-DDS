@@ -36,11 +36,11 @@ using namespace eprosima::fastcdr::exception;
 
 ExampleMessage::ExampleMessage()
 {
-    // m_index com.eprosima.idl.parser.typecode.PrimitiveTypeCode@7a30d1e6
+    // m_index com.eprosima.idl.parser.typecode.PrimitiveTypeCode@58c1670b
     m_index = 0;
-    // m_ownershipStrength com.eprosima.idl.parser.typecode.PrimitiveTypeCode@5891e32e
+    // m_ownershipStrength com.eprosima.idl.parser.typecode.PrimitiveTypeCode@6b57696f
     m_ownershipStrength = 0;
-    // m_message com.eprosima.idl.parser.typecode.StringTypeCode@cb0ed20
+    // m_message com.eprosima.idl.parser.typecode.StringTypeCode@5bb21b69
     m_message ="";
 
 }

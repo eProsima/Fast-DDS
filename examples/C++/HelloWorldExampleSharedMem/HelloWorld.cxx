@@ -36,11 +36,11 @@ using namespace eprosima::fastcdr::exception;
 
 HelloWorld::HelloWorld()
 {
-    // m_index com.eprosima.idl.parser.typecode.PrimitiveTypeCode@289d1c02
+    // m_index com.eprosima.idl.parser.typecode.PrimitiveTypeCode@5bfbf16f
     m_index = 0;
-    // m_message com.eprosima.idl.parser.typecode.StringTypeCode@22eeefeb
+    // m_message com.eprosima.idl.parser.typecode.StringTypeCode@25af5db5
     m_message ="";
-    // m_data com.eprosima.idl.parser.typecode.ArrayTypeCode@17d0685f
+    // m_data com.eprosima.idl.parser.typecode.ArrayTypeCode@12cdcf4
     memset(&m_data, 0, (1024*1024) * 1);
 
 }
@@ -134,7 +134,7 @@ size_t HelloWorld::getCdrSerializedSize(
 
     current_alignment += 4 + eprosima::fastcdr::Cdr::alignment(current_alignment, 4) + data.message().size() + 1;
 
-    // if ((1024*1024) > 0)
+    if ((1024*1024) > 0)
     {
         current_alignment += ((1024*1024) * 1) + eprosima::fastcdr::Cdr::alignment(current_alignment, 1);
     }

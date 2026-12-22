@@ -36,7 +36,7 @@ using namespace eprosima::fastcdr::exception;
 
 FixedSized::FixedSized()
 {
-    // m_index com.eprosima.idl.parser.typecode.PrimitiveTypeCode@69b0fd6f
+    // m_index com.eprosima.idl.parser.typecode.PrimitiveTypeCode@c46bcd4
     m_index = 0;
 
 }

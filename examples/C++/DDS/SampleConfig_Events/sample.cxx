@@ -36,9 +36,9 @@ using namespace eprosima::fastcdr::exception;
 
 sample::sample()
 {
-    // m_index com.eprosima.idl.parser.typecode.PrimitiveTypeCode@51b279c9
+    // m_index com.eprosima.idl.parser.typecode.PrimitiveTypeCode@df27fae
     m_index = 0;
-    // m_key_value com.eprosima.idl.parser.typecode.PrimitiveTypeCode@1cab0bfb
+    // m_key_value com.eprosima.idl.parser.typecode.PrimitiveTypeCode@2f0a87b3
     m_key_value = 0;
 
 }

@@ -36,7 +36,7 @@ using namespace eprosima::fastcdr::exception;
 
 BenchMark::BenchMark()
 {
-    // m_index com.eprosima.idl.parser.typecode.PrimitiveTypeCode@b7dd107
+    // m_index com.eprosima.idl.parser.typecode.PrimitiveTypeCode@436e852b
     m_index = 0;
 
 }

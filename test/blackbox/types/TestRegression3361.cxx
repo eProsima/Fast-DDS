@@ -36,7 +36,7 @@ using namespace eprosima::fastcdr::exception;
 
 TestRegression3361::TestRegression3361()
 {
-    // m_uuid com.eprosima.idl.parser.typecode.AliasTypeCode@212bf671
+    // m_uuid com.eprosima.idl.parser.typecode.AliasTypeCode@4206a205
     m_uuid ="";
 
 }

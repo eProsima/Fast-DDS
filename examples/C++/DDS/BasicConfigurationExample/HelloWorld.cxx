@@ -36,9 +36,9 @@ using namespace eprosima::fastcdr::exception;
 
 HelloWorld::HelloWorld()
 {
-    // m_index com.eprosima.idl.parser.typecode.PrimitiveTypeCode@543c6f6d
+    // m_index com.eprosima.idl.parser.typecode.PrimitiveTypeCode@60285225
     m_index = 0;
-    // m_message com.eprosima.idl.parser.typecode.ArrayTypeCode@7403c468
+    // m_message com.eprosima.idl.parser.typecode.ArrayTypeCode@42d8062c
     memset(&m_message, 0, (20) * 1);
 
 }
@@ -123,7 +123,7 @@ size_t HelloWorld::getCdrSerializedSize(
     current_alignment += 4 + eprosima::fastcdr::Cdr::alignment(current_alignment, 4);
 
 
-    // if ((20) > 0)
+    if ((20) > 0)
     {
         current_alignment += ((20) * 1) + eprosima::fastcdr::Cdr::alignment(current_alignment, 1);
     }

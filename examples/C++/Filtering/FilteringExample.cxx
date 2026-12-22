@@ -36,7 +36,7 @@ using namespace eprosima::fastcdr::exception;
 
 FilteringExample::FilteringExample()
 {
-    // m_sampleNumber com.eprosima.idl.parser.typecode.PrimitiveTypeCode@33723e30
+    // m_sampleNumber com.eprosima.idl.parser.typecode.PrimitiveTypeCode@6b57696f
     m_sampleNumber = 0;
 
 }

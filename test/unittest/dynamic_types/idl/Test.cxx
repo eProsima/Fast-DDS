@@ -41,35 +41,35 @@ using namespace eprosima::fastcdr::exception;
 
 BasicStruct::BasicStruct()
 {
-    // m_my_bool com.eprosima.idl.parser.typecode.PrimitiveTypeCode@31206beb
+    // m_my_bool com.eprosima.idl.parser.typecode.PrimitiveTypeCode@4b9e255
     m_my_bool = false;
-    // m_my_octet com.eprosima.idl.parser.typecode.PrimitiveTypeCode@23bb8443
+    // m_my_octet com.eprosima.idl.parser.typecode.PrimitiveTypeCode@51b279c9
     m_my_octet = 0;
-    // m_my_int16 com.eprosima.idl.parser.typecode.PrimitiveTypeCode@1176dcec
+    // m_my_int16 com.eprosima.idl.parser.typecode.PrimitiveTypeCode@1ad282e0
     m_my_int16 = 0;
-    // m_my_int32 com.eprosima.idl.parser.typecode.PrimitiveTypeCode@3444d69d
+    // m_my_int32 com.eprosima.idl.parser.typecode.PrimitiveTypeCode@5e955596
     m_my_int32 = 0;
-    // m_my_int64 com.eprosima.idl.parser.typecode.PrimitiveTypeCode@1372ed45
+    // m_my_int64 com.eprosima.idl.parser.typecode.PrimitiveTypeCode@50de0926
     m_my_int64 = 0;
-    // m_my_uint16 com.eprosima.idl.parser.typecode.PrimitiveTypeCode@6a79c292
+    // m_my_uint16 com.eprosima.idl.parser.typecode.PrimitiveTypeCode@2473b9ce
     m_my_uint16 = 0;
-    // m_my_uint32 com.eprosima.idl.parser.typecode.PrimitiveTypeCode@37574691
+    // m_my_uint32 com.eprosima.idl.parser.typecode.PrimitiveTypeCode@60438a68
     m_my_uint32 = 0;
-    // m_my_uint64 com.eprosima.idl.parser.typecode.PrimitiveTypeCode@25359ed8
+    // m_my_uint64 com.eprosima.idl.parser.typecode.PrimitiveTypeCode@140e5a13
     m_my_uint64 = 0;
-    // m_my_float32 com.eprosima.idl.parser.typecode.PrimitiveTypeCode@21a947fe
+    // m_my_float32 com.eprosima.idl.parser.typecode.PrimitiveTypeCode@3439f68d
     m_my_float32 = 0.0;
-    // m_my_float64 com.eprosima.idl.parser.typecode.PrimitiveTypeCode@5606c0b
+    // m_my_float64 com.eprosima.idl.parser.typecode.PrimitiveTypeCode@dbd940d
     m_my_float64 = 0.0;
-    // m_my_float128 com.eprosima.idl.parser.typecode.PrimitiveTypeCode@80ec1f8
+    // m_my_float128 com.eprosima.idl.parser.typecode.PrimitiveTypeCode@71d15f18
     m_my_float128 = 0.0;
-    // m_my_char com.eprosima.idl.parser.typecode.PrimitiveTypeCode@1445d7f
+    // m_my_char com.eprosima.idl.parser.typecode.PrimitiveTypeCode@17695df3
     m_my_char = 0;
-    // m_my_wchar com.eprosima.idl.parser.typecode.PrimitiveTypeCode@6a396c1e
+    // m_my_wchar com.eprosima.idl.parser.typecode.PrimitiveTypeCode@6c9f5c0d
     m_my_wchar = 0;
-    // m_my_string com.eprosima.idl.parser.typecode.StringTypeCode@6c3f5566
+    // m_my_string com.eprosima.idl.parser.typecode.StringTypeCode@de3a06f
     m_my_string ="";
-    // m_my_wstring com.eprosima.idl.parser.typecode.StringTypeCode@12405818
+    // m_my_wstring com.eprosima.idl.parser.typecode.StringTypeCode@76b10754
 
 
     // Just to register all known types
@@ -826,49 +826,49 @@ void BasicStruct::serializeKey(
 
 ComplexStruct::ComplexStruct()
 {
-    // m_my_octet com.eprosima.idl.parser.typecode.PrimitiveTypeCode@23282c25
+    // m_my_octet com.eprosima.idl.parser.typecode.PrimitiveTypeCode@1e67a849
     m_my_octet = 0;
-    // m_my_basic_struct com.eprosima.fastdds.idl.parser.typecode.StructTypeCode@7920ba90
+    // m_my_basic_struct com.eprosima.fastdds.idl.parser.typecode.StructTypeCode@57d5872c
 
-    // m_my_alias_enum com.eprosima.idl.parser.typecode.AliasTypeCode@6b419da
+    // m_my_alias_enum com.eprosima.idl.parser.typecode.AliasTypeCode@667a738
     m_my_alias_enum = ::A;
-    // m_my_enum com.eprosima.idl.parser.typecode.EnumTypeCode@258e2e41
+    // m_my_enum com.eprosima.idl.parser.typecode.EnumTypeCode@6ee12bac
     m_my_enum = ::A;
-    // m_my_sequence_octet com.eprosima.idl.parser.typecode.SequenceTypeCode@3d299e3
+    // m_my_sequence_octet com.eprosima.idl.parser.typecode.SequenceTypeCode@55040f2f
 
-    // m_my_sequence_struct com.eprosima.idl.parser.typecode.SequenceTypeCode@55a561cf
+    // m_my_sequence_struct com.eprosima.idl.parser.typecode.SequenceTypeCode@64c87930
 
-    // m_my_array_octet com.eprosima.idl.parser.typecode.ArrayTypeCode@3b938003
+    // m_my_array_octet com.eprosima.idl.parser.typecode.ArrayTypeCode@400cff1a
     memset(&m_my_array_octet, 0, (500 * 5 * 4) * 1);
-    // m_my_octet_array_500 com.eprosima.idl.parser.typecode.AliasTypeCode@6f3b5d16
+    // m_my_octet_array_500 com.eprosima.idl.parser.typecode.AliasTypeCode@275710fc
     memset(&m_my_octet_array_500, 0, (500) * 1);
-    // m_my_array_struct com.eprosima.idl.parser.typecode.ArrayTypeCode@78b1cc93
+    // m_my_array_struct com.eprosima.idl.parser.typecode.ArrayTypeCode@525f1e4e
 
-    // m_my_map_octet_short com.eprosima.idl.parser.typecode.MapTypeCode@6646153
+    // m_my_map_octet_short com.eprosima.idl.parser.typecode.MapTypeCode@75f9eccc
 
-    // m_my_map_long_struct com.eprosima.idl.parser.typecode.MapTypeCode@21507a04
+    // m_my_map_long_struct com.eprosima.idl.parser.typecode.MapTypeCode@52aa2946
 
-    // m_my_map_long_seq_octet com.eprosima.idl.parser.typecode.MapTypeCode@143640d5
+    // m_my_map_long_seq_octet com.eprosima.idl.parser.typecode.MapTypeCode@4de5031f
 
-    // m_my_map_long_octet_array_500 com.eprosima.idl.parser.typecode.MapTypeCode@6295d394
+    // m_my_map_long_octet_array_500 com.eprosima.idl.parser.typecode.MapTypeCode@67e2d983
 
-    // m_my_map_long_lol_type com.eprosima.idl.parser.typecode.MapTypeCode@475e586c
+    // m_my_map_long_lol_type com.eprosima.idl.parser.typecode.MapTypeCode@5d47c63f
 
-    // m_my_small_string_8 com.eprosima.idl.parser.typecode.StringTypeCode@657c8ad9
+    // m_my_small_string_8 com.eprosima.idl.parser.typecode.StringTypeCode@5ea434c8
     m_my_small_string_8 ="";
-    // m_my_small_string_16 com.eprosima.idl.parser.typecode.StringTypeCode@436a4e4b
+    // m_my_small_string_16 com.eprosima.idl.parser.typecode.StringTypeCode@3bbc39f8
 
-    // m_my_large_string_8 com.eprosima.idl.parser.typecode.StringTypeCode@f2f2cc1
+    // m_my_large_string_8 com.eprosima.idl.parser.typecode.StringTypeCode@4ae3c1cd
     m_my_large_string_8 ="";
-    // m_my_large_string_16 com.eprosima.idl.parser.typecode.StringTypeCode@3a079870
+    // m_my_large_string_16 com.eprosima.idl.parser.typecode.StringTypeCode@29f69090
 
-    // m_my_array_string com.eprosima.idl.parser.typecode.ArrayTypeCode@3b2cf7ab
+    // m_my_array_string com.eprosima.idl.parser.typecode.ArrayTypeCode@568bf312
 
-    // m_multi_alias_array_42 com.eprosima.idl.parser.typecode.AliasTypeCode@2aa5fe93
+    // m_multi_alias_array_42 com.eprosima.idl.parser.typecode.AliasTypeCode@ca263c2
     memset(&m_multi_alias_array_42, 0, (42) * 4);
-    // m_my_array_arrays com.eprosima.idl.parser.typecode.ArrayTypeCode@5c1a8622
+    // m_my_array_arrays com.eprosima.idl.parser.typecode.ArrayTypeCode@589b3632
 
-    // m_my_sequences_array com.eprosima.idl.parser.typecode.ArrayTypeCode@5ad851c9
+    // m_my_sequences_array com.eprosima.idl.parser.typecode.ArrayTypeCode@45f45fa1
 
 
     // Just to register all known types
@@ -1215,12 +1215,12 @@ size_t ComplexStruct::getCdrSerializedSize(
     {
         current_alignment += BasicStruct::getCdrSerializedSize(data.my_sequence_struct().at(a), current_alignment);}
 
-    // if ((500 * 5 * 4) > 0)
+    if ((500 * 5 * 4) > 0)
     {
         current_alignment += ((500 * 5 * 4) * 1) + eprosima::fastcdr::Cdr::alignment(current_alignment, 1);
     }
 
-    // if ((500) > 0)
+    if ((500) > 0)
     {
         current_alignment += ((500) * 1) + eprosima::fastcdr::Cdr::alignment(current_alignment, 1);
     }
@@ -1285,7 +1285,7 @@ size_t ComplexStruct::getCdrSerializedSize(
 
             current_alignment += 4 + eprosima::fastcdr::Cdr::alignment(current_alignment, 4);
 
-            // if ((500) > 0)
+            if ((500) > 0)
             {
                 current_alignment += ((500) * 1) + eprosima::fastcdr::Cdr::alignment(current_alignment, 1);
             }
@@ -1332,7 +1332,7 @@ size_t ComplexStruct::getCdrSerializedSize(
 
         }
     }
-    // if ((42) > 0)
+    if ((42) > 0)
     {
         current_alignment += ((42) * 4) + eprosima::fastcdr::Cdr::alignment(current_alignment, 4);
     }
@@ -1340,7 +1340,7 @@ size_t ComplexStruct::getCdrSerializedSize(
 
     for(size_t a = 0; a < data.my_array_arrays().size(); ++a)
     {
-            // if ((2) > 0)
+            if ((2) > 0)
             {
                 current_alignment += ((2) * 4) + eprosima::fastcdr::Cdr::alignment(current_alignment, 4);
             }
@@ -2307,9 +2307,9 @@ void ComplexStruct::serializeKey(
 MyUnion::MyUnion()
 {
     m__d = ::A;
-    // m_basic com.eprosima.fastdds.idl.parser.typecode.StructTypeCode@7920ba90
+    // m_basic com.eprosima.fastdds.idl.parser.typecode.StructTypeCode@57d5872c
 
-    // m_complex com.eprosima.fastdds.idl.parser.typecode.StructTypeCode@5a955565
+    // m_complex com.eprosima.fastdds.idl.parser.typecode.StructTypeCode@7920ba90
 
 }
 
@@ -2689,11 +2689,11 @@ void MyUnion::deserialize(
 MyUnion2::MyUnion2()
 {
     m__d = A;
-    // m_uno com.eprosima.idl.parser.typecode.PrimitiveTypeCode@7d3a22a9
+    // m_uno com.eprosima.idl.parser.typecode.PrimitiveTypeCode@21507a04
     m_uno = 0;
-    // m_imString com.eprosima.idl.parser.typecode.StringTypeCode@1d082e88
+    // m_imString com.eprosima.idl.parser.typecode.StringTypeCode@143640d5
     m_imString ="";
-    // m_tres com.eprosima.idl.parser.typecode.PrimitiveTypeCode@60704c
+    // m_tres com.eprosima.idl.parser.typecode.PrimitiveTypeCode@6295d394
     m_tres = 0;
 }
 
@@ -3140,9 +3140,9 @@ void MyUnion2::deserialize(
 
 CompleteStruct::CompleteStruct()
 {
-    // m_my_union com.eprosima.idl.parser.typecode.UnionTypeCode@23529fee
+    // m_my_union com.eprosima.idl.parser.typecode.UnionTypeCode@2aa5fe93
 
-    // m_my_union_2 com.eprosima.idl.parser.typecode.UnionTypeCode@4fe767f3
+    // m_my_union_2 com.eprosima.idl.parser.typecode.UnionTypeCode@5c1a8622
 
 
     // Just to register all known types
@@ -3346,9 +3346,9 @@ void CompleteStruct::serializeKey(
 
 KeyedStruct::KeyedStruct()
 {
-    // m_key com.eprosima.idl.parser.typecode.PrimitiveTypeCode@5db250b4
+    // m_key com.eprosima.idl.parser.typecode.PrimitiveTypeCode@13acb0d1
     m_key = 0;
-    // m_basic com.eprosima.fastdds.idl.parser.typecode.StructTypeCode@7920ba90
+    // m_basic com.eprosima.fastdds.idl.parser.typecode.StructTypeCode@57d5872c
 
 
     // Just to register all known types
