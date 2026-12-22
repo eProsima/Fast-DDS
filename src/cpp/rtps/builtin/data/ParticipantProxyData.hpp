@@ -139,7 +139,7 @@ public:
     bool write_to_cdr_message(
             CDRMessage_t* msg,
             bool write_encapsulation,
-            bool force_write_optional_qos = false);
+            bool force_write_optional_qos = false) const;
 
     /**
      * Read the parameter list from a received CDRMessage_t

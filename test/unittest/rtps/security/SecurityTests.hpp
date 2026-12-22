@@ -35,6 +35,7 @@
 #include <mock/rtps/security/MockAuthenticationPlugin.h>
 #include <mock/rtps/security/MockCryptographyPlugin.h>
 #include <mock/rtps/security/SecurityPluginFactoryMock.hpp>
+#include <fastdds/utils/IPLocator.hpp>
 #include <rtps/builtin/data/ParticipantProxyData.hpp>
 #include <rtps/builtin/discovery/participant/PDP.h>
 #include <rtps/messages/CDRMessage.hpp>
@@ -157,6 +158,48 @@ protected:
         participant_key.entityId.value[1] = 0x0;
         participant_key.entityId.value[2] = 0x1;
         participant_key.entityId.value[3] = 0xc1;
+    }
+
+    /**
+     * Handshake message token with the participant data (c.pdata) and challenge (challenge1) of the remote participant,
+     * as the authentication plugin sends them. The security manager uses the participant data once the handshake
+     * authenticates it, and the challenge to tell the handshake request being replied from others.
+     *
+     * @param challenge Value of the octets of the challenge.
+     * @param other_guid Whether the participant data has the GUID of another participant.
+     */
+    HandshakeMessageToken handshake_token(
+            octet challenge = 1,
+            bool other_guid = false)
+    {
+        ParticipantProxyData data(participant_data_);
+        fill_participant_key(data.guid);
+        if (other_guid)
+        {
+            data.guid.guidPrefix.value[11] ^= 0xFF;
+        }
+        Locator_t locator;
+        IPLocator::setIPv4(locator, 192, 168, 1, 1);
+        locator.port = 7410;
+        data.metatraffic_locators.add_unicast_locator(locator);
+
+        CDRMessage_t msg(data.get_serialized_size(false));
+        msg.msg_endian = BIGEND;
+        EXPECT_TRUE(data.write_to_cdr_message(&msg, false));
+
+        BinaryProperty property;
+        property.name("c.pdata");
+        property.propagate(true);
+        property.value().assign(msg.buffer, msg.buffer + msg.length);
+        HandshakeMessageToken token;
+        token.binary_properties().push_back(std::move(property));
+
+        BinaryProperty challenge_property;
+        challenge_property.name("challenge1");
+        challenge_property.propagate(true);
+        challenge_property.value().assign(32, challenge);
+        token.binary_properties().push_back(std::move(challenge_property));
+        return token;
     }
 
     void initialization_ok();

@@ -18,10 +18,13 @@
 
 #include <rtps/security/SecurityManager.h>
 
+#include <algorithm>
 #include <cassert>
 #include <chrono>
+#include <cmath>
 #include <limits>
 #include <mutex>
+#include <random>
 #include <thread>
 
 #include <fastdds/dds/log/Log.hpp>
@@ -40,6 +43,7 @@
 #include <rtps/messages/CDRMessage.hpp>
 #include <rtps/history/TopicPayloadPoolRegistry.hpp>
 #include <rtps/network/NetworkFactory.hpp>
+#include <rtps/network/utils/external_locators.hpp>
 #include <rtps/participant/RTPSParticipantImpl.hpp>
 #include <rtps/reader/StatefulReader.hpp>
 #include <rtps/reader/StatelessReader.hpp>
@@ -76,13 +80,15 @@ namespace rtps {
 
 using namespace security;
 
-inline bool usleep_bool()
+namespace {
+
+bool usleep_bool()
 {
     std::this_thread::sleep_for (std::chrono::milliseconds(100));
     return true;
 }
 
-static CacheChange_t* create_change_for_message(
+CacheChange_t* create_change_for_message(
         const ParticipantGenericMessage& message,
         WriterHistory* history)
 {
@@ -97,21 +103,21 @@ using PendingMessages = std::map<std::pair<GUID_t, GUID_t>, DataHolderSeq>;
 // Remote endpoints per participant whose tokens may wait for discovery when no allocation limit is configured.
 constexpr std::size_t DEFAULT_MAX_PENDING_REMOTE_ENDPOINTS = 64;
 
-static std::size_t pending_endpoints_limit(
+std::size_t pending_endpoints_limit(
         std::size_t configured)
 {
     return (std::numeric_limits<std::size_t>::max dummy_avoid_winmax () == configured) ?
            DEFAULT_MAX_PENDING_REMOTE_ENDPOINTS : configured;
 }
 
-static PendingMessages::iterator first_pending_message_from(
+PendingMessages::iterator first_pending_message_from(
         PendingMessages& pending,
         const GuidPrefix_t& remote_prefix)
 {
     return pending.lower_bound({GUID_t(remote_prefix, c_EntityId_Unknown), GUID_t::unknown()});
 }
 
-static bool has_room_for_pending_message(
+bool has_room_for_pending_message(
         PendingMessages& pending,
         const GUID_t& remote_endpoint,
         std::size_t max_remote_endpoints)
@@ -137,7 +143,7 @@ static bool has_room_for_pending_message(
     return remote_endpoints < max_remote_endpoints;
 }
 
-static void erase_pending_messages_from(
+void erase_pending_messages_from(
         PendingMessages& pending,
         const GuidPrefix_t& remote_prefix)
 {
@@ -148,7 +154,78 @@ static void erase_pending_messages_from(
     }
 }
 
-static void erase_pending_messages_to(
+// Maximum number of different data announced for the GUID of a participant that is not authenticated yet.
+constexpr std::size_t MAX_UNAUTHENTICATED_ANNOUNCEMENTS_PER_GUID = 4;
+
+// Lifespan of an unauthenticated announcement that is not announced again, in maximum handshake durations.
+constexpr std::uint32_t UNAUTHENTICATED_ANNOUNCEMENT_LIFESPAN_IN_HANDSHAKES = 1;
+
+/**
+ * Serializes participant data as it is announced, so announcements with the same content can be identified.
+ *
+ * @param participant_data Participant data to serialize.
+ * @return The serialized data, or an empty vector if it cannot be serialized.
+ */
+std::vector<octet> serialize_announced_data(
+        const ParticipantProxyData& participant_data)
+{
+    CDRMessage_t msg(participant_data.get_serialized_size(false));
+
+    if (!participant_data.write_to_cdr_message(&msg, false))
+    {
+        return {};
+    }
+
+    return std::vector<octet>(msg.buffer, msg.buffer + msg.length);
+}
+
+/**
+ * Checks whether two lists have the same locators, without considering their order.
+ *
+ * @param lhs First list of locators.
+ * @param rhs Second list of locators.
+ * @return true if both lists have the same locators.
+ */
+bool have_same_locators(
+        const ResourceLimitedVector<Locator_t>& lhs,
+        const ResourceLimitedVector<Locator_t>& rhs)
+{
+    return (lhs.size() == rhs.size()) &&
+           std::all_of(lhs.begin(), lhs.end(), [&rhs](const Locator_t& locator)
+                   {
+                       return std::find(rhs.begin(), rhs.end(), locator) != rhs.end();
+                   });
+}
+
+/**
+ * Checks whether two remote locator lists have the same unicast and multicast locators, without considering their
+ * order.
+ *
+ * @param lhs First remote locator list.
+ * @param rhs Second remote locator list.
+ * @return true if both lists have the same locators.
+ */
+bool have_same_locators(
+        const RemoteLocatorList& lhs,
+        const RemoteLocatorList& rhs)
+{
+    return have_same_locators(lhs.unicast, rhs.unicast) && have_same_locators(lhs.multicast, rhs.multicast);
+}
+
+/**
+ * Returns a random index in [0, size), not predictable by a remote participant.
+ *
+ * @param size Number of elements. Must be greater than 0.
+ * @return The random index.
+ */
+std::size_t random_index(
+        std::size_t size)
+{
+    thread_local std::mt19937 generator{std::random_device{}()};
+    return std::uniform_int_distribution<std::size_t>(0, size - 1)(generator);
+}
+
+void erase_pending_messages_to(
         PendingMessages& pending,
         const GUID_t& local_endpoint)
 {
@@ -164,6 +241,8 @@ static void erase_pending_messages_to(
         }
     }
 }
+
+} // namespace
 
 SecurityManager::SecurityManager(
         RTPSParticipantImpl* participant,
@@ -878,6 +957,10 @@ bool SecurityManager::discovered_participant(
             std::shared_ptr<SecretHandle> ss;
             notify_part_authorized = participant_authorized(*remote_participant_data, remote_participant_info, ss);
         }
+        else
+        {
+            store_unauthenticated_announcement(remote_participant_info, participant_data);
+        }
     }
     else
     {
@@ -888,9 +971,15 @@ bool SecurityManager::discovered_participant(
             return false;
         }
 
-        if (remote_participant_info->auth_status_ == AUTHENTICATION_FAILED)
+        // The plain SPDP is not protected, so other participants may announce the same GUID until it is authenticated
+        if (remote_participant_info->auth_status_ != AUTHENTICATION_OK)
         {
-            remote_participant_info->auth_status_ = AUTHENTICATION_REQUEST_NOT_SEND;
+            store_unauthenticated_announcement(remote_participant_info, participant_data);
+
+            if (remote_participant_info->auth_status_ == AUTHENTICATION_FAILED)
+            {
+                restart_authentication(participant_data, remote_participant_info);
+            }
         }
     }
 
@@ -1038,6 +1127,217 @@ void SecurityManager::remove_participant(
     remove_participant_unlocked(participant_data.guid);
 }
 
+void SecurityManager::store_unauthenticated_announcement(
+        DiscoveredParticipantInfo::AuthUniquePtr& remote_participant_info,
+        const ParticipantProxyData& participant_data) const
+{
+    auto& announcements = remote_participant_info->unauthenticated_announcements_;
+    const auto expiration = std::chrono::steady_clock::now() +
+            UNAUTHENTICATED_ANNOUNCEMENT_LIFESPAN_IN_HANDSHAKES * auth_handshake_props_.max_handshake_duration();
+    std::vector<octet> serialized_data = serialize_announced_data(participant_data);
+
+    for (UnauthenticatedAnnouncement& announcement : announcements)
+    {
+        if (announcement.serialized_data == serialized_data)
+        {
+            announcement.expiration = expiration;
+            return;
+        }
+    }
+
+    // Using info level to avoid clogging the logs, since this could be triggered by an attacker.
+    EPROSIMA_LOG_INFO(SECURITY, "New data announced for participant " << participant_data.guid
+                                                                      << ", which is not authenticated yet");
+
+    UnauthenticatedAnnouncement announcement{
+        std::unique_ptr<ParticipantProxyData>(new ParticipantProxyData(participant_data)),
+        std::move(serialized_data), expiration};
+    if (announcements.size() < MAX_UNAUTHENTICATED_ANNOUNCEMENTS_PER_GUID)
+    {
+        announcements.push_back(std::move(announcement));
+    }
+    else
+    {
+        announcements[random_index(announcements.size())] = std::move(announcement);
+    }
+}
+
+void SecurityManager::remove_expired_unauthenticated_announcements(
+        DiscoveredParticipantInfo::AuthUniquePtr& remote_participant_info) const
+{
+    auto& announcements = remote_participant_info->unauthenticated_announcements_;
+    if (announcements.size() <= 1)
+    {
+        return;
+    }
+
+    // Find the earliest and the latest expirations in a single traversal
+    const auto bounds = std::minmax_element(announcements.begin(), announcements.end(),
+                    [](const UnauthenticatedAnnouncement& lhs, const UnauthenticatedAnnouncement& rhs)
+                    {
+                        return lhs.expiration < rhs.expiration;
+                    });
+    const auto now = std::chrono::steady_clock::now();
+
+    // Nothing has expired yet
+    if (now <= bounds.first->expiration)
+    {
+        return;
+    }
+
+    // Keep the latest one, even if expired, so the handshake messages can always be sent somewhere
+    const auto latest_expiration = bounds.second->expiration;
+
+    announcements.erase(std::remove_if(announcements.begin(), announcements.end(),
+            [&](const UnauthenticatedAnnouncement& announcement)
+            {
+                return announcement.expiration < now && announcement.expiration != latest_expiration;
+            }), announcements.end());
+}
+
+void SecurityManager::target_next_unauthenticated_announcement(
+        DiscoveredParticipantInfo::AuthUniquePtr& remote_participant_info)
+{
+    remove_expired_unauthenticated_announcements(remote_participant_info);
+
+    const auto& announcements = remote_participant_info->unauthenticated_announcements_;
+    if (announcements.empty())
+    {
+        return;
+    }
+
+    const std::size_t target = remote_participant_info->next_announcement_to_target_ % announcements.size();
+    remote_participant_info->next_announcement_to_target_ = target + 1;
+
+    const ParticipantProxyData& target_data = *announcements[target].data;
+    if (!have_same_locators(target_data.metatraffic_locators, remote_participant_info->targeted_metatraffic_locators_))
+    {
+        remote_participant_info->targeted_metatraffic_locators_ = target_data.metatraffic_locators;
+
+        // Match it again instead of updating it, which logs a warning an attacker could trigger
+        if (participant_stateless_message_writer_ != nullptr)
+        {
+            participant_stateless_message_writer_->matched_reader_remove(
+                GUID_t(target_data.guid.guidPrefix, participant_stateless_message_reader_entity_id));
+        }
+        match_stateless_message_reader(target_data);
+    }
+}
+
+bool SecurityManager::apply_authenticated_participant_data(
+        const ParticipantProxyData& participant_data,
+        DiscoveredParticipantInfo::AuthUniquePtr& remote_participant_info,
+        const std::vector<uint8_t>& authenticated_participant_data)
+{
+    // Read the participant data authenticated by the handshake
+    ParticipantProxyData authenticated(participant_->get_const_attributes().allocation);
+    CDRMessage_t msg(0);
+    msg.wraps = true;
+    msg.msg_endian = BIGEND;
+    msg.length = static_cast<uint32_t>(authenticated_participant_data.size());
+    msg.max_size = msg.length;
+    msg.buffer = const_cast<octet*>(authenticated_participant_data.data());
+
+    if (authenticated_participant_data.empty() ||
+            !authenticated.read_from_cdr_message(&msg, false, participant_->network_factory(), true,
+            participant_data.vendor_id) ||
+            (authenticated.guid != participant_data.guid) ||
+            (authenticated.metatraffic_locators.unicast.empty() &&
+            authenticated.metatraffic_locators.multicast.empty()) ||
+            !participant_->security_attributes().match(authenticated.security_attributes_,
+            authenticated.plugin_security_attributes_))
+    {
+        // Never fall back to the announced data, as it may come from another participant
+        EPROSIMA_LOG_WARNING(SECURITY, "Participant " << participant_data.guid
+                                                      << " did not authenticate usable participant data");
+        return false;
+    }
+
+    const auto mutable_attributes = participant_->get_mutable_attributes();
+    network::external_locators::filter_remote_locators(authenticated,
+            mutable_attributes.builtin.metatraffic_external_unicast_locators,
+            mutable_attributes.default_external_unicast_locators,
+            participant_->get_const_attributes().ignore_non_matching_locators);
+    authenticated.m_sample_identity = participant_data.m_sample_identity;
+
+    remote_participant_info->unauthenticated_announcements_.clear();
+
+    {
+        shared_lock<shared_mutex> _(mutex_);
+
+        auto dp_it = discovered_participants_.find(participant_data.guid);
+        if (dp_it != discovered_participants_.end())
+        {
+            dp_it->second->update_participant_data(authenticated);
+        }
+    }
+
+    match_builtin_endpoints(authenticated);
+    return true;
+}
+
+void SecurityManager::restart_authentication(
+        const ParticipantProxyData& participant_data,
+        DiscoveredParticipantInfo::AuthUniquePtr& remote_participant_info)
+{
+    SecurityException exception;
+
+    // Discard what is left of the previous handshake
+    if (remote_participant_info->event_)
+    {
+        remote_participant_info->event_->cancel_timer();
+        remote_participant_info->event_->update_interval_millisec(
+            static_cast<double>(auth_handshake_props_.initial_handshake_resend_period_ms_));
+    }
+    if (remote_participant_info->change_sequence_number_ != SequenceNumber_t::unknown())
+    {
+        participant_stateless_message_writer_history_->remove_change(remote_participant_info->change_sequence_number_);
+        remote_participant_info->change_sequence_number_ = SequenceNumber_t::unknown();
+    }
+    if (remote_participant_info->handshake_handle_ != nullptr)
+    {
+        authentication_plugin_->return_handshake_handle(remote_participant_info->handshake_handle_, exception);
+        remote_participant_info->handshake_handle_ = nullptr;
+    }
+    remote_participant_info->handshake_requests_sent_ = 0;
+    remote_participant_info->expected_sequence_number_ = 0;
+    remote_participant_info->request_participant_data_.clear();
+    remote_participant_info->request_challenge_.clear();
+
+    // The previous handshake may have left data in the identity handle, so use a new one. This also decides again
+    // which participant starts the handshake, which must never change.
+    IdentityHandle* remote_identity_handle = nullptr;
+    ValidationResult_t validation_ret = authentication_plugin_->validate_remote_identity(&remote_identity_handle,
+                    *local_identity_handle_,
+                    participant_data.identity_token_,
+                    participant_data.guid, exception);
+
+    AuthenticationStatus auth_status = AUTHENTICATION_FAILED;
+    switch (validation_ret)
+    {
+        case VALIDATION_PENDING_HANDSHAKE_REQUEST:
+            auth_status = AUTHENTICATION_REQUEST_NOT_SEND;
+            break;
+        case VALIDATION_PENDING_HANDSHAKE_MESSAGE:
+            auth_status = AUTHENTICATION_WAITING_REQUEST;
+            break;
+        default:
+            // Keep the previous identity handle, and try again with the next announcement
+            if (remote_identity_handle != nullptr)
+            {
+                authentication_plugin_->return_identity_handle(remote_identity_handle, exception);
+            }
+            EPROSIMA_LOG_INFO(SECURITY, "Cannot restart the authentication of participant " << participant_data.guid);
+            remote_participant_info->auth_status_ = AUTHENTICATION_FAILED;
+            return;
+    }
+
+    assert(remote_identity_handle != nullptr);
+    authentication_plugin_->return_identity_handle(remote_participant_info->identity_handle_, exception);
+    remote_participant_info->identity_handle_ = remote_identity_handle;
+    remote_participant_info->auth_status_ = auth_status;
+}
+
 bool SecurityManager::on_process_handshake(
         const ParticipantProxyData& participant_data,
         DiscoveredParticipantInfo::AuthUniquePtr& remote_participant_info,
@@ -1064,6 +1364,24 @@ bool SecurityManager::on_process_handshake(
     assert(remote_participant_info->identity_handle_ != nullptr);
 
     EPROSIMA_LOG_INFO(SECURITY, "Processing handshake from participant " << participant_data.guid);
+
+    // Participant data the remote participant sends in its request or reply, authenticated once the handshake finishes
+    std::vector<uint8_t> received_participant_data;
+    const std::vector<uint8_t>* pdata = DataHolderHelper::find_binary_property_value(message_in, "c.pdata");
+    if (pdata != nullptr)
+    {
+        received_participant_data = *pdata;
+    }
+
+    // Challenge of the remote participant, which tells a handshake request from others
+    std::vector<uint8_t> received_challenge;
+    const std::vector<uint8_t>* challenge = DataHolderHelper::find_binary_property_value(message_in, "challenge1");
+    if (challenge != nullptr)
+    {
+        received_challenge = *challenge;
+    }
+
+    const AuthenticationStatus pre_auth_status = remote_participant_info->auth_status_;
 
     if (remote_participant_info->auth_status_ == AUTHENTICATION_REQUEST_NOT_SEND)
     {
@@ -1101,6 +1419,16 @@ bool SecurityManager::on_process_handshake(
 
     if (ret == VALIDATION_FAILED)
     {
+        if (pre_auth_status == AUTHENTICATION_WAITING_REPLY || pre_auth_status == AUTHENTICATION_WAITING_FINAL)
+        {
+            // Another participant may be announcing the same GUID, so keep waiting for a valid message until the
+            // handshake is given up. Using info level to avoid clogging the logs, since this could be triggered by an
+            // attacker.
+            EPROSIMA_LOG_INFO(SECURITY, "Discarded invalid handshake message from participant "
+                    << participant_data.guid << ": " << exception.what());
+            return false;
+        }
+
         remote_participant_info->auth_status_ = AUTHENTICATION_FAILED;
         on_validation_failed(participant_data, exception);
         return false;
@@ -1116,6 +1444,28 @@ bool SecurityManager::on_process_handshake(
         remote_participant_info->change_sequence_number_ = SequenceNumber_t::unknown();
     }
     int64_t expected_sequence_number = 0;
+
+    if ((ret == VALIDATION_OK || ret == VALIDATION_OK_WITH_FINAL_MESSAGE) &&
+            pre_auth_status != AUTHENTICATION_REQUEST_NOT_SEND)
+    {
+        // The participant data in the request is authenticated by the final message, and the one in the reply by
+        // the reply itself. A plugin that authenticates without any message from the remote participant has no
+        // participant data to authenticate, so the announced one is kept for it.
+        if (!apply_authenticated_participant_data(participant_data, remote_participant_info,
+                pre_auth_status == AUTHENTICATION_WAITING_FINAL ?
+                remote_participant_info->request_participant_data_ : received_participant_data))
+        {
+            // The authentication is restarted with the next announcement
+            remote_participant_info->auth_status_ = AUTHENTICATION_FAILED;
+            exception = SecurityException("Participant data not authenticated");
+            on_validation_failed(participant_data, exception);
+            return false;
+        }
+    }
+    else if (ret == VALIDATION_PENDING_HANDSHAKE_MESSAGE)
+    {
+        target_next_unauthenticated_announcement(remote_participant_info);
+    }
 
     bool handshake_message_send = true;
 
@@ -1192,7 +1542,6 @@ bool SecurityManager::on_process_handshake(
     }
 
     bool returnedValue = false;
-    AuthenticationStatus pre_auth_status = remote_participant_info->auth_status_;
 
     if (handshake_message_send)
     {
@@ -1212,6 +1561,8 @@ bool SecurityManager::on_process_handshake(
                     else if (pre_auth_status == AUTHENTICATION_WAITING_REQUEST)
                     {
                         remote_participant_info->auth_status_ = AUTHENTICATION_WAITING_FINAL;
+                        remote_participant_info->request_participant_data_ = std::move(received_participant_data);
+                        remote_participant_info->request_challenge_ = std::move(received_challenge);
                     }
                 }
 
@@ -1357,6 +1708,11 @@ bool SecurityManager::create_participant_stateless_message_writer()
         participant_->set_endpoint_rtps_protection_supports(wout, false);
         participant_stateless_message_writer_ = dynamic_cast<StatelessWriter*>(wout);
         auth_source_guid = participant_stateless_message_writer_->getGuid();
+        {
+            // Each handshake message is only sent to the participant it is addressed to
+            std::lock_guard<RecursiveTimedMutex> guard(wout->getMutex());
+            wout->reader_data_filter(this);
+        }
 
         return true;
     }
@@ -1773,9 +2129,27 @@ void SecurityManager::process_participant_stateless_message(
                 if (message.related_message_identity().source_guid() == GUID_t::unknown() &&
                         remote_participant_info->auth_status_ == AUTHENTICATION_WAITING_FINAL)
                 {
-                    // Maybe the reply was missed. Resent.
+                    // Only the request being replied means the reply was missed. Other requests may come from another
+                    // participant announcing the same GUID. Using info level to avoid clogging the logs, since this
+                    // could be triggered by an attacker.
+                    const std::vector<uint8_t>* request_challenge = message.message_data().size() == 1 ?
+                            DataHolderHelper::find_binary_property_value(message.message_data().at(0),
+                                    "challenge1") : nullptr;
+                    if (request_challenge == nullptr || remote_participant_info->request_challenge_.empty() ||
+                            *request_challenge != remote_participant_info->request_challenge_)
+                    {
+                        EPROSIMA_LOG_INFO(SECURITY, "Discarded handshake request from participant "
+                                << remote_participant_key << ", which is not the one being replied");
+                        restore_discovered_participant_info(remote_participant_key, remote_participant_info);
+                        return;
+                    }
+
+                    // Maybe the reply was missed. Resent, without counting it as a resend of the handshake, as
+                    // requests are not authenticated.
                     if (remote_participant_info->change_sequence_number_ != SequenceNumber_t::unknown())
                     {
+                        target_next_unauthenticated_announcement(remote_participant_info);
+
                         // Remove previous change and send a new one.
                         CacheChange_t* p_change =
                                 participant_stateless_message_writer_history_->remove_change_and_reuse(
@@ -1787,7 +2161,6 @@ void SecurityManager::process_participant_stateless_message(
                             if (participant_stateless_message_writer_history_->add_change(p_change))
                             {
                                 remote_participant_info->change_sequence_number_ = p_change->sequenceNumber;
-                                remote_participant_info->handshake_requests_sent_++;
                             }
                             //TODO (Ricardo) What to do if not added?
                         }
@@ -2416,6 +2789,15 @@ void SecurityManager::match_builtin_endpoints(
         temp_stateless_writer_proxy_data_->durability.kind = eprosima::fastdds::dds::VOLATILE_DURABILITY_QOS;
         participant_stateless_message_reader_->matched_writer_add_edp(*temp_stateless_writer_proxy_data_);
     }
+
+    match_stateless_message_reader(participant_data);
+}
+
+void SecurityManager::match_stateless_message_reader(
+        const ParticipantProxyData& participant_data)
+{
+    std::uint32_t builtin_endpoints = participant_data.m_available_builtin_endpoints;
+    const NetworkFactory& network = participant_->network_factory();
 
     if (participant_stateless_message_writer_ != nullptr &&
             builtin_endpoints & BUILTIN_ENDPOINT_PARTICIPANT_STATELESS_MESSAGE_READER)
@@ -4616,7 +4998,7 @@ uint32_t SecurityManager::calculate_extra_size_for_encoded_payload(
 }
 
 void SecurityManager::resend_handshake_message_token(
-        const GUID_t& remote_participant_key) const
+        const GUID_t& remote_participant_key)
 {
     auto sentry = is_security_manager_initialized();
     if (!sentry)
@@ -4661,6 +5043,11 @@ void SecurityManager::resend_handshake_message_token(
             {
                 if (remote_participant_info->change_sequence_number_ != SequenceNumber_t::unknown())
                 {
+                    if (remote_participant_info->auth_status_ != AUTHENTICATION_OK)
+                    {
+                        target_next_unauthenticated_announcement(remote_participant_info);
+                    }
+
                     CacheChange_t* p_change = participant_stateless_message_writer_history_->remove_change_and_reuse(
                         remote_participant_info->change_sequence_number_);
                     remote_participant_info->change_sequence_number_ = SequenceNumber_t::unknown();
@@ -4811,7 +5198,7 @@ bool SecurityManager::revoke_local_participant(
             auto dp_it = discovered_participants_.find(remote_guid);
             if (dp_it != discovered_participants_.end())
             {
-                proxy_snapshot.reset(new ParticipantProxyData(dp_it->second->participant_data()));
+                proxy_snapshot = dp_it->second->copy_participant_data();
             }
         }
         if (proxy_snapshot)
@@ -4940,7 +5327,7 @@ bool SecurityManager::revoke_remote_participant(
             auto dp_it = discovered_participants_.find(remote_guid);
             if (dp_it != discovered_participants_.end())
             {
-                proxy_snapshot.reset(new ParticipantProxyData(dp_it->second->participant_data()));
+                proxy_snapshot = dp_it->second->copy_participant_data();
             }
         }
         if (proxy_snapshot)
@@ -5288,6 +5675,20 @@ void SecurityManager::AuthenticationHandshakeProperties::parse_from_property_pol
             true, 1.0,
             SecurityException("Error parsing handshake_resend_period_gain property value."));
     }
+}
+
+std::chrono::milliseconds SecurityManager::AuthenticationHandshakeProperties::max_handshake_duration() const
+{
+    // Each resend period is the previous one multiplied by the gain, starting with the initial period times the gain
+    double periods = max_handshake_requests_;
+    if (handshake_resend_period_gain_ > 1.0)
+    {
+        periods = handshake_resend_period_gain_ *
+                (std::pow(handshake_resend_period_gain_, max_handshake_requests_) - 1.0) /
+                (handshake_resend_period_gain_ - 1.0);
+    }
+
+    return std::chrono::milliseconds(static_cast<std::int64_t>(initial_handshake_resend_period_ms_ * periods));
 }
 
 bool SecurityManager::DiscoveredParticipantInfo::check_guid_comes_from(

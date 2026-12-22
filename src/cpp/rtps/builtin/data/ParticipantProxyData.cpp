@@ -271,7 +271,7 @@ uint32_t ParticipantProxyData::get_serialized_size(
 bool ParticipantProxyData::write_to_cdr_message(
         CDRMessage_t* msg,
         bool write_encapsulation,
-        bool force_write_optional_qos)
+        bool force_write_optional_qos) const
 {
     if (write_encapsulation)
     {

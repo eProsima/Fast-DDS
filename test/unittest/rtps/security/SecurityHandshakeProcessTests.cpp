@@ -14,6 +14,9 @@
 
 #include "SecurityTests.hpp"
 
+#include <chrono>
+#include <thread>
+
 #include <rtps/builtin/data/ParticipantProxyData.hpp>
 
 TEST_F(SecurityTest, discovered_participant_begin_handshake_request_fail_and_then_ok)
@@ -43,9 +46,15 @@ TEST_F(SecurityTest, discovered_participant_begin_handshake_request_fail_and_the
 
     ASSERT_FALSE(manager_.discovered_participant(participant_data));
 
-    EXPECT_CALL(*auth_plugin_, validate_remote_identity_rvr(_, Ref(local_identity_handle_), _, _, _)).Times(0);
+    // The next announcement restarts the authentication from scratch, with a new remote identity handle
+    auto& new_remote_identity_handle = get_handle<MockIdentityHandle>();
+    EXPECT_CALL(*auth_plugin_, validate_remote_identity_rvr(_, Ref(local_identity_handle_), _, _, _)).Times(1).
+            WillOnce(DoAll(SetArgPointee<0>(&new_remote_identity_handle),
+            Return(ValidationResult_t::VALIDATION_PENDING_HANDSHAKE_REQUEST)));
+    EXPECT_CALL(*auth_plugin_, return_identity_handle(&remote_identity_handle, _)).Times(1).
+            WillRepeatedly(Return(true));
     EXPECT_CALL(*auth_plugin_, begin_handshake_request(_, _, Ref(local_identity_handle_),
-            Ref(remote_identity_handle), _, _)).Times(1).
+            Ref(new_remote_identity_handle), _, _)).Times(1).
             WillOnce(DoAll(SetArgPointee<0>(&handshake_handle),
             SetArgPointee<1>(&handshake_message), Return(ValidationResult_t::VALIDATION_PENDING_HANDSHAKE_MESSAGE)));
     EXPECT_CALL(mock::mock_of(stateless_writer_->history_), create_change(_, _, _)).Times(1).
@@ -54,7 +63,7 @@ TEST_F(SecurityTest, discovered_participant_begin_handshake_request_fail_and_the
             WillOnce(Return(true));
     EXPECT_CALL(*auth_plugin_, return_identity_handle(&local_identity_handle_, _)).Times(1).
             WillRepeatedly(Return(true));
-    EXPECT_CALL(*auth_plugin_, return_identity_handle(&remote_identity_handle, _)).Times(1).
+    EXPECT_CALL(*auth_plugin_, return_identity_handle(&new_remote_identity_handle, _)).Times(1).
             WillRepeatedly(Return(true));
     EXPECT_CALL(*auth_plugin_, return_handshake_handle(&handshake_handle, _)).Times(1).
             WillOnce(Return(true));
@@ -65,6 +74,7 @@ TEST_F(SecurityTest, discovered_participant_begin_handshake_request_fail_and_the
 
     // free handles
     return_handle(remote_identity_handle);
+    return_handle(new_remote_identity_handle);
     return_handle(handshake_handle);
 
     destroy_manager_and_change(change);
@@ -174,7 +184,7 @@ TEST_F(SecurityTest, discovered_participant_process_message_not_expecting_reques
     message.message_identity().source_guid(participant_data.guid);
     message.destination_participant_key(participant_data.guid);
     message.message_class_id("dds.sec.auth");
-    HandshakeMessageToken token;
+    HandshakeMessageToken token = handshake_token();
     message.message_data().push_back(token);
     CacheChange_t* change =
             new CacheChange_t(static_cast<uint32_t>(ParticipantGenericMessageHelper::serialized_size(message))
@@ -225,7 +235,7 @@ TEST_F(SecurityTest, discovered_participant_process_message_fail_begin_handshake
     message.message_identity().source_guid(participant_data.guid);
     message.destination_participant_key(participant_data.guid);
     message.message_class_id("dds.sec.auth");
-    HandshakeMessageToken token;
+    HandshakeMessageToken token = handshake_token();
     message.message_data().push_back(token);
     CacheChange_t* change =
             new CacheChange_t(static_cast<uint32_t>(ParticipantGenericMessageHelper::serialized_size(message))
@@ -285,7 +295,7 @@ TEST_F(SecurityTest, discovered_participant_process_message_ok_begin_handshake_r
     message.message_identity().source_guid(participant_data.guid);
     message.destination_participant_key(participant_data.guid);
     message.message_class_id("dds.sec.auth");
-    HandshakeMessageToken token;
+    HandshakeMessageToken token = handshake_token();
     message.message_data().push_back(token);
     CacheChange_t* change =
             new CacheChange_t(static_cast<uint32_t>(ParticipantGenericMessageHelper::serialized_size(message))
@@ -373,7 +383,7 @@ TEST_F(SecurityTest, discovered_participant_process_message_new_change_fail)
     message.message_identity().source_guid(participant_data.guid);
     message.destination_participant_key(participant_data.guid);
     message.message_class_id("dds.sec.auth");
-    HandshakeMessageToken token;
+    HandshakeMessageToken token = handshake_token();
     message.message_data().push_back(token);
     CacheChange_t* change =
             new CacheChange_t(static_cast<uint32_t>(ParticipantGenericMessageHelper::serialized_size(message))
@@ -438,7 +448,7 @@ TEST_F(SecurityTest, discovered_participant_process_message_add_change_fail)
     message.message_identity().source_guid(participant_data.guid);
     message.destination_participant_key(participant_data.guid);
     message.message_class_id("dds.sec.auth");
-    HandshakeMessageToken token;
+    HandshakeMessageToken token = handshake_token();
     message.message_data().push_back(token);
     CacheChange_t* change =
             new CacheChange_t(static_cast<uint32_t>(ParticipantGenericMessageHelper::serialized_size(message))
@@ -527,6 +537,71 @@ TEST_F(SecurityTest, discovered_participant_process_message_pending_handshake_re
     destroy_manager_and_change(reply_message_change);
 }
 
+// Regression test for GHSA-q598-ch9w-xg3c: while waiting for the final message, handshake requests other than the one
+// being replied, which may come from another participant announcing the same GUID, are discarded, so they cannot use
+// up the resends of the handshake.
+TEST_F(SecurityTest, discovered_participant_process_message_pending_handshake_reply_other_requests_discarded)
+{
+    EXPECT_CALL(*auth_plugin_, return_identity_handle(&local_identity_handle_, _)).Times(1).
+            WillRepeatedly(Return(true));
+    EXPECT_CALL(*auth_plugin_, return_identity_handle(&remote_identity_handle_, _)).Times(1).
+            WillRepeatedly(Return(true));
+    EXPECT_CALL(*auth_plugin_, return_handshake_handle(&handshake_handle_, _)).Times(1).
+            WillOnce(Return(true));
+
+    CacheChange_t* reply_message_change = nullptr;
+    reply_process_ok(&reply_message_change);
+
+    // Resends of the reply
+    EXPECT_CALL(mock::mock_of(stateless_writer_->history_), remove_change_and_reuse(_)).
+            WillRepeatedly(Return(reply_message_change));
+    EXPECT_CALL(mock::mock_of(stateless_writer_->history_), add_change(reply_message_change)).
+            WillRepeatedly(Return(true));
+    EXPECT_CALL(mock::mock_of(stateless_writer_->history_), remove_change(An<const SequenceNumber_t&>())).
+            WillRepeatedly(Return(true));
+
+    // The handshake must not be given up
+    EXPECT_CALL(participant_.mock_listener(), onParticipantAuthentication(_, _)).Times(0);
+
+    // As many requests as handshake messages can be sent, with another challenge than the request being replied
+    for (int i = 0; i < 10; ++i)
+    {
+        ParticipantGenericMessage message;
+        message.message_identity().source_guid(participant_data_.guid);
+        message.destination_participant_key(participant_data_.guid);
+        message.message_class_id("dds.sec.auth");
+        message.message_data().push_back(handshake_token(2));
+        CacheChange_t* change =
+                new CacheChange_t(static_cast<uint32_t>(ParticipantGenericMessageHelper::serialized_size(message))
+                        + 4 /*encapsulation*/);
+        CDRMessage_t aux_msg(0);
+        aux_msg.wraps = true;
+        aux_msg.buffer = change->serializedPayload.data;
+        aux_msg.max_size = change->serializedPayload.max_size;
+
+        // Serialize encapsulation
+        CDRMessage::addOctet(&aux_msg, 0);
+        aux_msg.msg_endian = DEFAULT_ENDIAN;
+        change->serializedPayload.encapsulation = PL_DEFAULT_ENCAPSULATION;
+        CDRMessage::addOctet(&aux_msg, DEFAULT_ENCAPSULATION);
+        CDRMessage::addUInt16(&aux_msg, 0);
+
+        ASSERT_TRUE(CDRMessage::addParticipantGenericMessage(&aux_msg, message));
+        change->serializedPayload.length = aux_msg.length;
+
+        EXPECT_CALL(mock::mock_of(stateless_reader_->history_), remove_change(change)).Times(1).
+                WillOnce(DoAll(DeleteArg<0>(), Return(true)));
+
+        stateless_reader_->history_->add_change(change);
+        stateless_reader_->listener_->on_new_cache_change_added(stateless_reader_, change);
+    }
+
+    // Wait for a resend of the reply, much less than the resends of the handshake would take by themselves
+    std::this_thread::sleep_for(std::chrono::milliseconds(300));
+
+    destroy_manager_and_change(reply_message_change);
+}
+
 TEST_F(SecurityTest, discovered_participant_process_message_pending_handshake_reply_ok_with_final_message)
 {
     initialization_ok();
@@ -548,7 +623,7 @@ TEST_F(SecurityTest, discovered_participant_process_message_pending_handshake_re
     message.message_identity().source_guid(participant_data.guid);
     message.destination_participant_key(participant_data.guid);
     message.message_class_id("dds.sec.auth");
-    HandshakeMessageToken token;
+    HandshakeMessageToken token = handshake_token();
     message.message_data().push_back(token);
     CacheChange_t* change =
             new CacheChange_t(static_cast<uint32_t>(ParticipantGenericMessageHelper::serialized_size(message))
@@ -637,7 +712,7 @@ TEST_F(SecurityTest, discovered_participant_process_message_fail_process_handsha
     message.related_message_identity().sequence_number(1);
     message.destination_participant_key(remote_participant_key);
     message.message_class_id("dds.sec.auth");
-    HandshakeMessageToken token;
+    HandshakeMessageToken token = handshake_token();
     message.message_data().push_back(token);
     CacheChange_t* change =
             new CacheChange_t(static_cast<uint32_t>(ParticipantGenericMessageHelper::serialized_size(message))
@@ -667,10 +742,9 @@ TEST_F(SecurityTest, discovered_participant_process_message_fail_process_handsha
             WillOnce(Return(true));
     EXPECT_CALL(mock::mock_of(stateless_reader_->history_), remove_change(change)).Times(1).
             WillOnce(DoAll(DeleteArg<0>(), Return(true)));
-    ParticipantAuthenticationInfo info;
-    info.status = ParticipantAuthenticationInfo::UNAUTHORIZED_PARTICIPANT;
-    info.guid = remote_participant_key;
-    EXPECT_CALL(participant_.mock_listener(), onParticipantAuthentication(_, info)).Times(1);
+    // The message may come from another participant announcing the same GUID, so it is discarded without failing
+    // the authentication
+    EXPECT_CALL(participant_.mock_listener(), onParticipantAuthentication(_, _)).Times(0);
 
     stateless_reader_->history_->add_change(change);
     stateless_reader_->listener_->on_new_cache_change_added(stateless_reader_, change);
@@ -691,7 +765,7 @@ TEST_F(SecurityTest, discovered_participant_process_message_ok_process_handshake
     message.related_message_identity().sequence_number(1);
     message.destination_participant_key(remote_participant_key);
     message.message_class_id("dds.sec.auth");
-    HandshakeMessageToken token;
+    HandshakeMessageToken token = handshake_token();
     message.message_data().push_back(token);
     CacheChange_t* change =
             new CacheChange_t(static_cast<uint32_t>(ParticipantGenericMessageHelper::serialized_size(message))
@@ -754,6 +828,64 @@ TEST_F(SecurityTest, discovered_participant_process_message_ok_process_handshake
     volatile_writer_->listener_->on_writer_change_received_by_all(volatile_writer_, &kx_change_to_add);
 }
 
+// Regression test for GHSA-q598-ch9w-xg3c: when the participant data authenticated by the handshake has the GUID of
+// another participant, the authentication fails, instead of using the data announced for the GUID, which may come from
+// another participant.
+TEST_F(SecurityTest, discovered_participant_process_message_ok_process_handshake_reply_other_guid)
+{
+    request_process_ok();
+
+    EXPECT_CALL(mock::mock_of(stateless_writer_->history_), remove_change(SequenceNumber_t{0, 1})).Times(1).
+            WillOnce(Return(true));
+
+    GUID_t remote_participant_key(participant_data_.guid);
+
+    ParticipantGenericMessage message;
+    message.message_identity().source_guid(remote_participant_key);
+    message.related_message_identity().source_guid(stateless_writer_->getGuid());
+    message.related_message_identity().sequence_number(1);
+    message.destination_participant_key(remote_participant_key);
+    message.message_class_id("dds.sec.auth");
+    message.message_data().push_back(handshake_token(1, true));
+    CacheChange_t* change =
+            new CacheChange_t(static_cast<uint32_t>(ParticipantGenericMessageHelper::serialized_size(message))
+                    + 4 /*encapsulation*/);
+    CDRMessage_t aux_msg(0);
+    aux_msg.wraps = true;
+    aux_msg.buffer = change->serializedPayload.data;
+    aux_msg.max_size = change->serializedPayload.max_size;
+
+    // Serialize encapsulation
+    CDRMessage::addOctet(&aux_msg, 0);
+    aux_msg.msg_endian = DEFAULT_ENDIAN;
+    change->serializedPayload.encapsulation = PL_DEFAULT_ENCAPSULATION;
+    CDRMessage::addOctet(&aux_msg, DEFAULT_ENCAPSULATION);
+    CDRMessage::addUInt16(&aux_msg, 0);
+
+    ASSERT_TRUE(CDRMessage::addParticipantGenericMessage(&aux_msg, message));
+    change->serializedPayload.length = aux_msg.length;
+
+    EXPECT_CALL(*auth_plugin_, process_handshake_rvr(_, _, Ref(handshake_handle_), _)).Times(1).
+            WillOnce(Return(ValidationResult_t::VALIDATION_OK));
+    EXPECT_CALL(*auth_plugin_, return_identity_handle(&local_identity_handle_, _)).Times(1).
+            WillRepeatedly(Return(true));
+    EXPECT_CALL(*auth_plugin_, return_identity_handle(&remote_identity_handle_, _)).Times(1).
+            WillRepeatedly(Return(true));
+    EXPECT_CALL(*auth_plugin_, return_handshake_handle(&handshake_handle_, _)).Times(1).
+            WillOnce(Return(true));
+    EXPECT_CALL(mock::mock_of(stateless_reader_->history_), remove_change(change)).Times(1).
+            WillOnce(DoAll(DeleteArg<0>(), Return(true)));
+    EXPECT_CALL(pdp_, notifyAboveRemoteEndpoints(_, _)).Times(0);
+
+    ParticipantAuthenticationInfo info;
+    info.status = ParticipantAuthenticationInfo::UNAUTHORIZED_PARTICIPANT;
+    info.guid = remote_participant_key;
+    EXPECT_CALL(participant_.mock_listener(), onParticipantAuthentication(_, info)).Times(1);
+
+    stateless_reader_->history_->add_change(change);
+    stateless_reader_->listener_->on_new_cache_change_added(stateless_reader_, change);
+}
+
 TEST_F(SecurityTest, discovered_participant_process_message_process_handshake_reply_new_change_fail)
 {
     request_process_ok();
@@ -769,7 +901,7 @@ TEST_F(SecurityTest, discovered_participant_process_message_process_handshake_re
     message.related_message_identity().sequence_number(1);
     message.destination_participant_key(remote_participant_key);
     message.message_class_id("dds.sec.auth");
-    HandshakeMessageToken token;
+    HandshakeMessageToken token = handshake_token();
     message.message_data().push_back(token);
     CacheChange_t* change =
             new CacheChange_t(static_cast<uint32_t>(ParticipantGenericMessageHelper::serialized_size(message))
@@ -824,7 +956,7 @@ TEST_F(SecurityTest, discovered_participant_process_message_process_handshake_re
     message.related_message_identity().sequence_number(1);
     message.destination_participant_key(remote_participant_key);
     message.message_class_id("dds.sec.auth");
-    HandshakeMessageToken token;
+    HandshakeMessageToken token = handshake_token();
     message.message_data().push_back(token);
     CacheChange_t* change =
             new CacheChange_t(static_cast<uint32_t>(ParticipantGenericMessageHelper::serialized_size(message))
@@ -904,7 +1036,7 @@ TEST_F(SecurityTest, discovered_participant_process_message_process_handshake_re
     message.related_message_identity().sequence_number(1);
     message.destination_participant_key(remote_participant_key);
     message.message_class_id("dds.sec.auth");
-    HandshakeMessageToken token;
+    HandshakeMessageToken token = handshake_token();
     message.message_data().push_back(token);
     CacheChange_t* change =
             new CacheChange_t(static_cast<uint32_t>(ParticipantGenericMessageHelper::serialized_size(message))
@@ -953,7 +1085,7 @@ TEST_F(SecurityTest, discovered_participant_process_message_bad_related_guid)
     message.related_message_identity().sequence_number(1);
     message.destination_participant_key(remote_participant_key);
     message.message_class_id("dds.sec.auth");
-    HandshakeMessageToken token;
+    HandshakeMessageToken token = handshake_token();
     message.message_data().push_back(token);
     CacheChange_t* change =
             new CacheChange_t(static_cast<uint32_t>(ParticipantGenericMessageHelper::serialized_size(message))
@@ -1000,7 +1132,7 @@ TEST_F(SecurityTest, discovered_participant_process_message_bad_related_sequence
     message.related_message_identity().sequence_number(10);
     message.destination_participant_key(remote_participant_key);
     message.message_class_id("dds.sec.auth");
-    HandshakeMessageToken token;
+    HandshakeMessageToken token = handshake_token();
     message.message_data().push_back(token);
     CacheChange_t* change =
             new CacheChange_t(static_cast<uint32_t>(ParticipantGenericMessageHelper::serialized_size(message))
@@ -1047,7 +1179,7 @@ TEST_F(SecurityTest, discovered_participant_process_message_fail_process_handsha
     message.related_message_identity().sequence_number(1);
     message.destination_participant_key(remote_participant_key);
     message.message_class_id("dds.sec.auth");
-    HandshakeMessageToken token;
+    HandshakeMessageToken token = handshake_token();
     message.message_data().push_back(token);
     CacheChange_t* change =
             new CacheChange_t(static_cast<uint32_t>(ParticipantGenericMessageHelper::serialized_size(message))
@@ -1077,10 +1209,9 @@ TEST_F(SecurityTest, discovered_participant_process_message_fail_process_handsha
             WillOnce(Return(true));
     EXPECT_CALL(mock::mock_of(stateless_reader_->history_), remove_change(change)).Times(1).
             WillOnce(DoAll(DeleteArg<0>(), Return(true)));
-    ParticipantAuthenticationInfo info;
-    info.status = ParticipantAuthenticationInfo::UNAUTHORIZED_PARTICIPANT;
-    info.guid = remote_participant_key;
-    EXPECT_CALL(participant_.mock_listener(), onParticipantAuthentication(_, info)).Times(1);
+    // The message may come from another participant announcing the same GUID, so it is discarded without failing
+    // the authentication
+    EXPECT_CALL(participant_.mock_listener(), onParticipantAuthentication(_, _)).Times(0);
 
     stateless_reader_->history_->add_change(change);
     stateless_reader_->listener_->on_new_cache_change_added(stateless_reader_, change);
@@ -1101,7 +1232,7 @@ TEST_F(SecurityTest, discovered_participant_process_message_ok_process_handshake
     message.related_message_identity().sequence_number(1);
     message.destination_participant_key(remote_participant_key);
     message.message_class_id("dds.sec.auth");
-    HandshakeMessageToken token;
+    HandshakeMessageToken token = handshake_token();
     message.message_data().push_back(token);
     CacheChange_t* change =
             new CacheChange_t(static_cast<uint32_t>(ParticipantGenericMessageHelper::serialized_size(message))

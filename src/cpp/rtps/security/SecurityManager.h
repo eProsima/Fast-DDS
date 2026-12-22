@@ -381,6 +381,12 @@ private:
         void parse_from_property_policy(
                 const PropertyPolicy& properties);
 
+        /**
+         * @brief Time from the first send of a handshake message until it is given up, after all its resends.
+         * @return Maximum duration of a handshake.
+         */
+        std::chrono::milliseconds max_handshake_duration() const;
+
         // Maximum number of handshake requests to be sent
         // Must be greater than 0
         int32_t max_handshake_requests_;
@@ -391,6 +397,21 @@ private:
         // The initial period is multiplied by this value each time a resend is performed
         // Must be greater than 1
         double handshake_resend_period_gain_;
+    };
+
+    /**
+     * Participant data announced, through the plain SPDP, for the GUID of a participant that is not authenticated yet.
+     * As the plain SPDP is not protected, different participants may announce the same GUID, so there may be several
+     * of them for a GUID, and only the authentication tells which one is the actual participant.
+     */
+    struct UnauthenticatedAnnouncement
+    {
+        //! Announced participant data
+        std::unique_ptr<ParticipantProxyData> data;
+        //! Serialized announced data, to identify repeated announcements
+        std::vector<octet> serialized_data;
+        //! When the announcement is discarded, unless announced again
+        std::chrono::steady_clock::time_point expiration;
     };
 
     class DiscoveredParticipantInfo
@@ -421,6 +442,11 @@ private:
                 , expected_sequence_number_(auth.expected_sequence_number_)
                 , change_sequence_number_(std::move(auth.change_sequence_number_))
                 , event_(std::move(auth.event_))
+                , unauthenticated_announcements_(std::move(auth.unauthenticated_announcements_))
+                , next_announcement_to_target_(auth.next_announcement_to_target_)
+                , targeted_metatraffic_locators_(std::move(auth.targeted_metatraffic_locators_))
+                , request_participant_data_(std::move(auth.request_participant_data_))
+                , request_challenge_(std::move(auth.request_challenge_))
             {
                 auth.identity_handle_ = nullptr;
                 auth.handshake_handle_ = nullptr;
@@ -442,6 +468,21 @@ private:
             SequenceNumber_t change_sequence_number_;
 
             EventUniquePtr event_;
+
+            //! Data announced for the GUID while it is not authenticated. Handshake messages are sent to each in turn.
+            std::vector<UnauthenticatedAnnouncement> unauthenticated_announcements_;
+
+            //! Index of the announcement the next handshake message is sent to
+            std::size_t next_announcement_to_target_ = 0;
+
+            //! Locators of the announcement the last handshake message was sent to
+            RemoteLocatorList targeted_metatraffic_locators_;
+
+            //! Participant data (c.pdata) of the handshake request being replied, authenticated by the final message
+            std::vector<uint8_t> request_participant_data_;
+
+            //! Challenge (challenge1) of the handshake request being replied, to tell it from other requests
+            std::vector<uint8_t> request_challenge_;
 
         private:
 
@@ -535,6 +576,31 @@ private:
         {
             std::lock_guard<std::mutex> g(mtx_);
             return participant_data_;
+        }
+
+        /**
+         * Copies the stored participant data. Use it instead of participant_data() when the authentication info is
+         * not owned, as the stored data may be updated meanwhile.
+         *
+         * @return Copy of the stored participant data.
+         */
+        std::unique_ptr<ParticipantProxyData> copy_participant_data() const
+        {
+            std::lock_guard<std::mutex> g(mtx_);
+            return std::unique_ptr<ParticipantProxyData>(new ParticipantProxyData(participant_data_));
+        }
+
+        /**
+         * Replaces the stored participant data.
+         *
+         * @pre The caller owns the authentication info, as other threads may be using the stored data otherwise.
+         * @param participant_data New participant data.
+         */
+        void update_participant_data(
+                const ParticipantProxyData& participant_data)
+        {
+            std::lock_guard<std::mutex> g(mtx_);
+            participant_data_.copy(participant_data);
         }
 
         bool check_guid_comes_from(
@@ -670,6 +736,67 @@ private:
             SecurityException& exception);
 
     /**
+     * Stores the data announced for the GUID of a participant that is not authenticated yet. A repeated announcement
+     * only renews its expiration. When the maximum number of announcements is reached, a random one is replaced, so
+     * the announcements of the actual participant cannot be displaced deterministically.
+     *
+     * @param remote_participant_info Authentication info of the participant, owned by the caller.
+     * @param participant_data Data announced for the GUID.
+     */
+    void store_unauthenticated_announcement(
+            DiscoveredParticipantInfo::AuthUniquePtr& remote_participant_info,
+            const ParticipantProxyData& participant_data) const;
+
+    /**
+     * Removes the unauthenticated announcements that have expired, always keeping the latest one.
+     *
+     * @param remote_participant_info Authentication info of the participant, owned by the caller.
+     */
+    void remove_expired_unauthenticated_announcements(
+            DiscoveredParticipantInfo::AuthUniquePtr& remote_participant_info) const;
+
+    /**
+     * Points the handshake messages for a participant that is not authenticated yet to the locators of its next
+     * unauthenticated announcement, so each handshake message is sent to the next one in turn.
+     *
+     * @pre SecurityManager mutex shouldn't have been taken with exclusive ownership.
+     * @param remote_participant_info Authentication info of the participant, owned by the caller.
+     */
+    void target_next_unauthenticated_announcement(
+            DiscoveredParticipantInfo::AuthUniquePtr& remote_participant_info);
+
+    /**
+     * Once a participant is authenticated, replaces its stored data with the participant data it authenticated,
+     * discarding its unauthenticated announcements, and points its handshake endpoints to the authenticated locators.
+     * Nothing announced through the plain SPDP is kept, as it may come from another participant.
+     *
+     * @pre The caller owns the authentication info, and SecurityManager mutex shouldn't have been taken.
+     * @param participant_data Stored data of the participant, replaced by the authenticated one.
+     * @param remote_participant_info Authentication info of the participant.
+     * @param authenticated_participant_data Participant data (c.pdata) authenticated by the handshake.
+     * @return Whether the authenticated participant data is usable: it can be read, it has the GUID of the
+     * participant, it has metatraffic locators and its security info matches the local one. If not, nothing changes.
+     */
+    bool apply_authenticated_participant_data(
+            const ParticipantProxyData& participant_data,
+            DiscoveredParticipantInfo::AuthUniquePtr& remote_participant_info,
+            const std::vector<uint8_t>& authenticated_participant_data);
+
+    /**
+     * Restarts the authentication of a participant from scratch: discards the previous handshake, resets the resend
+     * counter and period, and validates the remote identity again, with a new identity handle. The status is set
+     * according to the role of the local participant in the handshake, or to AUTHENTICATION_FAILED if the remote
+     * identity cannot be validated.
+     *
+     * @pre The caller owns the authentication info, and SecurityManager mutex shouldn't have been taken.
+     * @param participant_data Data of the participant to use for the next handshake.
+     * @param remote_participant_info Authentication info of the participant.
+     */
+    void restart_authentication(
+            const ParticipantProxyData& participant_data,
+            DiscoveredParticipantInfo::AuthUniquePtr& remote_participant_info);
+
+    /**
      * Revokes the identity or permissions of a remote participant.
      *
      * @param remote_guid The GUID of the participant to revoke.
@@ -769,6 +896,17 @@ private:
      * @param participant_data ParticipantProxyData& remote participant proxy
      */
     void match_builtin_endpoints(
+            const ParticipantProxyData& participant_data);
+
+    /**
+     * Match the builtin writer of handshake messages with the reader of a remote participant, so the handshake
+     * messages are sent to the locators in the given data. Unlike match_builtin_endpoints, it does not take the mutex
+     * of the reader of handshake messages, which is held while processing them.
+     *
+     * @pre SecurityManager mutex shouldn't have been taken with exclusive ownership.
+     * @param participant_data Data of the remote participant.
+     */
+    void match_stateless_message_reader(
             const ParticipantProxyData& participant_data);
 
     /**
@@ -890,7 +1028,7 @@ private:
             const ParticipantProxyData& participant_data);
 
     void resend_handshake_message_token(
-            const GUID_t& remote_participant_key) const;
+            const GUID_t& remote_participant_key);
 
     /**
      * Determines de action to do when validation process fails

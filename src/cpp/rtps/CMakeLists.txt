@@ -865,6 +865,7 @@ if(SECURITY)
         rtps::basic
         rtps::common
         rtps::edp
+        rtps::external-locators
         rtps::history
         rtps::participant-impl
         rtps::pdp

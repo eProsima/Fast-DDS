@@ -139,7 +139,7 @@ void SecurityTest::reply_process_ok(
     message.message_identity().source_guid(participant_data_.guid);
     message.destination_participant_key(participant_data_.guid);
     message.message_class_id("dds.sec.auth");
-    HandshakeMessageToken token;
+    HandshakeMessageToken token = handshake_token();
     message.message_data().push_back(token);
     CacheChange_t* change =
             new CacheChange_t(static_cast<uint32_t>(ParticipantGenericMessageHelper::serialized_size(message))
@@ -204,7 +204,7 @@ void SecurityTest::final_message_process_ok(
     message.related_message_identity().sequence_number(1);
     message.destination_participant_key(remote_participant_key);
     message.message_class_id("dds.sec.auth");
-    HandshakeMessageToken token;
+    HandshakeMessageToken token = handshake_token();
     message.message_data().push_back(token);
     CacheChange_t* change =
             new CacheChange_t(static_cast<uint32_t>(ParticipantGenericMessageHelper::serialized_size(message))
