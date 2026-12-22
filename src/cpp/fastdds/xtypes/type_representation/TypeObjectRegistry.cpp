@@ -2661,11 +2661,35 @@ ReturnCode_t TypeObjectRegistry::set_annotation_parameter_value(
             break;
         case TK_ENUM:
         {
-            DynamicTypeMember::_ref_type member;
-            dynamic_type->get_member_by_index(member, 0);
+            // DynamicTypes refer to enumeration values by the literal name. By default, the literal annotated with
+            // @default_literal is used, or the first literal when no literal is annotated.
+            auto enum_type {traits<DynamicType>::narrow<DynamicTypeImpl>(dynamic_type)};
+            if (!enum_type)
+            {
+                return RETCODE_BAD_PARAMETER;
+            }
+            const auto& literals {enum_type->get_all_members_by_index()};
+            const std::string literal_name {!value.empty() ? value : enum_type->default_literal().to_string()};
+            auto literal {literals.begin()};
+            if (!literal_name.empty())
+            {
+                literal = std::find_if(literals.begin(), literals.end(),
+                                [&literal_name](const traits<DynamicTypeMemberImpl>::ref_type& member)
+                                {
+                                    return 0 == member->get_name().compare(literal_name);
+                                });
+            }
+            if (literals.end() == literal)
+            {
+                EPROSIMA_LOG_ERROR(XTYPES_TYPE_REPRESENTATION,
+                        "Annotation parameter value " << value << " is not a literal of the enumeration");
+                return RETCODE_BAD_PARAMETER;
+            }
+            const MemberDescriptorImpl& literal_descriptor {(*literal)->get_descriptor()};
             param_value = TypeObjectUtils::build_annotation_parameter_value_enum(
-                static_cast<int32_t>(!value.empty() ?
-                std::stol(value) : member->get_id()));
+                literal_descriptor.literal_value().empty() ?
+                static_cast<std::int32_t>(literal_descriptor.index()) :
+                static_cast<std::int32_t>(std::stol(literal_descriptor.literal_value())));
             break;
         }
         case TK_STRING8:

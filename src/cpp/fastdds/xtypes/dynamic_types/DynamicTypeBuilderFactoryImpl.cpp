@@ -521,7 +521,7 @@ traits<DynamicTypeBuilder>::ref_type DynamicTypeBuilderFactoryImpl::create_annot
         }
         member_descriptor->type(type);
         member_descriptor->name(parameter.name());
-        member_descriptor->default_value(get_annotation_parameter_value(parameter.default_value()));
+        member_descriptor->default_value(get_annotation_parameter_value(parameter.default_value(), type));
         if (RETCODE_OK != ret_val->add_member(member_descriptor))
         {
             EPROSIMA_LOG_ERROR(DYN_TYPES, "Error adding annotation parameter " + member_descriptor->name().to_string());
@@ -561,7 +561,7 @@ traits<DynamicTypeBuilder>::ref_type DynamicTypeBuilderFactoryImpl::create_annot
             break;
         }
         member_descriptor->type(type);
-        member_descriptor->default_value(get_annotation_parameter_value(parameter.default_value()));
+        member_descriptor->default_value(get_annotation_parameter_value(parameter.default_value(), type));
         if (RETCODE_OK != ret_val->add_member(member_descriptor))
         {
             EPROSIMA_LOG_ERROR(DYN_TYPES, "Error adding annotation parameter " + member_descriptor->name().to_string());
@@ -1314,6 +1314,12 @@ traits<DynamicTypeBuilder>::ref_type DynamicTypeBuilderFactoryImpl::create_bitma
 traits<DynamicType>::ref_type DynamicTypeBuilderFactoryImpl::base_type_from_type_identifier(
         const xtypes::TypeIdentifier& type_identifier)
 {
+    // The builder is null when the TypeIdentifier references a type that cannot be built.
+    auto build_type = [](const traits<DynamicTypeBuilder>::ref_type& builder) -> traits<DynamicType>::ref_type
+            {
+                return builder ? builder->build() : nullptr;
+            };
+
     traits<DynamicType>::ref_type ret_val;
     switch (type_identifier._d())
     {
@@ -1381,15 +1387,23 @@ traits<DynamicType>::ref_type DynamicTypeBuilderFactoryImpl::base_type_from_type
         {
             traits<DynamicType>::ref_type element_type = base_type_from_type_identifier(
                 *type_identifier.seq_sdefn().element_identifier());
-            ret_val = create_sequence_type(element_type, type_identifier.seq_sdefn().bound() != xtypes::INVALID_LBOUND ?
-                            type_identifier.seq_sdefn().bound() : static_cast<uint32_t>(LENGTH_UNLIMITED))->build();
+            if (element_type)
+            {
+                ret_val = build_type(create_sequence_type(element_type,
+                                type_identifier.seq_sdefn().bound() != xtypes::INVALID_LBOUND ?
+                                type_identifier.seq_sdefn().bound() :
+                                static_cast<std::uint32_t>(LENGTH_UNLIMITED)));
+            }
             break;
         }
         case xtypes::TI_PLAIN_SEQUENCE_LARGE:
         {
             traits<DynamicType>::ref_type element_type = base_type_from_type_identifier(
                 *type_identifier.seq_ldefn().element_identifier());
-            ret_val = create_sequence_type(element_type, type_identifier.seq_ldefn().bound())->build();
+            if (element_type)
+            {
+                ret_val = build_type(create_sequence_type(element_type, type_identifier.seq_ldefn().bound()));
+            }
             break;
         }
         case xtypes::TI_PLAIN_ARRAY_SMALL:
@@ -1401,14 +1415,20 @@ traits<DynamicType>::ref_type DynamicTypeBuilderFactoryImpl::base_type_from_type
             }
             traits<DynamicType>::ref_type element_type = base_type_from_type_identifier(
                 *type_identifier.array_sdefn().element_identifier());
-            ret_val = create_array_type(element_type, array_bound_seq)->build();
+            if (element_type)
+            {
+                ret_val = build_type(create_array_type(element_type, array_bound_seq));
+            }
             break;
         }
         case xtypes::TI_PLAIN_ARRAY_LARGE:
         {
             traits<DynamicType>::ref_type element_type = base_type_from_type_identifier(
                 *type_identifier.array_ldefn().element_identifier());
-            ret_val = create_array_type(element_type, type_identifier.array_ldefn().array_bound_seq())->build();
+            if (element_type)
+            {
+                ret_val = build_type(create_array_type(element_type, type_identifier.array_ldefn().array_bound_seq()));
+            }
             break;
         }
         case xtypes::TI_PLAIN_MAP_SMALL:
@@ -1417,9 +1437,13 @@ traits<DynamicType>::ref_type DynamicTypeBuilderFactoryImpl::base_type_from_type
                 *type_identifier.map_sdefn().element_identifier());
             traits<DynamicType>::ref_type key_type = base_type_from_type_identifier(
                 *type_identifier.map_sdefn().key_identifier());
-            ret_val = create_map_type(key_type, element_type,
-                            type_identifier.map_sdefn().bound() != xtypes::INVALID_LBOUND ?
-                            type_identifier.map_sdefn().bound() : static_cast<uint32_t>(LENGTH_UNLIMITED))->build();
+            if (element_type && key_type)
+            {
+                ret_val = build_type(create_map_type(key_type, element_type,
+                                type_identifier.map_sdefn().bound() != xtypes::INVALID_LBOUND ?
+                                type_identifier.map_sdefn().bound() :
+                                static_cast<std::uint32_t>(LENGTH_UNLIMITED)));
+            }
             break;
         }
         case xtypes::TI_PLAIN_MAP_LARGE:
@@ -1428,7 +1452,10 @@ traits<DynamicType>::ref_type DynamicTypeBuilderFactoryImpl::base_type_from_type
                 *type_identifier.map_ldefn().element_identifier());
             traits<DynamicType>::ref_type key_type = base_type_from_type_identifier(
                 *type_identifier.map_ldefn().key_identifier());
-            ret_val = create_map_type(key_type, element_type, type_identifier.map_ldefn().bound())->build();
+            if (element_type && key_type)
+            {
+                ret_val = build_type(create_map_type(key_type, element_type, type_identifier.map_ldefn().bound()));
+            }
             break;
         }
         case xtypes::EK_COMPLETE:
@@ -1444,7 +1471,7 @@ traits<DynamicType>::ref_type DynamicTypeBuilderFactoryImpl::base_type_from_type
             }
             else
             {
-                ret_val = create_type_w_type_object(base_type_object)->build();
+                ret_val = build_type(create_type_w_type_object(base_type_object));
             }
             break;
         }
@@ -1474,8 +1501,16 @@ bool DynamicTypeBuilderFactoryImpl::apply_custom_annotations(
                 ret_val.reset();
                 break;
             }
+            traits<DynamicTypeBuilder>::ref_type annotation_builder {create_type_w_type_object(annotation_type_object)};
+            traits<DynamicType>::ref_type annotation_type {annotation_builder ? annotation_builder->build() : nullptr};
+            if (!annotation_type)
+            {
+                EPROSIMA_LOG_ERROR(DYN_TYPES, "Error creating DynamicType of applied annotation");
+                ret_val.reset();
+                break;
+            }
             traits<AnnotationDescriptor>::ref_type annotation_descriptor {traits<AnnotationDescriptor>::make_shared()};
-            annotation_descriptor->type(create_type_w_type_object(annotation_type_object)->build());
+            annotation_descriptor->type(annotation_type);
             if (annotation.param_seq().has_value())
             {
                 for (const xtypes::AppliedAnnotationParameter& parameter : annotation.param_seq().value())
@@ -1496,7 +1531,15 @@ bool DynamicTypeBuilderFactoryImpl::apply_custom_annotations(
                             }
                         }
                     }
-                    annotation_descriptor->set_value(paramname, get_annotation_parameter_value(parameter.value()));
+                    traits<DynamicType>::ref_type parameter_type;
+                    traits<DynamicTypeMember>::ref_type parameter_member;
+                    if (RETCODE_OK == annotation_type->get_member_by_name(parameter_member, paramname))
+                    {
+                        parameter_type = traits<DynamicTypeMember>::narrow<DynamicTypeMemberImpl>(
+                            parameter_member)->get_descriptor().type();
+                    }
+                    annotation_descriptor->set_value(paramname,
+                            get_annotation_parameter_value(parameter.value(), parameter_type));
                 }
             }
             if (member_id != MEMBER_ID_INVALID &&
@@ -1563,7 +1606,8 @@ void DynamicTypeBuilderFactoryImpl::apply_try_construct_flag(
 }
 
 std::string DynamicTypeBuilderFactoryImpl::get_annotation_parameter_value(
-        const xtypes::AnnotationParameterValue& value)
+        const xtypes::AnnotationParameterValue& value,
+        const traits<DynamicType>::ref_type& type)
 {
     std::string ret_val;
     switch (value._d())
@@ -1615,6 +1659,19 @@ std::string DynamicTypeBuilderFactoryImpl::get_annotation_parameter_value(
             break;
         case xtypes::TK_ENUM:
             ret_val = std::to_string(value.enumerated_value());
+            // DynamicTypes refer to enumeration values by the literal name.
+            if (type && TK_ENUM == type->get_kind())
+            {
+                auto enum_type {traits<DynamicType>::narrow<DynamicTypeImpl>(type)};
+                for (const auto& literal : enum_type->get_all_members_by_index())
+                {
+                    if (literal->get_descriptor().literal_value() == ret_val)
+                    {
+                        ret_val = literal->get_name().to_string();
+                        break;
+                    }
+                }
+            }
             break;
         case xtypes::TK_STRING8:
             ret_val = value.string8_value().to_string();
