@@ -827,7 +827,7 @@ DeliveryRetCode StatelessWriter::deliver_sample_nts(
     }
     catch (const std::exception& e)
     {
-        EPROSIMA_LOG_ERROR(RTPS_WRITER, "Error sending message: " << e.what());
+        logError(RTPS_WRITER, "Error sending message: " << e.what());
         ret_code = DeliveryRetCode::NOT_DELIVERED;
     }
 

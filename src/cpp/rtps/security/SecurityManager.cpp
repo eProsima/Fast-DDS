@@ -494,7 +494,7 @@ bool SecurityManager::init(
     }
     catch (const std::exception& e)
     {
-        EPROSIMA_LOG_ERROR(SECURITY, "Error while configuring security plugin. (" << e.what() << ").");
+        logError(SECURITY, "Error while configuring security plugin. (" << e.what() << ").");
         cancel_init();
         return false;
     }

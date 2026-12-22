@@ -20,14 +20,8 @@
  */
 
 
-<<<<<<< HEAD
 #include <fastcdr/FastBuffer.h>
 #include <fastcdr/Cdr.h>
-=======
-#include <algorithm>
-#include <cstring>
-#include <mutex>
->>>>>>> 092b5ec (Extend try-catch with std::exception (#6671))
 
 #include "ContentFilterTestTypePubSubTypes.h"
 
@@ -230,6 +224,10 @@ bool ContentFilterTestTypePubSubType::serialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     // Get the serialized length
     payload->length = static_cast<uint32_t>(ser.getSerializedDataLength());
@@ -262,15 +260,12 @@ bool ContentFilterTestTypePubSubType::deserialize(
     {
         return false;
     }
-<<<<<<< HEAD
-
-    return true;
-=======
     catch (const std::exception& /*exception*/)
     {
-        return 0;
+        return false;
     }
->>>>>>> 092b5ec (Extend try-catch with std::exception (#6671))
+
+    return true;
 }
 
 std::function<uint32_t()> ContentFilterTestTypePubSubType::getSerializedSizeProvider(

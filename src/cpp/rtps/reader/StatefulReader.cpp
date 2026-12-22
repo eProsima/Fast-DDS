@@ -1454,7 +1454,7 @@ void StatefulReader::send_acknack(
     }
     catch (const std::exception& e)
     {
-        EPROSIMA_LOG_ERROR(RTPS_READER, "Error sending message: " << e.what());
+        logError(RTPS_READER, "Error sending message: " << e.what());
     }
 }
 

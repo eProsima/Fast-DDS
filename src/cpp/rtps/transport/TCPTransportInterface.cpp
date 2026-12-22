@@ -379,7 +379,7 @@ uint16_t TCPTransportInterface::create_acceptor_socket(
     catch (const std::exception& e)
     {
         (void)e;
-        EPROSIMA_LOG_ERROR(RTCP, "TCPTransport Error binding at port: (" << IPLocator::getPhysicalPort(
+        logError(RTCP, "TCPTransport Error binding at port: (" << IPLocator::getPhysicalPort(
                     locator) << ")" << " with msg: " << e.what());
         return false;
     }

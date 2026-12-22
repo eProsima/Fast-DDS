@@ -1111,12 +1111,8 @@ inline bool QosPoliciesSerializer<xtypes::TypeInformation>::read_content_from_cd
     }
     catch (const std::exception&)
     {
-<<<<<<< HEAD
         logWarning(QOS_POLICIES_SERIALIZER,
                 "PID_TYPE_INFORMATION rejected: wire-controlled sequence count would exhaust memory.");
-=======
-        EPROSIMA_LOG_WARNING(QOS_POLICIES_SERIALIZER, "PID_TYPE_INFORMATION rejected: deserialization failed.");
->>>>>>> 092b5ec (Extend try-catch with std::exception (#6671))
         qos_policy.assigned(false);
     }
 

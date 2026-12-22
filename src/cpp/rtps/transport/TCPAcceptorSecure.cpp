@@ -160,7 +160,7 @@ void TCPAcceptorSecure::accept(
     }
     catch (const std::exception& e)
     {
-        EPROSIMA_LOG_ERROR(RTCP_TLS, "Exception accepting: " << e.what());
+        logError(RTCP_TLS, "Exception accepting: " << e.what());
     }
 }
 

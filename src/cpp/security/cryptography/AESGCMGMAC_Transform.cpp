@@ -154,7 +154,7 @@ bool AESGCMGMAC_Transform::encode_serialized_payload(
     }
     catch (const std::exception&)
     {
-        EPROSIMA_LOG_ERROR(SECURITY_CRYPTO, "Error trying to serialize SecureDataHeader");
+        logError(SECURITY_CRYPTO, "Error trying to serialize SecureDataHeader");
         return false;
     }
 
@@ -176,7 +176,7 @@ bool AESGCMGMAC_Transform::encode_serialized_payload(
     }
     catch (const std::exception&)
     {
-        EPROSIMA_LOG_ERROR(SECURITY_CRYPTO, "Error trying to serialize SecureDataBody");
+        logError(SECURITY_CRYPTO, "Error trying to serialize SecureDataBody");
         return false;
     }
 
@@ -196,7 +196,7 @@ bool AESGCMGMAC_Transform::encode_serialized_payload(
     }
     catch (const std::exception&)
     {
-        EPROSIMA_LOG_ERROR(SECURITY_CRYPTO, "Error trying to serialize SecureDataTag");
+        logError(SECURITY_CRYPTO, "Error trying to serialize SecureDataTag");
         return false;
     }
 
@@ -296,7 +296,7 @@ bool AESGCMGMAC_Transform::encode_datawriter_submessage(
     }
     catch (const std::exception&)
     {
-        EPROSIMA_LOG_ERROR(SECURITY_CRYPTO, "Error trying to serialize SecureDataHeader");
+        logError(SECURITY_CRYPTO, "Error trying to serialize SecureDataHeader");
         return false;
     }
 
@@ -319,7 +319,7 @@ bool AESGCMGMAC_Transform::encode_datawriter_submessage(
     }
     catch (const std::exception&)
     {
-        EPROSIMA_LOG_ERROR(SECURITY_CRYPTO, "Error trying to serialize SecureDataBody");
+        logError(SECURITY_CRYPTO, "Error trying to serialize SecureDataBody");
         return false;
     }
 
@@ -353,7 +353,7 @@ bool AESGCMGMAC_Transform::encode_datawriter_submessage(
     }
     catch (const std::exception&)
     {
-        EPROSIMA_LOG_ERROR(SECURITY_CRYPTO, "Error trying to serialize SecureDataTag");
+        logError(SECURITY_CRYPTO, "Error trying to serialize SecureDataTag");
         return false;
     }
 
@@ -451,7 +451,7 @@ bool AESGCMGMAC_Transform::encode_datareader_submessage(
     }
     catch (const std::exception&)
     {
-        EPROSIMA_LOG_ERROR(SECURITY_CRYPTO, "Error trying to serialize SecureDataHeader");
+        logError(SECURITY_CRYPTO, "Error trying to serialize SecureDataHeader");
         return false;
     }
 
@@ -475,7 +475,7 @@ bool AESGCMGMAC_Transform::encode_datareader_submessage(
     }
     catch (const std::exception&)
     {
-        EPROSIMA_LOG_ERROR(SECURITY_CRYPTO, "Error trying to serialize SecureDataBody");
+        logError(SECURITY_CRYPTO, "Error trying to serialize SecureDataBody");
         return false;
     }
 
@@ -510,7 +510,7 @@ bool AESGCMGMAC_Transform::encode_datareader_submessage(
     }
     catch (const std::exception&)
     {
-        EPROSIMA_LOG_ERROR(SECURITY_CRYPTO, "Error trying to serialize SecureDataTag");
+        logError(SECURITY_CRYPTO, "Error trying to serialize SecureDataTag");
         return false;
     }
 
@@ -607,7 +607,7 @@ bool AESGCMGMAC_Transform::encode_rtps_message(
     }
     catch (const std::exception&)
     {
-        EPROSIMA_LOG_ERROR(SECURITY_CRYPTO, "Error trying to serialize SecureDataHeader");
+        logError(SECURITY_CRYPTO, "Error trying to serialize SecureDataHeader");
         return false;
     }
 
@@ -631,7 +631,7 @@ bool AESGCMGMAC_Transform::encode_rtps_message(
     }
     catch (const std::exception&)
     {
-        EPROSIMA_LOG_ERROR(SECURITY_CRYPTO, "Error trying to serialize SecureDataBody");
+        logError(SECURITY_CRYPTO, "Error trying to serialize SecureDataBody");
         return false;
     }
 
@@ -665,7 +665,7 @@ bool AESGCMGMAC_Transform::encode_rtps_message(
     }
     catch (const std::exception&)
     {
-        EPROSIMA_LOG_ERROR(SECURITY_CRYPTO, "Error trying to serialize SecureDataTag");
+        logError(SECURITY_CRYPTO, "Error trying to serialize SecureDataTag");
         return false;
     }
 
@@ -759,7 +759,7 @@ bool AESGCMGMAC_Transform::decode_rtps_message(
     }
     catch (const std::exception&)
     {
-        EPROSIMA_LOG_ERROR(SECURITY_CRYPTO, "Error trying to deserialize SecureDataHeader");
+        logError(SECURITY_CRYPTO, "Error trying to deserialize SecureDataHeader");
         return false;
     }
 
@@ -800,7 +800,7 @@ bool AESGCMGMAC_Transform::decode_rtps_message(
     }
     catch (const std::exception&)
     {
-        EPROSIMA_LOG_ERROR(SECURITY_CRYPTO, "Error trying to deserialize SecureDataBody header");
+        logError(SECURITY_CRYPTO, "Error trying to deserialize SecureDataBody header");
         return false;
     }
 
@@ -894,7 +894,7 @@ bool AESGCMGMAC_Transform::decode_rtps_message(
     }
     catch (const std::exception&)
     {
-        EPROSIMA_LOG_ERROR(SECURITY_CRYPTO, "Error trying to deserialize SecureDataTag length");
+        logError(SECURITY_CRYPTO, "Error trying to deserialize SecureDataTag length");
         return false;
     }
 
@@ -988,7 +988,7 @@ bool AESGCMGMAC_Transform::preprocess_secure_submsg(
     }
     catch (const std::exception&)
     {
-        EPROSIMA_LOG_ERROR(SECURITY_CRYPTO, "Error trying to deserialize SecureDataHeader");
+        logError(SECURITY_CRYPTO, "Error trying to deserialize SecureDataHeader");
         return false;
     }
 
@@ -1187,7 +1187,7 @@ bool AESGCMGMAC_Transform::decode_datawriter_submessage(
     }
     catch (const std::exception&)
     {
-        EPROSIMA_LOG_ERROR(SECURITY_CRYPTO, "Error trying to deserialize SecureDataHeader");
+        logError(SECURITY_CRYPTO, "Error trying to deserialize SecureDataHeader");
         return false;
     }
 
@@ -1225,7 +1225,7 @@ bool AESGCMGMAC_Transform::decode_datawriter_submessage(
     }
     catch (const std::exception&)
     {
-        EPROSIMA_LOG_ERROR(SECURITY_CRYPTO, "Error trying to deserialize SecureDataBody header");
+        logError(SECURITY_CRYPTO, "Error trying to deserialize SecureDataBody header");
         return false;
     }
 
@@ -1284,7 +1284,7 @@ bool AESGCMGMAC_Transform::decode_datawriter_submessage(
     }
     catch (const std::exception&)
     {
-        EPROSIMA_LOG_ERROR(SECURITY_CRYPTO, "Error trying to deserialize SecureDataTag length");
+        logError(SECURITY_CRYPTO, "Error trying to deserialize SecureDataTag length");
         return false;
     }
 
@@ -1383,7 +1383,7 @@ bool AESGCMGMAC_Transform::decode_datareader_submessage(
     }
     catch (const std::exception&)
     {
-        EPROSIMA_LOG_ERROR(SECURITY_CRYPTO, "Error trying to deserialize SecureDataHeader");
+        logError(SECURITY_CRYPTO, "Error trying to deserialize SecureDataHeader");
         return false;
     }
 
@@ -1421,7 +1421,7 @@ bool AESGCMGMAC_Transform::decode_datareader_submessage(
     }
     catch (const std::exception&)
     {
-        EPROSIMA_LOG_ERROR(SECURITY_CRYPTO, "Error trying to deserialize SecureDataBody header");
+        logError(SECURITY_CRYPTO, "Error trying to deserialize SecureDataBody header");
         return false;
     }
 
@@ -1480,7 +1480,7 @@ bool AESGCMGMAC_Transform::decode_datareader_submessage(
     }
     catch (const std::exception&)
     {
-        EPROSIMA_LOG_ERROR(SECURITY_CRYPTO, "Error trying to deserialize SecureDataTag length");
+        logError(SECURITY_CRYPTO, "Error trying to deserialize SecureDataTag length");
         return false;
     }
 
@@ -1553,7 +1553,7 @@ bool AESGCMGMAC_Transform::decode_serialized_payload(
     }
     catch (const std::exception&)
     {
-        EPROSIMA_LOG_ERROR(SECURITY_CRYPTO, "Error trying to deserialize SecureDataHeader");
+        logError(SECURITY_CRYPTO, "Error trying to deserialize SecureDataHeader");
         return false;
     }
 
@@ -1605,7 +1605,7 @@ bool AESGCMGMAC_Transform::decode_serialized_payload(
     }
     catch (const std::exception&)
     {
-        EPROSIMA_LOG_ERROR(SECURITY_CRYPTO, "Error trying to deserialize SecureDataBody header");
+        logError(SECURITY_CRYPTO, "Error trying to deserialize SecureDataBody header");
         return false;
     }
 
@@ -1623,7 +1623,7 @@ bool AESGCMGMAC_Transform::decode_serialized_payload(
     }
     catch (const std::exception&)
     {
-        EPROSIMA_LOG_ERROR(SECURITY_CRYPTO, "Error trying to deserialize SecureDataTag length");
+        logError(SECURITY_CRYPTO, "Error trying to deserialize SecureDataTag length");
         return false;
     }
 

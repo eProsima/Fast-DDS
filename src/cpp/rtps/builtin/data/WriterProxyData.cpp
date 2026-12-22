@@ -1020,7 +1020,7 @@ bool WriterProxyData::readFromCDRMessage(
     }
     catch (const std::exception& e)
     {
-        EPROSIMA_LOG_ERROR(RTPS_PROXY_DATA, "Exception caught: " << e.what());
+        logError(RTPS_PROXY_DATA, "Exception caught: " << e.what());
     }
 
     return false;

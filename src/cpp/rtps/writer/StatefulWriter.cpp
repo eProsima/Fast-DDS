@@ -542,63 +542,7 @@ bool StatefulWriter::change_removed_by_history(
     // Take note of biggest removed sequence number to improve sending of gaps
     if (sequence_number > biggest_removed_sequence_number_)
     {
-<<<<<<< HEAD
         biggest_removed_sequence_number_ = sequence_number;
-=======
-
-        // Take note of biggest removed sequence number to improve sending of gaps
-        if (sequence_number > biggest_removed_sequence_number_)
-        {
-            biggest_removed_sequence_number_ = sequence_number;
-        }
-
-        // Flush pending irrelevant GAPs for any remote reader before the change is erased from history
-        for (ReaderProxy* reader : matched_remote_readers_)
-        {
-            if (SequenceNumber_t::unknown() != reader->first_irrelevant_removed() &&
-                    reader->first_irrelevant_removed() <= sequence_number)
-            {
-                try
-                {
-                    RTPSMessageGroup group(mp_RTPSParticipant, this, reader->message_sender());
-                    send_heartbeat_nts_(1u, group, true);  // Final Heartbeat
-                    add_gaps_for_removed_irrelevants(*reader, group);
-                }
-                catch (const RTPSMessageGroup::timeout&)
-                {
-                    EPROSIMA_LOG_ERROR(RTPS_WRITER, "Max blocking time reached");
-                }
-                catch (const std::exception& e)
-                {
-                    EPROSIMA_LOG_ERROR(RTPS_WRITER, "Error sending message: " << e.what());
-                }
-            }
-        }
-
-        // Invalidate CacheChange pointer in ReaderProxies.
-        for_matched_readers(matched_local_readers_, matched_datasharing_readers_, matched_remote_readers_,
-                [sequence_number](ReaderProxy* reader)
-                {
-                    reader->change_has_been_removed(sequence_number);
-                    return false;
-                }
-                );
-
-        // remove from datasharing pool history
-        if (is_datasharing_compatible())
-        {
-            auto pool = std::dynamic_pointer_cast<WriterPool>(history_->get_payload_pool());
-            assert (pool != nullptr);
-
-            pool->remove_from_shared_history(a_change);
-            EPROSIMA_LOG_INFO(RTPS_WRITER, "Removing shared cache change with SN " << a_change->sequenceNumber);
-        }
-
-        may_remove_change_ = 2;
-        may_remove_change_cond_.notify_one();
-
-        ret_value = true;
->>>>>>> 092b5ec (Extend try-catch with std::exception (#6671))
     }
 
     // Invalidate CacheChange pointer in ReaderProxies.
@@ -1009,7 +953,7 @@ DeliveryRetCode StatefulWriter::deliver_sample_to_network(
         }
         catch (const std::exception& e)
         {
-            EPROSIMA_LOG_ERROR(RTPS_WRITER, "Error sending message: " << e.what());
+            logError(RTPS_WRITER, "Error sending message: " << e.what());
             ret_code = DeliveryRetCode::NOT_DELIVERED;
         }
 
@@ -1254,7 +1198,7 @@ bool StatefulWriter::matched_reader_add(
             }
             catch (const std::exception& e)
             {
-                EPROSIMA_LOG_ERROR(RTPS_WRITER, "Error sending message: " << e.what());
+                logError(RTPS_WRITER, "Error sending message: " << e.what());
             }
         }
 
@@ -1766,7 +1710,7 @@ bool StatefulWriter::send_periodic_heartbeat(
             }
             catch (const std::exception& e)
             {
-                EPROSIMA_LOG_ERROR(RTPS_WRITER, "Error sending message: " << e.what());
+                logError(RTPS_WRITER, "Error sending message: " << e.what());
             }
         }
     }
@@ -1815,7 +1759,7 @@ bool StatefulWriter::send_periodic_heartbeat(
         }
         catch (const std::exception& e)
         {
-            EPROSIMA_LOG_ERROR(RTPS_WRITER, "Error sending message: " << e.what());
+            logError(RTPS_WRITER, "Error sending message: " << e.what());
         }
     }
 
@@ -1869,7 +1813,7 @@ void StatefulWriter::send_heartbeat_to_nts(
             }
             catch (const std::exception& e)
             {
-                EPROSIMA_LOG_ERROR(RTPS_WRITER, "Error sending message: " << e.what());
+                logError(RTPS_WRITER, "Error sending message: " << e.what());
             }
         }
     }

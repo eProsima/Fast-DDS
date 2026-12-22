@@ -386,18 +386,6 @@ bool UDPTransportInterface::OpenOutputChannel(
     catch (const std::exception& e)
     {
         (void)e;
-<<<<<<< HEAD
-        /* TODO Que hacer?
-           logError(TRANSPORT_UDP, "UDPTransport Error binding at port: (" << IPLocator::getPhysicalPort(locator) << ")"
-            << " with msg: " << e.what());
-           for (auto& socket : mOutputSockets)
-           {
-            delete socket;
-           }
-           mOutputSockets.clear();
-         */
-=======
->>>>>>> 092b5ec (Extend try-catch with std::exception (#6671))
         return false;
     }
 
