@@ -20,7 +20,9 @@
 #include <future>
 #include <memory>
 #include <mutex>
+#include <set>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include <fastdds/dds/core/policy/ParameterTypes.hpp>
@@ -35,6 +37,8 @@
 #include <fastdds/rtps/common/Locator.hpp>
 #include <fastdds/rtps/common/Property.hpp>
 #include <fastdds/rtps/participant/ParticipantDiscoveryInfo.hpp>
+#include <fastdds/rtps/reader/ReaderDiscoveryStatus.hpp>
+#include <fastdds/rtps/writer/WriterDiscoveryStatus.hpp>
 #include <fastdds/rtps/transport/test_UDPv4TransportDescriptor.hpp>
 #include <fastdds/utils/IPFinder.hpp>
 
@@ -2841,4 +2845,225 @@ TEST(DDSDiscovery, ServerRejectsNonNumericDSVersion)
 TEST(DDSDiscovery, ServerRejectsOutOfRangeDSVersion)
 {
     check_server_rejects_ds_version("1e99999");
+}
+
+/**
+ * @test A client of a Discovery Server must discover every endpoint of a client served by a
+ * different, federated server, while neither server addresses the clients of the other one.
+ *
+ * Topology: client_1 -> server_1 <-> server_2 <- client_2
+ *
+ * Every client of a Discovery Server behaves as a super client, so each one must know all the
+ * endpoints of the other, including those on topics it does not use itself, which can only reach it
+ * relayed by its own server. At the same time, a server only talks to the participants it serves
+ * directly, so server_1 must never address client_2 and server_2 must never address client_1.
+ */
+TEST(DDSDiscovery, discovery_server_relays_remote_client_endpoints)
+{
+    using namespace eprosima;
+    using namespace eprosima::fastdds::dds;
+    using namespace eprosima::fastdds::rtps;
+
+    // Collects the endpoints a participant discovers, on any topic
+    class EndpointDiscoveryListener : public DomainParticipantListener
+    {
+    public:
+
+        void on_data_writer_discovery(
+                DomainParticipant* participant,
+                WriterDiscoveryStatus reason,
+                const PublicationBuiltinTopicData& info,
+                bool& should_be_ignored) override
+        {
+            should_be_ignored = false;
+            if (WriterDiscoveryStatus::DISCOVERED_WRITER == reason &&
+                    info.participant_guid != participant->guid())
+            {
+                std::lock_guard<std::mutex> guard(mtx_);
+                remote_writer_topics_.insert(info.topic_name.to_string());
+                cv_.notify_all();
+            }
+        }
+
+        void on_data_reader_discovery(
+                DomainParticipant* participant,
+                ReaderDiscoveryStatus reason,
+                const SubscriptionBuiltinTopicData& info,
+                bool& should_be_ignored) override
+        {
+            should_be_ignored = false;
+            if (ReaderDiscoveryStatus::DISCOVERED_READER == reason &&
+                    info.participant_guid != participant->guid())
+            {
+                std::lock_guard<std::mutex> guard(mtx_);
+                remote_reader_topics_.insert(info.topic_name.to_string());
+                cv_.notify_all();
+            }
+        }
+
+        bool wait_for_endpoints(
+                const std::string& writer_topic,
+                const std::string& reader_topic,
+                const std::chrono::seconds& timeout)
+        {
+            std::unique_lock<std::mutex> lock(mtx_);
+            return cv_.wait_for(lock, timeout, [&]()
+                           {
+                               return (0 != remote_writer_topics_.count(writer_topic)) &&
+                                      (0 != remote_reader_topics_.count(reader_topic));
+                           });
+        }
+
+    private:
+
+        using DomainParticipantListener::on_data_writer_discovery;
+        using DomainParticipantListener::on_data_reader_discovery;
+
+        std::mutex mtx_;
+        std::condition_variable cv_;
+        std::set<std::string> remote_writer_topics_;
+        std::set<std::string> remote_reader_topics_;
+    };
+
+    // Each client gets a known metatraffic port, so that the transport of the opposite server can
+    // detect any datagram addressed to it
+    const uint32_t client_1_metatraffic_port = static_cast<uint32_t>(global_port) + 20u;
+    const uint32_t client_2_metatraffic_port = static_cast<uint32_t>(global_port) + 21u;
+
+    std::atomic<size_t> messages_to_client_2{0};  // sent by server_1
+    std::atomic<size_t> messages_to_client_1{0};  // sent by server_2
+
+    // Counts the datagrams a server sends to the metatraffic port of the client it must not address
+    auto counting_transport = [](std::atomic<size_t>& counter, uint32_t forbidden_port)
+            {
+                auto transport = std::make_shared<test_UDPv4TransportDescriptor>();
+                transport->locator_filter_ = [&counter, forbidden_port](
+                    const Locator& destination, int32_t)
+                        {
+                            if (destination.port == forbidden_port)
+                            {
+                                counter.fetch_add(1u, std::memory_order_seq_cst);
+                            }
+                            return false;  // Never drop
+                        };
+                return transport;
+            };
+
+    Locator_t locator_server_1;
+    IPLocator::setIPv4(locator_server_1, 127, 0, 0, 1);
+    locator_server_1.port = static_cast<uint32_t>(global_port) + 22u;
+
+    Locator_t locator_server_2;
+    IPLocator::setIPv4(locator_server_2, 127, 0, 0, 1);
+    locator_server_2.port = static_cast<uint32_t>(global_port) + 23u;
+
+    const uint32_t domain_id = static_cast<uint32_t>(GET_PID()) % 230;
+    DomainParticipantFactory* factory = DomainParticipantFactory::get_instance();
+
+    // Server 1, counting what it sends to client_2
+    DomainParticipantQos server_1_qos;
+    server_1_qos.wire_protocol().builtin.discovery_config.discoveryProtocol = DiscoveryProtocol::SERVER;
+    server_1_qos.wire_protocol().builtin.metatrafficUnicastLocatorList.push_back(locator_server_1);
+    server_1_qos.transport().use_builtin_transports = false;
+    server_1_qos.transport().user_transports.push_back(
+        counting_transport(messages_to_client_2, client_2_metatraffic_port));
+
+    DomainParticipant* server_1 = factory->create_participant(domain_id, server_1_qos);
+    ASSERT_NE(nullptr, server_1);
+
+    // Server 2, federated with server 1 and counting what it sends to client_1
+    DomainParticipantQos server_2_qos;
+    server_2_qos.wire_protocol().builtin.discovery_config.discoveryProtocol = DiscoveryProtocol::SERVER;
+    server_2_qos.wire_protocol().builtin.metatrafficUnicastLocatorList.push_back(locator_server_2);
+    server_2_qos.wire_protocol().builtin.discovery_config.m_DiscoveryServers.push_back(locator_server_1);
+    server_2_qos.transport().use_builtin_transports = false;
+    server_2_qos.transport().user_transports.push_back(
+        counting_transport(messages_to_client_1, client_1_metatraffic_port));
+
+    DomainParticipant* server_2 = factory->create_participant(domain_id, server_2_qos);
+    ASSERT_NE(nullptr, server_2);
+
+    // Each client is connected to a single server
+    auto client_qos = [](const Locator_t& server_locator, uint32_t metatraffic_port)
+            {
+                Locator_t metatraffic_locator;
+                IPLocator::setIPv4(metatraffic_locator, 127, 0, 0, 1);
+                metatraffic_locator.port = metatraffic_port;
+
+                DomainParticipantQos qos;
+                qos.wire_protocol().builtin.discovery_config.discoveryProtocol = DiscoveryProtocol::CLIENT;
+                qos.wire_protocol().builtin.discovery_config.m_DiscoveryServers.push_back(server_locator);
+                qos.wire_protocol().builtin.metatrafficUnicastLocatorList.push_back(metatraffic_locator);
+                qos.setup_transports(BuiltinTransports::UDPv4);
+                return qos;
+            };
+
+    EndpointDiscoveryListener client_1_listener;
+    DomainParticipant* client_1 = factory->create_participant(
+        domain_id, client_qos(locator_server_1, client_1_metatraffic_port), &client_1_listener);
+    ASSERT_NE(nullptr, client_1);
+
+    EndpointDiscoveryListener client_2_listener;
+    DomainParticipant* client_2 = factory->create_participant(
+        domain_id, client_qos(locator_server_2, client_2_metatraffic_port), &client_2_listener);
+    ASSERT_NE(nullptr, client_2);
+
+    // Every endpoint is on a topic the opposite client does not use, so the relay between the two
+    // servers is the only way to discover it
+    const std::string client_1_writer_topic = TEST_TOPIC_NAME + "_c1_writer";
+    const std::string client_1_reader_topic = TEST_TOPIC_NAME + "_c1_reader";
+    const std::string client_2_writer_topic = TEST_TOPIC_NAME + "_c2_writer";
+    const std::string client_2_reader_topic = TEST_TOPIC_NAME + "_c2_reader";
+
+    TypeSupport type(new HelloWorldPubSubType());
+    ASSERT_EQ(RETCODE_OK, type.register_type(client_1));
+    ASSERT_EQ(RETCODE_OK, type.register_type(client_2));
+
+    // Creates a writer and a reader on their own topics
+    auto create_endpoints = [&type](
+        DomainParticipant* participant,
+        const std::string& writer_topic,
+        const std::string& reader_topic)
+            {
+                Publisher* publisher = participant->create_publisher(PUBLISHER_QOS_DEFAULT);
+                Subscriber* subscriber = participant->create_subscriber(SUBSCRIBER_QOS_DEFAULT);
+                ASSERT_NE(nullptr, publisher);
+                ASSERT_NE(nullptr, subscriber);
+
+                Topic* topic_w = participant->create_topic(writer_topic, type.get_type_name(), TOPIC_QOS_DEFAULT);
+                Topic* topic_r = participant->create_topic(reader_topic, type.get_type_name(), TOPIC_QOS_DEFAULT);
+                ASSERT_NE(nullptr, topic_w);
+                ASSERT_NE(nullptr, topic_r);
+
+                ASSERT_NE(nullptr, publisher->create_datawriter(topic_w, DATAWRITER_QOS_DEFAULT));
+                ASSERT_NE(nullptr, subscriber->create_datareader(topic_r, DATAREADER_QOS_DEFAULT));
+            };
+
+    ASSERT_NO_FATAL_FAILURE(create_endpoints(client_1, client_1_writer_topic, client_1_reader_topic));
+    ASSERT_NO_FATAL_FAILURE(create_endpoints(client_2, client_2_writer_topic, client_2_reader_topic));
+
+    // Each client must end up knowing both endpoints of the other one
+    EXPECT_TRUE(client_2_listener.wait_for_endpoints(
+                client_1_writer_topic, client_1_reader_topic, std::chrono::seconds(10)))
+        << "client_2 did not discover the endpoints of client_1, which is served by the other server";
+
+    EXPECT_TRUE(client_1_listener.wait_for_endpoints(
+                client_2_writer_topic, client_2_reader_topic, std::chrono::seconds(10)))
+        << "client_1 did not discover the endpoints of client_2, which is served by the other server";
+
+    // Give any incorrect direct traffic time to show up
+    std::this_thread::sleep_for(std::chrono::seconds(2));
+
+    // A server only addresses the participants it serves directly
+    EXPECT_EQ(0u, messages_to_client_1.load(std::memory_order_seq_cst))
+        << "server_2 sent traffic to client_1, which is served by server_1";
+    EXPECT_EQ(0u, messages_to_client_2.load(std::memory_order_seq_cst))
+        << "server_1 sent traffic to client_2, which is served by server_2";
+
+    client_1->delete_contained_entities();
+    client_2->delete_contained_entities();
+    factory->delete_participant(client_1);
+    factory->delete_participant(client_2);
+    factory->delete_participant(server_2);
+    factory->delete_participant(server_1);
 }

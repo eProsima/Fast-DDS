@@ -1214,19 +1214,27 @@ void DiscoveryDataBase::match_writer_reader_(
     const bool reader_is_local_not_virtual = !reader_is_virtual && reader_participant_info.is_local();
     const bool reader_is_external_not_virtual = !reader_is_virtual && !reader_is_local_not_virtual;
 
+    // An external endpoint is relayed to the clients this server serves directly. This applies to both
+    // their real endpoints and to the virtual ones, since every client behaves as a super client.
+    // A peer server's virtual endpoints are excluded, as it receives the data from its origin.
+    const bool writer_is_relay_destination = writer_participant_info.is_local() &&
+            (!writer_is_virtual || writer_participant_info.is_client());
+    const bool reader_is_relay_destination = reader_participant_info.is_local() &&
+            (!reader_is_virtual || reader_participant_info.is_client());
+
     // Determine info exchange based on endpoint types:
     // - Local endpoints both need and give info
     // - Virtual endpoints only need info (never give)
     // - External endpoints only give info (never need)
-    // Additionally, servers do not redirect between remote clients,
-    // so external endpoints only exchange with local endpoints
+    // Additionally, a server never makes an external participant a destination, so external
+    // endpoints only give info to the relay destinations above
     const bool writer_needs_info = writer_is_virtual || writer_is_local_not_virtual;
     const bool writer_gives_info = writer_is_local_not_virtual ||
-            (writer_is_external_not_virtual && reader_is_local_not_virtual);
+            (writer_is_external_not_virtual && reader_is_relay_destination);
 
     const bool reader_needs_info = reader_is_virtual || reader_is_local_not_virtual;
     const bool reader_gives_info = reader_is_local_not_virtual ||
-            (reader_is_external_not_virtual && writer_is_local_not_virtual);
+            (reader_is_external_not_virtual && writer_is_relay_destination);
 
     // Writer needs info from reader: add writer's guid prefix to reader's ack lists
     if (writer_needs_info && reader_gives_info)
