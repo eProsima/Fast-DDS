@@ -739,17 +739,27 @@ bool StatefulReader::processDataFragMsg(
             // If change has been fully reassembled, mark as received and add notify user
             if (work_change != nullptr && work_change->is_fully_assembled())
             {
-                mp_history->completed_change(work_change);
-                pWP->received_change_set(work_change->sequenceNumber);
-
-                // Temporarilly assign the inline qos while evaluating the data filter
-                work_change->inline_qos = incomingChange->inline_qos;
-                bool filtered_out = !fastdds::rtps::change_is_relevant_for_filter(*work_change, m_guid, data_filter_);
-                work_change->inline_qos = SerializedPayload_t();
-
-                if (filtered_out)
+                // The history marks as read the rejected changes that will never be accepted
+                bool was_read = work_change->isRead;
+                if (!mp_history->completed_change(work_change) && !was_read && work_change->isRead)
                 {
+                    pWP->irrelevant_change_set(work_change->sequenceNumber);
                     mp_history->remove_change(work_change);
+                }
+                else
+                {
+                    pWP->received_change_set(work_change->sequenceNumber);
+
+                    // Temporarilly assign the inline qos while evaluating the data filter
+                    work_change->inline_qos = incomingChange->inline_qos;
+                    bool filtered_out =
+                            !fastdds::rtps::change_is_relevant_for_filter(*work_change, m_guid, data_filter_);
+                    work_change->inline_qos = SerializedPayload_t();
+
+                    if (filtered_out)
+                    {
+                        mp_history->remove_change(work_change);
+                    }
                 }
 
                 NotifyChanges(pWP);
@@ -1029,6 +1039,7 @@ bool StatefulReader::change_received(
 
     // NOTE: Depending on QoS settings, one change can be removed from history
     // inside the call to mp_history->received_change
+    bool was_read = a_change->isRead;
     if (mp_history->received_change(a_change, unknown_missing_changes_up_to))
     {
         auto payload_length = a_change->serializedPayload.length;
@@ -1059,6 +1070,15 @@ bool StatefulReader::change_received(
         on_subscribe_throughput(payload_length);
 
         return ret;
+    }
+
+    // The history marks as read the rejected changes that will never be accepted.
+    // Consider them irrelevant to avoid an infinite loop asking for them.
+    if (!was_read && a_change->isRead)
+    {
+        prox->irrelevant_change_set(a_change->sequenceNumber);
+        NotifyChanges(prox);
+        send_ack_if_datasharing(this, mp_history, prox, a_change->sequenceNumber);
     }
 
     return false;

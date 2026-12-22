@@ -14,8 +14,21 @@
 
 #include "BlackboxTests.hpp"
 
+#include <algorithm>
+#include <chrono>
+#include <cstddef>
+#include <cstdint>
+#include <list>
+#include <memory>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+#include <fastcdr/exceptions/NotEnoughMemoryException.h>
+
 #include "PubSubReader.hpp"
 #include "PubSubWriter.hpp"
+#include "UDPMessageSender.hpp"
 
 #include <fastrtps/transport/test_UDPv4TransportDescriptor.h>
 
@@ -280,6 +293,294 @@ TEST(KeyedTopic, DataWriterAlwaysSendTheSerializedKeyViaInlineQoS)
 
     EXPECT_TRUE(writer_sends_inline_qos);
     EXPECT_TRUE(writer_sends_pid_key_hash);
+}
+
+namespace {
+
+using eprosima::fastrtps::rtps::octet;
+
+//! Key for which ThrowingKeyTypeSupport throws
+constexpr uint16_t throwing_key = 0xFFFF;
+
+KeyedHelloWorld make_keyed_sample(
+        uint16_t key,
+        uint16_t index)
+{
+    KeyedHelloWorld sample;
+    sample.key(key);
+    sample.index(index);
+    // Long enough to be sent in several fragments
+    sample.message(std::string(100, 'A'));
+    return sample;
+}
+
+/**
+ * Sends samples of type KeyedHelloWorld to a DataReader on behalf of a matched DataWriter, without the KEY_HASH
+ * parameter. The DataReader has to compute the key from the payload.
+ */
+class NoKeyHashSender
+{
+public:
+
+    NoKeyHashSender(
+            const eprosima::fastrtps::rtps::GUID_t& writer_guid,
+            const eprosima::fastrtps::rtps::GUID_t& reader_guid,
+            const eprosima::fastrtps::rtps::Locator_t& reader_locator)
+        : writer_guid_(writer_guid)
+        , reader_guid_(reader_guid)
+        , reader_locator_(reader_locator)
+    {
+    }
+
+    //! Send the sample in a DATA submessage
+    void send_data(
+            const KeyedHelloWorld& sample,
+            uint32_t sequence_number)
+    {
+        std::vector<octet> payload = serialize(sample);
+
+        std::vector<octet> msg = rtps_header();
+        // Flags: payload contains data, and there is no inline QoS
+        append_submessage_header(msg, 0x15, 0x04, static_cast<uint16_t>(20 + payload.size()));
+        append_entities(msg, 16, sequence_number);
+        msg.insert(msg.end(), payload.begin(), payload.end());
+        send(msg);
+    }
+
+    //! Send the sample in several DATA_FRAG submessages, each one in its own RTPS message
+    void send_data_frags(
+            const KeyedHelloWorld& sample,
+            uint32_t sequence_number)
+    {
+        const uint16_t fragment_size = 64;
+
+        std::vector<octet> payload = serialize(sample);
+        uint32_t sample_size = static_cast<uint32_t>(payload.size());
+        ASSERT_GT(sample_size, static_cast<uint32_t>(fragment_size));
+
+        uint32_t fragment_number = 1;
+        for (uint32_t pos = 0; pos < sample_size; pos += fragment_size)
+        {
+            uint32_t length = (std::min)(static_cast<uint32_t>(fragment_size), sample_size - pos);
+
+            std::vector<octet> msg = rtps_header();
+            // Flags: payload contains data, and there is no inline QoS
+            append_submessage_header(msg, 0x16, 0x00, static_cast<uint16_t>(32 + length));
+            append_entities(msg, 28, sequence_number);
+            append(msg, fragment_number++);
+            append(msg, static_cast<uint16_t>(1));
+            append(msg, fragment_size);
+            append(msg, sample_size);
+            msg.insert(msg.end(), payload.begin() + pos, payload.begin() + pos + length);
+            send(msg);
+        }
+    }
+
+private:
+
+    template<typename T>
+    static void append(
+            std::vector<octet>& msg,
+            const T& value)
+    {
+        const octet* begin = reinterpret_cast<const octet*>(&value);
+        msg.insert(msg.end(), begin, begin + sizeof(T));
+    }
+
+    static std::vector<octet> serialize(
+            KeyedHelloWorld sample)
+    {
+        KeyedHelloWorldPubSubType type;
+        eprosima::fastrtps::rtps::SerializedPayload_t payload(type.m_typeSize);
+        EXPECT_TRUE(type.serialize(&sample, &payload));
+        std::vector<octet> ret(payload.data, payload.data + payload.length);
+        // Submessages are aligned to 4 bytes
+        ret.resize((ret.size() + 3u) & ~static_cast<std::size_t>(3u), 0);
+        return ret;
+    }
+
+    std::vector<octet> rtps_header() const
+    {
+        std::vector<octet> msg{ 'R', 'T', 'P', 'S', 2, 3, 0x01, 0x0F };
+        msg.insert(msg.end(), writer_guid_.guidPrefix.value, writer_guid_.guidPrefix.value + 12);
+        return msg;
+    }
+
+    static void append_submessage_header(
+            std::vector<octet>& msg,
+            octet id,
+            octet flags,
+            uint16_t length)
+    {
+#if !FASTDDS_IS_BIG_ENDIAN_TARGET
+        flags |= 0x01;
+#endif  // !FASTDDS_IS_BIG_ENDIAN_TARGET
+        msg.push_back(id);
+        msg.push_back(flags);
+        append(msg, length);
+    }
+
+    void append_entities(
+            std::vector<octet>& msg,
+            uint16_t octets_to_inline_qos,
+            uint32_t sequence_number) const
+    {
+        append(msg, static_cast<uint16_t>(0));
+        append(msg, octets_to_inline_qos);
+        msg.insert(msg.end(), reader_guid_.entityId.value, reader_guid_.entityId.value + 4);
+        msg.insert(msg.end(), writer_guid_.entityId.value, writer_guid_.entityId.value + 4);
+        append(msg, static_cast<int32_t>(0));
+        append(msg, sequence_number);
+    }
+
+    void send(
+            std::vector<octet>& msg)
+    {
+        eprosima::fastrtps::rtps::CDRMessage_t cdr_msg(0);
+        uint32_t length = static_cast<uint32_t>(msg.size());
+        cdr_msg.init(msg.data(), length);
+        cdr_msg.length = length;
+        cdr_msg.pos = length;
+        sender_.send(cdr_msg, reader_locator_);
+    }
+
+    eprosima::fastrtps::rtps::GUID_t writer_guid_;
+    eprosima::fastrtps::rtps::GUID_t reader_guid_;
+    eprosima::fastrtps::rtps::Locator_t reader_locator_;
+    UDPMessageSender sender_;
+};
+
+struct ThrowNotEnoughMemory
+{
+    static void raise()
+    {
+        throw eprosima::fastcdr::exception::NotEnoughMemoryException(
+                  eprosima::fastcdr::exception::NotEnoughMemoryException::NOT_ENOUGH_MEMORY_MESSAGE_DEFAULT);
+    }
+
+};
+
+struct ThrowStdException
+{
+    static void raise()
+    {
+        throw std::length_error("Key too long");
+    }
+
+};
+
+/**
+ * Type support whose getKey() throws for a specific key, like the one generated by the versions of Fast DDS-Gen that
+ * serialize the key into a buffer of fixed size without catching the exceptions of Fast CDR.
+ */
+template<typename Thrower>
+struct ThrowingKeyTypeSupport : public KeyedHelloWorldPubSubType
+{
+    typedef KeyedHelloWorldPubSubType::type type;
+
+    bool getKey(
+            void* data,
+            eprosima::fastrtps::rtps::InstanceHandle_t* handle,
+            bool force_md5 = false) override
+    {
+        if (throwing_key == static_cast<KeyedHelloWorld*>(data)->key())
+        {
+            Thrower::raise();
+        }
+        return KeyedHelloWorldPubSubType::getKey(data, handle, force_md5);
+    }
+
+};
+
+/**
+ * Check that a DataReader drops the samples without KEY_HASH whose key cannot be computed because the type support
+ * throws, and that it keeps receiving the following ones.
+ */
+template<typename Thrower>
+void test_get_key_throws(
+        eprosima::fastrtps::ReliabilityQosPolicyKind reliability)
+{
+    PubSubWriter<KeyedHelloWorldPubSubType> writer(TEST_TOPIC_NAME);
+    PubSubReader<ThrowingKeyTypeSupport<Thrower>> reader(TEST_TOPIC_NAME);
+
+    // The samples are sent to a known unicast locator of the reader
+    eprosima::fastrtps::rtps::Locator_t reader_locator;
+    ASSERT_TRUE(eprosima::fastrtps::rtps::IPLocator::setIPv4(reader_locator, "127.0.0.1"));
+    reader_locator.port = global_port;
+
+    auto udp_transport = std::make_shared<eprosima::fastdds::rtps::UDPv4TransportDescriptor>();
+
+    reader.
+            reliability(reliability).
+            add_to_unicast_locator_list("127.0.0.1", global_port).
+            disable_builtin_transport().
+            add_user_transport_to_pparams(udp_transport).
+            init();
+    ASSERT_TRUE(reader.isInitialized());
+
+    writer.
+            reliability(reliability).
+            disable_builtin_transport().
+            add_user_transport_to_pparams(udp_transport).
+            init();
+    ASSERT_TRUE(writer.isInitialized());
+
+    writer.wait_discovery();
+    reader.wait_discovery();
+
+    NoKeyHashSender sender(writer.datawriter_guid(), reader.datareader_guid(), reader_locator);
+
+    // The reader fails the test if it receives a sample that is not in this list, such as the ones with throwing_key
+    KeyedHelloWorld first = make_keyed_sample(1, 1);
+    KeyedHelloWorld last = make_keyed_sample(1, 4);
+    std::list<KeyedHelloWorld> expected_samples{first, last};
+    reader.startReception(expected_samples);
+
+    sender.send_data(first, 1);
+    sender.send_data(make_keyed_sample(throwing_key, 2), 2);
+    sender.send_data_frags(make_keyed_sample(throwing_key, 3), 3);
+    sender.send_data(last, 4);
+
+    EXPECT_EQ(2u, reader.block_for_all(std::chrono::seconds(5)));
+    EXPECT_TRUE(reader.data_not_received().empty());
+}
+
+} // namespace
+
+/**
+ * @test Regression test for GHSA-qfxv-qf7x-8mg8
+ *
+ * The generated getKey() serializes the key into a buffer that counts an unbounded string as 255 characters. With a
+ * longer key, the exception thrown by Fast CDR was not caught on the reception thread when a best effort DataReader
+ * computed the key of a sample without KEY_HASH, and the process was terminated.
+ */
+TEST(KeyedTopic, get_key_throws_fastcdr_exception_best_effort)
+{
+    test_get_key_throws<ThrowNotEnoughMemory>(eprosima::fastrtps::BEST_EFFORT_RELIABILITY_QOS);
+}
+
+/**
+ * @test Regression test for GHSA-qfxv-qf7x-8mg8. Fast CDR exception on a reliable DataReader.
+ */
+TEST(KeyedTopic, get_key_throws_fastcdr_exception_reliable)
+{
+    test_get_key_throws<ThrowNotEnoughMemory>(eprosima::fastrtps::RELIABLE_RELIABILITY_QOS);
+}
+
+/**
+ * @test Regression test for GHSA-qfxv-qf7x-8mg8. Standard exception on a best effort DataReader.
+ */
+TEST(KeyedTopic, get_key_throws_std_exception_best_effort)
+{
+    test_get_key_throws<ThrowStdException>(eprosima::fastrtps::BEST_EFFORT_RELIABILITY_QOS);
+}
+
+/**
+ * @test Regression test for GHSA-qfxv-qf7x-8mg8. Standard exception on a reliable DataReader.
+ */
+TEST(KeyedTopic, get_key_throws_std_exception_reliable)
+{
+    test_get_key_throws<ThrowStdException>(eprosima::fastrtps::RELIABLE_RELIABILITY_QOS);
 }
 
 /* Uncomment when DDS API supports NO_WRITERS_ALIVE

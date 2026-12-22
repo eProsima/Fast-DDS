@@ -20,8 +20,15 @@
  */
 
 
+#include <algorithm>
+#include <cstdint>
+#include <cstring>
+#include <vector>
+
 #include <fastcdr/FastBuffer.h>
 #include <fastcdr/Cdr.h>
+#include <fastcdr/exceptions/Exception.h>
+#include <fastcdr/exceptions/NotEnoughMemoryException.h>
 
 #include "TestPubSubTypes.h"
 
@@ -153,29 +160,67 @@ bool BasicStructPubSubType::getKey(
 
     BasicStruct* p_type = static_cast<BasicStruct*>(data);
 
-    // Object that manages the raw buffer.
-    eprosima::fastcdr::FastBuffer fastbuffer(reinterpret_cast<char*>(m_keyBuffer),
-            BasicStruct::getKeyMaxCdrSerializedSize());
-
-    // Object that serializes the data.
-    eprosima::fastcdr::Cdr ser(fastbuffer, eprosima::fastcdr::Cdr::BIG_ENDIANNESS);
-    p_type->serializeKey(ser);
-    if (force_md5 || BasicStruct::getKeyMaxCdrSerializedSize() > 16)
+    try
     {
-        m_md5.init();
-        m_md5.update(m_keyBuffer, static_cast<unsigned int>(ser.getSerializedDataLength()));
-        m_md5.finalize();
-        for (uint8_t i = 0; i < 16; ++i)
+        // The key buffer is reused between calls and Fast CDR skips alignment padding without writing it, so clear it.
+        // Otherwise, bytes from previous keys would leak into the instance handle.
+        const std::size_t max_key_size = BasicStruct::getKeyMaxCdrSerializedSize();
+        std::size_t buffer_size = (std::max)(max_key_size, static_cast<std::size_t>(16u));
+        std::memset(m_keyBuffer, 0, buffer_size);
+
+        // A key with unbounded members can be longer than its maximum size, which counts an unbounded string as
+        // 255 characters and an unbounded sequence or map as 100 elements. Such a key is serialized again into a larger
+        // zero-filled buffer.
+        unsigned char* serialized_key = m_keyBuffer;
+        std::vector<unsigned char> large_key_buffer;
+        std::size_t key_length = 0;
+        for (;;)
         {
-            handle->value[i] = m_md5.digest[i];
+            // Object that manages the raw buffer.
+            eprosima::fastcdr::FastBuffer fastbuffer(reinterpret_cast<char*>(serialized_key), buffer_size);
+
+            // Object that serializes the data.
+            eprosima::fastcdr::Cdr ser(fastbuffer, eprosima::fastcdr::Cdr::BIG_ENDIANNESS);
+            try
+            {
+                p_type->serializeKey(ser);
+                key_length = ser.getSerializedDataLength();
+                break;
+            }
+            catch (const eprosima::fastcdr::exception::NotEnoughMemoryException& /*exception*/)
+            {
+                buffer_size = (std::max)(buffer_size * 2, static_cast<std::size_t>(64u));
+                large_key_buffer.assign(buffer_size, 0);
+                serialized_key = large_key_buffer.data();
+            }
+        }
+
+        // A serialized key longer than 16 bytes is never truncated, even if the maximum size says it fits.
+        if (force_md5 || max_key_size > 16 || key_length > 16)
+        {
+            m_md5.init();
+            m_md5.update(serialized_key, static_cast<unsigned int>(key_length));
+            m_md5.finalize();
+            for (uint8_t i = 0; i < 16; ++i)
+            {
+                handle->value[i] = m_md5.digest[i];
+            }
+        }
+        else
+        {
+            for (uint8_t i = 0; i < 16; ++i)
+            {
+                handle->value[i] = serialized_key[i];
+            }
         }
     }
-    else
+    catch (eprosima::fastcdr::exception::Exception& /*exception*/)
     {
-        for (uint8_t i = 0; i < 16; ++i)
-        {
-            handle->value[i] = m_keyBuffer[i];
-        }
+        return false;
+    }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
     }
     return true;
 }
@@ -306,29 +351,67 @@ bool ComplexStructPubSubType::getKey(
 
     ComplexStruct* p_type = static_cast<ComplexStruct*>(data);
 
-    // Object that manages the raw buffer.
-    eprosima::fastcdr::FastBuffer fastbuffer(reinterpret_cast<char*>(m_keyBuffer),
-            ComplexStruct::getKeyMaxCdrSerializedSize());
-
-    // Object that serializes the data.
-    eprosima::fastcdr::Cdr ser(fastbuffer, eprosima::fastcdr::Cdr::BIG_ENDIANNESS);
-    p_type->serializeKey(ser);
-    if (force_md5 || ComplexStruct::getKeyMaxCdrSerializedSize() > 16)
+    try
     {
-        m_md5.init();
-        m_md5.update(m_keyBuffer, static_cast<unsigned int>(ser.getSerializedDataLength()));
-        m_md5.finalize();
-        for (uint8_t i = 0; i < 16; ++i)
+        // The key buffer is reused between calls and Fast CDR skips alignment padding without writing it, so clear it.
+        // Otherwise, bytes from previous keys would leak into the instance handle.
+        const std::size_t max_key_size = ComplexStruct::getKeyMaxCdrSerializedSize();
+        std::size_t buffer_size = (std::max)(max_key_size, static_cast<std::size_t>(16u));
+        std::memset(m_keyBuffer, 0, buffer_size);
+
+        // A key with unbounded members can be longer than its maximum size, which counts an unbounded string as
+        // 255 characters and an unbounded sequence or map as 100 elements. Such a key is serialized again into a larger
+        // zero-filled buffer.
+        unsigned char* serialized_key = m_keyBuffer;
+        std::vector<unsigned char> large_key_buffer;
+        std::size_t key_length = 0;
+        for (;;)
         {
-            handle->value[i] = m_md5.digest[i];
+            // Object that manages the raw buffer.
+            eprosima::fastcdr::FastBuffer fastbuffer(reinterpret_cast<char*>(serialized_key), buffer_size);
+
+            // Object that serializes the data.
+            eprosima::fastcdr::Cdr ser(fastbuffer, eprosima::fastcdr::Cdr::BIG_ENDIANNESS);
+            try
+            {
+                p_type->serializeKey(ser);
+                key_length = ser.getSerializedDataLength();
+                break;
+            }
+            catch (const eprosima::fastcdr::exception::NotEnoughMemoryException& /*exception*/)
+            {
+                buffer_size = (std::max)(buffer_size * 2, static_cast<std::size_t>(64u));
+                large_key_buffer.assign(buffer_size, 0);
+                serialized_key = large_key_buffer.data();
+            }
+        }
+
+        // A serialized key longer than 16 bytes is never truncated, even if the maximum size says it fits.
+        if (force_md5 || max_key_size > 16 || key_length > 16)
+        {
+            m_md5.init();
+            m_md5.update(serialized_key, static_cast<unsigned int>(key_length));
+            m_md5.finalize();
+            for (uint8_t i = 0; i < 16; ++i)
+            {
+                handle->value[i] = m_md5.digest[i];
+            }
+        }
+        else
+        {
+            for (uint8_t i = 0; i < 16; ++i)
+            {
+                handle->value[i] = serialized_key[i];
+            }
         }
     }
-    else
+    catch (eprosima::fastcdr::exception::Exception& /*exception*/)
     {
-        for (uint8_t i = 0; i < 16; ++i)
-        {
-            handle->value[i] = m_keyBuffer[i];
-        }
+        return false;
+    }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
     }
     return true;
 }
@@ -456,29 +539,67 @@ bool CompleteStructPubSubType::getKey(
 
     CompleteStruct* p_type = static_cast<CompleteStruct*>(data);
 
-    // Object that manages the raw buffer.
-    eprosima::fastcdr::FastBuffer fastbuffer(reinterpret_cast<char*>(m_keyBuffer),
-            CompleteStruct::getKeyMaxCdrSerializedSize());
-
-    // Object that serializes the data.
-    eprosima::fastcdr::Cdr ser(fastbuffer, eprosima::fastcdr::Cdr::BIG_ENDIANNESS);
-    p_type->serializeKey(ser);
-    if (force_md5 || CompleteStruct::getKeyMaxCdrSerializedSize() > 16)
+    try
     {
-        m_md5.init();
-        m_md5.update(m_keyBuffer, static_cast<unsigned int>(ser.getSerializedDataLength()));
-        m_md5.finalize();
-        for (uint8_t i = 0; i < 16; ++i)
+        // The key buffer is reused between calls and Fast CDR skips alignment padding without writing it, so clear it.
+        // Otherwise, bytes from previous keys would leak into the instance handle.
+        const std::size_t max_key_size = CompleteStruct::getKeyMaxCdrSerializedSize();
+        std::size_t buffer_size = (std::max)(max_key_size, static_cast<std::size_t>(16u));
+        std::memset(m_keyBuffer, 0, buffer_size);
+
+        // A key with unbounded members can be longer than its maximum size, which counts an unbounded string as
+        // 255 characters and an unbounded sequence or map as 100 elements. Such a key is serialized again into a larger
+        // zero-filled buffer.
+        unsigned char* serialized_key = m_keyBuffer;
+        std::vector<unsigned char> large_key_buffer;
+        std::size_t key_length = 0;
+        for (;;)
         {
-            handle->value[i] = m_md5.digest[i];
+            // Object that manages the raw buffer.
+            eprosima::fastcdr::FastBuffer fastbuffer(reinterpret_cast<char*>(serialized_key), buffer_size);
+
+            // Object that serializes the data.
+            eprosima::fastcdr::Cdr ser(fastbuffer, eprosima::fastcdr::Cdr::BIG_ENDIANNESS);
+            try
+            {
+                p_type->serializeKey(ser);
+                key_length = ser.getSerializedDataLength();
+                break;
+            }
+            catch (const eprosima::fastcdr::exception::NotEnoughMemoryException& /*exception*/)
+            {
+                buffer_size = (std::max)(buffer_size * 2, static_cast<std::size_t>(64u));
+                large_key_buffer.assign(buffer_size, 0);
+                serialized_key = large_key_buffer.data();
+            }
+        }
+
+        // A serialized key longer than 16 bytes is never truncated, even if the maximum size says it fits.
+        if (force_md5 || max_key_size > 16 || key_length > 16)
+        {
+            m_md5.init();
+            m_md5.update(serialized_key, static_cast<unsigned int>(key_length));
+            m_md5.finalize();
+            for (uint8_t i = 0; i < 16; ++i)
+            {
+                handle->value[i] = m_md5.digest[i];
+            }
+        }
+        else
+        {
+            for (uint8_t i = 0; i < 16; ++i)
+            {
+                handle->value[i] = serialized_key[i];
+            }
         }
     }
-    else
+    catch (eprosima::fastcdr::exception::Exception& /*exception*/)
     {
-        for (uint8_t i = 0; i < 16; ++i)
-        {
-            handle->value[i] = m_keyBuffer[i];
-        }
+        return false;
+    }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
     }
     return true;
 }
@@ -604,29 +725,67 @@ bool KeyedStructPubSubType::getKey(
 
     KeyedStruct* p_type = static_cast<KeyedStruct*>(data);
 
-    // Object that manages the raw buffer.
-    eprosima::fastcdr::FastBuffer fastbuffer(reinterpret_cast<char*>(m_keyBuffer),
-            KeyedStruct::getKeyMaxCdrSerializedSize());
-
-    // Object that serializes the data.
-    eprosima::fastcdr::Cdr ser(fastbuffer, eprosima::fastcdr::Cdr::BIG_ENDIANNESS);
-    p_type->serializeKey(ser);
-    if (force_md5 || KeyedStruct::getKeyMaxCdrSerializedSize() > 16)
+    try
     {
-        m_md5.init();
-        m_md5.update(m_keyBuffer, static_cast<unsigned int>(ser.getSerializedDataLength()));
-        m_md5.finalize();
-        for (uint8_t i = 0; i < 16; ++i)
+        // The key buffer is reused between calls and Fast CDR skips alignment padding without writing it, so clear it.
+        // Otherwise, bytes from previous keys would leak into the instance handle.
+        const std::size_t max_key_size = KeyedStruct::getKeyMaxCdrSerializedSize();
+        std::size_t buffer_size = (std::max)(max_key_size, static_cast<std::size_t>(16u));
+        std::memset(m_keyBuffer, 0, buffer_size);
+
+        // A key with unbounded members can be longer than its maximum size, which counts an unbounded string as
+        // 255 characters and an unbounded sequence or map as 100 elements. Such a key is serialized again into a larger
+        // zero-filled buffer.
+        unsigned char* serialized_key = m_keyBuffer;
+        std::vector<unsigned char> large_key_buffer;
+        std::size_t key_length = 0;
+        for (;;)
         {
-            handle->value[i] = m_md5.digest[i];
+            // Object that manages the raw buffer.
+            eprosima::fastcdr::FastBuffer fastbuffer(reinterpret_cast<char*>(serialized_key), buffer_size);
+
+            // Object that serializes the data.
+            eprosima::fastcdr::Cdr ser(fastbuffer, eprosima::fastcdr::Cdr::BIG_ENDIANNESS);
+            try
+            {
+                p_type->serializeKey(ser);
+                key_length = ser.getSerializedDataLength();
+                break;
+            }
+            catch (const eprosima::fastcdr::exception::NotEnoughMemoryException& /*exception*/)
+            {
+                buffer_size = (std::max)(buffer_size * 2, static_cast<std::size_t>(64u));
+                large_key_buffer.assign(buffer_size, 0);
+                serialized_key = large_key_buffer.data();
+            }
+        }
+
+        // A serialized key longer than 16 bytes is never truncated, even if the maximum size says it fits.
+        if (force_md5 || max_key_size > 16 || key_length > 16)
+        {
+            m_md5.init();
+            m_md5.update(serialized_key, static_cast<unsigned int>(key_length));
+            m_md5.finalize();
+            for (uint8_t i = 0; i < 16; ++i)
+            {
+                handle->value[i] = m_md5.digest[i];
+            }
+        }
+        else
+        {
+            for (uint8_t i = 0; i < 16; ++i)
+            {
+                handle->value[i] = serialized_key[i];
+            }
         }
     }
-    else
+    catch (eprosima::fastcdr::exception::Exception& /*exception*/)
     {
-        for (uint8_t i = 0; i < 16; ++i)
-        {
-            handle->value[i] = m_keyBuffer[i];
-        }
+        return false;
+    }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
     }
     return true;
 }

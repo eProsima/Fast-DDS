@@ -19,8 +19,11 @@
 
 #include <fastrtps/subscriber/SubscriberHistory.h>
 
+#include <exception>
 #include <limits>
 #include <mutex>
+
+#include <fastcdr/exceptions/Exception.h>
 
 #include <fastdds/dds/topic/TopicDataType.hpp>
 #include <fastdds/dds/log/Log.hpp>
@@ -53,6 +56,53 @@ static void get_sample_info(
     info->ownershipStrength = ownership_strength;
     info->iHandle = change->instanceHandle;
     info->related_sample_identity = change->write_params.sample_identity();
+}
+
+/**
+ * Compute the key of a sample received from a remote writer, without letting through the exceptions thrown by the
+ * type support.
+ *
+ * @param [in]     type        Type support of the topic.
+ * @param [in]     payload     Payload to deserialize into @c data. Null when @c data already holds the sample.
+ * @param [in,out] data        Sample from which the key is computed.
+ * @param [out]    handle      Computed key.
+ * @param [in]     force_md5   Whether the key should always be hashed.
+ * @param [in]     topic_name  Name of the topic, used for logging.
+ *
+ * @return Whether the key could be computed.
+ */
+static bool compute_key(
+        TopicDataType* type,
+        SerializedPayload_t* payload,
+        void* data,
+        InstanceHandle_t* handle,
+        bool force_md5,
+        const char* topic_name)
+{
+    try
+    {
+        if (payload != nullptr)
+        {
+            type->deserialize(payload, data);
+        }
+        return type->getKey(data, handle, force_md5);
+    }
+    catch (const eprosima::fastcdr::exception::Exception& exception)
+    {
+        logWarning(SUBSCRIBER, "Cannot compute the key of a change in topic "
+                << topic_name << ": " << exception.what());
+    }
+    catch (const std::exception& exception)
+    {
+        logWarning(SUBSCRIBER, "Cannot compute the key of a change in topic "
+                << topic_name << ": " << exception.what());
+    }
+    catch (...)
+    {
+        logWarning(SUBSCRIBER, "Cannot compute the key of a change in topic "
+                << topic_name << ": unknown exception");
+    }
+    return false;
 }
 
 static HistoryAttributes to_history_attributes(
@@ -369,13 +419,15 @@ bool SubscriberHistory::find_key_for_change(
     if (!a_change->instanceHandle.isDefined() && type_ != nullptr)
     {
         logInfo(SUBSCRIBER, "Getting Key of change with no Key transmitted");
-        type_->deserialize(&a_change->serializedPayload, get_key_object_);
         bool is_key_protected = false;
 #if HAVE_SECURITY
         is_key_protected = mp_reader->getAttributes().security_attributes().is_key_protected;
 #endif // if HAVE_SECURITY
-        if (!type_->getKey(get_key_object_, &a_change->instanceHandle, is_key_protected))
+        if (!compute_key(type_, &a_change->serializedPayload, get_key_object_, &a_change->instanceHandle,
+                is_key_protected, topic_att_.topicName.c_str()))
         {
+            // Mark it as read to let the reader know that it will never be accepted
+            a_change->isRead = true;
             return false;
         }
     }
@@ -414,7 +466,8 @@ bool SubscriberHistory::deserialize_change(
 #if HAVE_SECURITY
             is_key_protected = mp_reader->getAttributes().security_attributes().is_key_protected;
 #endif // if HAVE_SECURITY
-            type_->getKey(data, &change->instanceHandle, is_key_protected);
+            compute_key(type_, nullptr, data, &change->instanceHandle, is_key_protected,
+                    topic_att_.topicName.c_str());
         }
 
         get_sample_info(info, change, ownership_strength);
