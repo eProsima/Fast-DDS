@@ -1917,6 +1917,9 @@ ValidationResult_t PKIDH::process_handshake_request(
     const PKIIdentityHandle& lih = *handshake_handle->local_identity_handle_;
     PKIIdentityHandle& rih = *handshake_handle->remote_identity_handle_;
 
+    // The handshake request is not signed, so anyone may send a reply to it. Nothing read from the reply is stored in
+    // the handles until it is fully verified, so an invalid reply does not affect the processing of the valid one.
+
     // Check TokenMessage
     if (handshake_message_in.class_id().compare("DDS:Auth:PKI-DH:1.0+Reply") != 0)
     {
@@ -1934,15 +1937,15 @@ ValidationResult_t PKIDH::process_handshake_request(
         return ValidationResult_t::VALIDATION_FAILED;
     }
 
-    rih->cert_ = load_certificate(*cid);
+    std::unique_ptr<X509, decltype(& X509_free)> cert(load_certificate(*cid), X509_free);
 
-    if (rih->cert_ == nullptr)
+    if (cert == nullptr)
     {
         WARNING_SECURITY_LOGGING("PKIDH", "Cannot load certificate");
         return ValidationResult_t::VALIDATION_FAILED;
     }
 
-    X509_NAME* cert_sn = X509_get_subject_name(rih->cert_);
+    X509_NAME* cert_sn = X509_get_subject_name(cert.get());
     assert(cert_sn != nullptr);
     char* cert_sn_str = X509_NAME_oneline(cert_sn, 0, 0);
     assert(cert_sn_str != nullptr);
@@ -1964,16 +1967,19 @@ ValidationResult_t PKIDH::process_handshake_request(
         WARNING_SECURITY_LOGGING("PKIDH", "Cannot print certificate subject name in RFC2253 format");
         return ValidationResult_t::VALIDATION_FAILED;
     }
-    rih->cert_sn_rfc2253_.assign(buffer, str_length);
+    std::string cert_sn_rfc2253(buffer, str_length);
 
-    if (!verify_certificate(lih->store_, rih->cert_, lih->there_are_crls_))
+    if (!verify_certificate(lih->store_, cert.get(), lih->there_are_crls_))
     {
         WARNING_SECURITY_LOGGING("PKIDH", "Error verifying certificate");
         return ValidationResult_t::VALIDATION_FAILED;
     }
 
     // c.perm
-    if (lih->permissions_credential_token_.class_id().compare("DDS:Access:PermissionsCredential") == 0)
+    const bool expects_permissions =
+            lih->permissions_credential_token_.class_id().compare("DDS:Access:PermissionsCredential") == 0;
+    Property permission_file;
+    if (expects_permissions)
     {
         const std::vector<uint8_t>* perm = DataHolderHelper::find_binary_property_value(handshake_message_in,
                         "c.perm");
@@ -1984,11 +1990,8 @@ ValidationResult_t PKIDH::process_handshake_request(
             return ValidationResult_t::VALIDATION_FAILED;
         }
 
-        rih->permissions_credential_token_.class_id("DDS:Access:PermissionsCredential");
-        Property permission_file;
         permission_file.name("dds.perm.cert");
         permission_file.value().assign(perm->begin(), perm->end());
-        rih->permissions_credential_token_.properties().push_back(std::move(permission_file));
     }
 
     const std::vector<uint8_t>* pdata = DataHolderHelper::find_binary_property_value(handshake_message_in, "c.pdata");
@@ -2067,7 +2070,6 @@ ValidationResult_t PKIDH::process_handshake_request(
         WARNING_SECURITY_LOGGING("PKIDH", std::string("Not supported signature algorithm (") + s_dsign_algo + ")");
         return ValidationResult_t::VALIDATION_FAILED;
     }
-    rih->sign_alg_ = std::move(s_dsign_algo);
 
     // c.kagree_algo
     const std::vector<uint8_t>* kagree_algo = DataHolderHelper::find_binary_property_value(handshake_message_in,
@@ -2132,7 +2134,10 @@ ValidationResult_t PKIDH::process_handshake_request(
 
     int kagree_kind = get_dh_type(s_kagree_algo);
 
-    if ((handshake_handle->peerkeys_ = generate_dh_peer_key(dh2->value(), exception, kagree_kind)) == nullptr)
+    std::unique_ptr<EVP_PKEY, decltype(& EVP_PKEY_free)> peerkeys(
+        generate_dh_peer_key(dh2->value(), exception, kagree_kind), EVP_PKEY_free);
+
+    if (peerkeys == nullptr)
     {
         exception = _SecurityException_("Cannot store peer key from dh2");
         EMERGENCY_SECURITY_LOGGING("PKIDH", exception.what());
@@ -2249,7 +2254,7 @@ ValidationResult_t PKIDH::process_handshake_request(
     //add hash_c1
     CDRMessage::addBinaryProperty(&cdrmessage2, *hash_c1, false);
 
-    if (!check_sign_sha256(rih->cert_, cdrmessage2.buffer, cdrmessage2.length, *signature, exception))
+    if (!check_sign_sha256(cert.get(), cdrmessage2.buffer, cdrmessage2.length, *signature, exception))
     {
         WARNING_SECURITY_LOGGING("PKIDH", "Error verifying signature");
         return ValidationResult_t::VALIDATION_FAILED;
@@ -2323,18 +2328,29 @@ ValidationResult_t PKIDH::process_handshake_request(
     {
         final_message.binary_properties().push_back(std::move(bproperty));
 
-        handshake_handle->sharedsecret_ =
-                std::dynamic_pointer_cast<SharedSecretHandle>(
-            generate_sharedsecret(handshake_handle->dhkeys_, handshake_handle->peerkeys_,
-            exception));
+        std::shared_ptr<SharedSecretHandle> sharedsecret = std::dynamic_pointer_cast<SharedSecretHandle>(
+            generate_sharedsecret(handshake_handle->dhkeys_, peerkeys.get(), exception));
 
-        if (handshake_handle->sharedsecret_ != nullptr)
+        if (sharedsecret != nullptr)
         {
             // Save challenge1 y challenge2 in sharedsecret
-            (*handshake_handle->sharedsecret_)->data_.emplace_back(SharedSecret::BinaryData("Challenge1",
+            (*sharedsecret)->data_.emplace_back(SharedSecret::BinaryData("Challenge1",
                     *DataHolderHelper::find_binary_property_value(final_message, "challenge1")));
-            (*handshake_handle->sharedsecret_)->data_.emplace_back(SharedSecret::BinaryData("Challenge2",
+            (*sharedsecret)->data_.emplace_back(SharedSecret::BinaryData("Challenge2",
                     *DataHolderHelper::find_binary_property_value(final_message, "challenge2")));
+
+            // The reply is valid, so store what was read from it
+            X509_free(rih->cert_);
+            rih->cert_ = cert.release();
+            rih->cert_sn_rfc2253_ = std::move(cert_sn_rfc2253);
+            if (expects_permissions)
+            {
+                rih->permissions_credential_token_.class_id("DDS:Access:PermissionsCredential");
+                rih->permissions_credential_token_.properties().push_back(std::move(permission_file));
+            }
+            rih->sign_alg_ = std::move(s_dsign_algo);
+            handshake_handle->peerkeys_ = peerkeys.release();
+            handshake_handle->sharedsecret_ = std::move(sharedsecret);
 
             handshake_handle->handshake_message_ = std::move(final_message);
             *handshake_message_out = &handshake_handle->handshake_message_;

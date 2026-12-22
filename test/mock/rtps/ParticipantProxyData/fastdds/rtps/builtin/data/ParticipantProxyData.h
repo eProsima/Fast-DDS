@@ -56,6 +56,12 @@ public:
     {
     }
 
+    void copy(
+            const ParticipantProxyData& pdata)
+    {
+        *this = pdata;
+    }
+
     bool writeToCDRMessage(
             CDRMessage_t* /*msg*/,
             bool /*write_encapsulation*/)

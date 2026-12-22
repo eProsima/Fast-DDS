@@ -113,6 +113,11 @@ public:
 
     MOCK_CONST_METHOD0(network_factory, const NetworkFactory& ());
 
+    bool has_shm_transport()
+    {
+        return false;
+    }
+
     MOCK_METHOD0(is_intraprocess_only, bool());
 
     MOCK_METHOD0(get_persistence_guid_prefix, GuidPrefix_t());

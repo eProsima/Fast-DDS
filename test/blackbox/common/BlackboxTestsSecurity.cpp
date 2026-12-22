@@ -21,6 +21,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
+#include <functional>
 #include <map>
 #include <thread>
 
@@ -4726,6 +4727,521 @@ TEST_P(Security, MaliciousParticipantRemovalIgnore)
     writer.send(data);
     ASSERT_TRUE(data.empty());
     reader.block_for_all();
+}
+
+/**
+ * Changes a parameter of a forged DATA(p).
+ *
+ * @param pid Parameter id.
+ * @param value Parameter value, which can be changed in place.
+ * @param length Length of the parameter value.
+ * @param little_endian Whether the parameter value is little endian.
+ * @return Whether the parameter was changed.
+ */
+using DataPParameterForger = std::function<bool (uint16_t pid, octet* value, uint16_t length, bool little_endian)>;
+
+static void write_forged_u32(
+        octet* p,
+        uint32_t value,
+        bool little_endian)
+{
+    for (size_t i = 0; i < 4; ++i)
+    {
+        p[little_endian ? i : 3 - i] = static_cast<octet>((value >> (8 * i)) & 0xFF);
+    }
+}
+
+static uint32_t read_forged_u32(
+        const octet* p,
+        bool little_endian)
+{
+    uint32_t value = 0;
+    for (size_t i = 0; i < 4; ++i)
+    {
+        value |= static_cast<uint32_t>(p[little_endian ? i : 3 - i]) << (8 * i);
+    }
+    return value;
+}
+
+/**
+ * Forges the permissions token, so its permissions CA does not match the one of the target participant.
+ */
+static bool forge_permissions_token(
+        uint16_t pid,
+        octet* value,
+        uint16_t length,
+        bool)
+{
+    if (0x1002 != pid)  // PID_PERMISSIONS_TOKEN
+    {
+        return false;
+    }
+
+    // Change a character of the value of the dds.perm_ca.sn property, which follows its name
+    static const std::string name("dds.perm_ca.sn");
+    octet* const end = value + length;
+    octet* it = std::search(value, end, name.begin(), name.end());
+    if (end == it)
+    {
+        return false;
+    }
+    for (it += name.size(); it + 4 <= end; ++it)
+    {
+        if (std::all_of(it, it + 4, [](octet c)
+                {
+                    return 0 != std::isprint(c);
+                }))
+        {
+            *it = ('X' == *it) ? 'Y' : 'X';
+            return true;
+        }
+    }
+    return false;
+}
+
+/**
+ * Forges the builtin endpoint set, removing the endpoints used to exchange the cryptographic keys.
+ */
+static bool forge_builtin_endpoints(
+        uint16_t pid,
+        octet* value,
+        uint16_t length,
+        bool little_endian)
+{
+    if (0x0058 != pid || length < 4)  // PID_BUILTIN_ENDPOINT_SET
+    {
+        return false;
+    }
+
+    // BUILTIN_ENDPOINT_PARTICIPANT_VOLATILE_MESSAGE_SECURE_WRITER and _READER
+    const uint32_t volatile_message_secure_endpoints = (1u << 24) | (1u << 25);
+    write_forged_u32(value, read_forged_u32(value, little_endian) & ~volatile_message_secure_endpoints, little_endian);
+    return true;
+}
+
+/**
+ * Forges the fields of the proof of concept of the advisory: infinite lease duration and empty security info.
+ */
+static bool forge_advisory_fields(
+        uint16_t pid,
+        octet* value,
+        uint16_t length,
+        bool little_endian)
+{
+    if (0x0002 == pid && 8 <= length)  // PID_PARTICIPANT_LEASE_DURATION
+    {
+        write_forged_u32(value, 0x7FFFFFFF, little_endian);
+        write_forged_u32(value + 4, 0xFFFFFFFF, little_endian);
+        return true;
+    }
+    if (0x1005 == pid && 8 <= length)  // PID_PARTICIPANT_SECURITY_INFO
+    {
+        std::fill(value, value + 8, octet(0));
+        return true;
+    }
+    return false;
+}
+
+/**
+ * Helper for the regression tests of GHSA-q598-ch9w-xg3c.
+ *
+ * An unauthenticated attacker replays, through the plain SPDP, the DATA(p) of the victim participant with its
+ * locators redirected to a port where nobody listens, before the victim is discovered by the target participant.
+ * The victim participant is then created again, with the same GUID.
+ *
+ * @param victim Entity whose participant GUID is pre-empted by the attacker.
+ * @param target Entity whose participant receives the forged DATA(p).
+ * @param target_starts_handshake Expected authentication handshake role of the target participant.
+ * @param forge_parameter Changes other parameters of the forged DATA(p), if given.
+ */
+template<typename Victim, typename Target>
+void preempt_participant_guid(
+        Victim& victim,
+        Target& target,
+        bool target_starts_handshake,
+        const DataPParameterForger& forge_parameter = nullptr)
+{
+    // Port where nobody listens, used to redirect the locators of the forged DATA(p)
+    static constexpr uint32_t unused_port = 1;
+
+    // State shared with the transports, which outlive this function
+    struct AttackState
+    {
+        std::mutex data_p_mutex;
+        std::vector<octet> data_p;
+        std::vector<octet> target_data_p;
+        std::atomic<bool> sent_to_forged_locators{false};
+        std::atomic<bool> hold_victim_announcements{false};
+    };
+    auto state = std::make_shared<AttackState>();
+
+    // Capture the first DATA(p) sent by the victim participant, and hold its announcements when requested
+    auto victim_transport = std::make_shared<test_UDPv4TransportDescriptor>();
+    victim_transport->drop_builtin_data_messages_filter_ = [state](CDRMessage_t& msg) -> bool
+            {
+                // The transport calls this on DATA submessages from builtin writers, with msg.pos at the start of the
+                // submessage body: extra flags (2), octets to inline qos (2), reader id (4), writer id (4)
+                EntityId_t writer_id;
+                memcpy(writer_id.value, &msg.buffer[msg.pos + 8], writer_id.size);
+                if (c_EntityId_SPDPWriter == writer_id)
+                {
+                    std::lock_guard<std::mutex> guard(state->data_p_mutex);
+                    if (state->data_p.empty())
+                    {
+                        state->data_p.assign(msg.buffer, msg.buffer + msg.length);
+                    }
+                    return state->hold_victim_announcements && !state->sent_to_forged_locators;
+                }
+                return false;
+            };
+
+    auto read_u16 = [](const octet* p, bool little_endian) -> uint16_t
+            {
+                return little_endian ?
+                       static_cast<uint16_t>(p[0] | (p[1] << 8)) :
+                       static_cast<uint16_t>((p[0] << 8) | p[1]);
+            };
+    auto read_u32 = [](const octet* p, bool little_endian) -> uint32_t
+            {
+                uint32_t value = 0;
+                for (size_t i = 0; i < 4; ++i)
+                {
+                    value |= static_cast<uint32_t>(p[little_endian ? i : 3 - i]) << (8 * i);
+                }
+                return value;
+            };
+    auto write_u32 = [](octet* p, uint32_t value, bool little_endian)
+            {
+                for (size_t i = 0; i < 4; ++i)
+                {
+                    p[little_endian ? i : 3 - i] = static_cast<octet>((value >> (8 * i)) & 0xFF);
+                }
+            };
+
+    // Call visit on each parameter of the DATA(p) in an RTPS message
+    auto visit_data_p_parameters = [&read_u16](std::vector<octet>& message, const DataPParameterForger& visit)
+            {
+                size_t pos = RTPSMESSAGE_HEADER_SIZE;
+                while (pos + RTPSMESSAGE_SUBMESSAGEHEADER_SIZE <= message.size())
+                {
+                    const octet submessage_id = message[pos];
+                    const octet flags = message[pos + 1];
+                    const bool little_endian = (flags & 0x01) != 0;
+                    const uint16_t submessage_length = read_u16(&message[pos + 2], little_endian);
+                    const size_t body = pos + RTPSMESSAGE_SUBMESSAGEHEADER_SIZE;
+                    const size_t end = (0 == submessage_length) ? message.size() : body + submessage_length;
+                    if (end > message.size())
+                    {
+                        break;
+                    }
+
+                    // DATA submessage with serialized payload
+                    if (0x15 == submessage_id && 0 != (flags & 0x04))
+                    {
+                        size_t param = body + 4 + read_u16(&message[body + 2], little_endian);
+
+                        // Skip inline QoS
+                        if (0 != (flags & 0x02))
+                        {
+                            while (param + 4 <= end && 0x0001 != read_u16(&message[param], little_endian))
+                            {
+                                param += 4 + read_u16(&message[param + 2], little_endian);
+                            }
+                            param += 4;
+                        }
+
+                        // Serialized payload: encapsulation (PL_CDR_BE = 0x0002, PL_CDR_LE = 0x0003) and parameters
+                        const bool payload_little_endian = (0x03 == message[param + 1]);
+                        param += 4;
+                        while (param + 4 <= end)
+                        {
+                            const uint16_t pid = read_u16(&message[param], payload_little_endian);
+                            const uint16_t plen = read_u16(&message[param + 2], payload_little_endian);
+                            if (0x0001 == pid)  // PID_SENTINEL
+                            {
+                                break;
+                            }
+                            if (param + 4 + plen <= end)
+                            {
+                                visit(pid, &message[param + 4], plen, payload_little_endian);
+                            }
+                            param += 4 + plen;
+                        }
+                    }
+
+                    pos = end;
+                }
+            };
+
+    // Redirect the port of all the locators of the DATA(p) in an RTPS message, and forge its other parameters.
+    // Returns the number of locators redirected, and adds the number of other parameters forged to forged_parameters.
+    auto redirect_locators = [&](std::vector<octet>& message, uint32_t port, size_t& forged_parameters) -> size_t
+            {
+                size_t redirected = 0;
+                visit_data_p_parameters(message, [&](uint16_t pid, octet* value, uint16_t length, bool little_endian)
+                        {
+                            // PID_DEFAULT_UNICAST_LOCATOR, PID_METATRAFFIC_UNICAST_LOCATOR,
+                            // PID_METATRAFFIC_MULTICAST_LOCATOR, PID_DEFAULT_MULTICAST_LOCATOR
+                            // Locator: kind (4), port (4), address (16)
+                            if ((0x0031 == pid || 0x0032 == pid || 0x0033 == pid || 0x0048 == pid) && 24 <= length)
+                            {
+                                write_u32(value + 4, port, little_endian);
+                                ++redirected;
+                            }
+                            else if (forge_parameter && forge_parameter(pid, value, length, little_endian))
+                            {
+                                ++forged_parameters;
+                            }
+                            return true;
+                        });
+                return redirected;
+            };
+
+    // UDPv4 metatraffic unicast locators of the DATA(p) in an RTPS message
+    auto metatraffic_unicast_locators = [&](std::vector<octet> message) -> std::vector<Locator_t>
+            {
+                std::vector<Locator_t> locators;
+                visit_data_p_parameters(message, [&](uint16_t pid, octet* value, uint16_t length, bool little_endian)
+                        {
+                            // PID_METATRAFFIC_UNICAST_LOCATOR. Locator: kind (4), port (4), address (16)
+                            if (0x0032 == pid && 24 <= length &&
+                            LOCATOR_KIND_UDPv4 == static_cast<int32_t>(read_u32(value, little_endian)))
+                            {
+                                Locator_t locator;
+                                locator.kind = LOCATOR_KIND_UDPv4;
+                                locator.port = read_u32(value + 4, little_endian);
+                                memcpy(locator.address, value + 8, sizeof(locator.address));
+                                locators.push_back(locator);
+                            }
+                            return true;
+                        });
+                return locators;
+            };
+
+    // Fixed prefix, so the victim participant gets the same GUID every time it is created
+    GuidPrefix_t requested_prefix;
+    requested_prefix.value[0] = 0x01;
+    requested_prefix.value[1] = 0x0f;
+    requested_prefix.value[10] = 0xca;
+    requested_prefix.value[11] = 0xfe;
+    victim.guid_prefix(requested_prefix).disable_builtin_transport().add_user_transport_to_pparams(victim_transport);
+
+    // Create the victim participant alone, to know its GUID and capture its DATA(p)
+    victim.init();
+    ASSERT_TRUE(victim.isInitialized());
+    const GUID_t victim_participant_guid = victim.participant_guid();
+
+    std::vector<octet> forged_data_p;
+    for (size_t i = 0; i < 50 && forged_data_p.empty(); ++i)
+    {
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        std::lock_guard<std::mutex> guard(state->data_p_mutex);
+        forged_data_p = state->data_p;
+    }
+    victim.destroy();
+    ASSERT_FALSE(forged_data_p.empty());
+    size_t forged_parameters = 0;
+    ASSERT_LT(0u, redirect_locators(forged_data_p, unused_port, forged_parameters));
+    ASSERT_TRUE(!forge_parameter || 0u < forged_parameters);
+
+    // Create the target participant, which has never discovered the victim participant.
+    // Detect when it sends anything to the redirected locators, which proves it stored the forged DATA(p).
+    auto target_transport = std::make_shared<test_UDPv4TransportDescriptor>();
+    target_transport->locator_filter_ = [state](const Locator_t& destination) -> bool
+            {
+                if (unused_port == destination.port)
+                {
+                    state->sent_to_forged_locators = true;
+                }
+                return false;
+            };
+    // Capture the first DATA(p) sent by the target participant, to know its metatraffic unicast locators
+    target_transport->drop_builtin_data_messages_filter_ = [state](CDRMessage_t& msg) -> bool
+            {
+                EntityId_t writer_id;
+                memcpy(writer_id.value, &msg.buffer[msg.pos + 8], writer_id.size);
+                if (c_EntityId_SPDPWriter == writer_id)
+                {
+                    std::lock_guard<std::mutex> guard(state->data_p_mutex);
+                    if (state->target_data_p.empty())
+                    {
+                        state->target_data_p.assign(msg.buffer, msg.buffer + msg.length);
+                    }
+                }
+                return false;
+            };
+    target.disable_builtin_transport().add_user_transport_to_pparams(target_transport).init();
+    ASSERT_TRUE(target.isInitialized());
+
+    // PKI-DH: the participant with the lower key starts the handshake
+    ASSERT_EQ(target_starts_handshake, target.participant_guid() < victim_participant_guid);
+
+    std::vector<octet> target_data_p;
+    for (size_t i = 0; i < 50 && target_data_p.empty(); ++i)
+    {
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        std::lock_guard<std::mutex> guard(state->data_p_mutex);
+        target_data_p = state->target_data_p;
+    }
+    ASSERT_FALSE(target_data_p.empty());
+    const std::vector<Locator_t> target_locators = metatraffic_unicast_locators(target_data_p);
+    ASSERT_FALSE(target_locators.empty());
+
+    // Send the forged DATA(p) to the target participant through the plain SPDP: to its metatraffic unicast locators,
+    // and to the SPDP multicast locator, which UDPMessageSender cannot reach on every platform (e.g. macOS)
+    UDPMessageSender fake_msg_sender;
+    auto domain_id = static_cast<uint32_t>(GET_PID() % 230);
+
+    Locator_t mcast_locator;
+    ASSERT_TRUE(IPLocator::setIPv4(mcast_locator, "239.255.0.1"));
+    mcast_locator.port = 7400 + 250 * domain_id;
+
+    CDRMessage_t msg(0);
+    uint32_t msg_len = static_cast<uint32_t>(forged_data_p.size());
+    msg.init(forged_data_p.data(), msg_len);
+    msg.length = msg_len;
+    msg.pos = msg_len;
+
+    if (!target_starts_handshake)
+    {
+        // The target waits for the handshake request of the victim, so it only sends something to the forged locators
+        // when replying to it. Create the victim participant again, with the same GUID, holding its announcements
+        // until then, so the target cannot know its actual locators before.
+        state->hold_victim_announcements = true;
+        victim.init();
+        ASSERT_TRUE(victim.isInitialized());
+        ASSERT_EQ(victim_participant_guid, victim.participant_guid());
+    }
+
+    // Send the forged DATA(p) until the target sends something to the forged locators, which proves it was stored
+    for (size_t i = 0; i < 100 && !state->sent_to_forged_locators; ++i)
+    {
+        fake_msg_sender.send(msg, mcast_locator);
+        for (const Locator_t& target_locator : target_locators)
+        {
+            fake_msg_sender.send(msg, target_locator);
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    }
+    ASSERT_TRUE(state->sent_to_forged_locators);
+
+    if (target_starts_handshake)
+    {
+        // Create the victim participant again, with the same GUID
+        victim.init();
+        ASSERT_TRUE(victim.isInitialized());
+        ASSERT_EQ(victim_participant_guid, victim.participant_guid());
+    }
+}
+
+/**
+ * Regression test for GHSA-q598-ch9w-xg3c.
+ *
+ * After the attack done by preempt_participant_guid, the victim participant must still be authenticated by the target
+ * participant, and both must communicate.
+ *
+ * @param reader_is_victim Whether the victim participant is the one of the reader, instead of the one of the writer.
+ * @param target_starts_handshake Expected authentication handshake role of the target participant.
+ * @param forge_parameter Changes other parameters of the forged DATA(p), if given.
+ */
+static void run_participant_guid_preemption_test(
+        bool reader_is_victim,
+        bool target_starts_handshake,
+        const DataPParameterForger& forge_parameter = nullptr)
+{
+    PubSubWriter<HelloWorldPubSubType> writer("HelloWorldTopic_MaliciousParticipantGuidPreemptionIgnore");
+    PubSubReader<HelloWorldPubSubType> reader("HelloWorldTopic_MaliciousParticipantGuidPreemptionIgnore");
+
+    // Set common QoS
+    reader.history_depth(10).reliability(eprosima::fastdds::dds::RELIABLE_RELIABILITY_QOS);
+    writer.history_depth(10).reliability(eprosima::fastdds::dds::RELIABLE_RELIABILITY_QOS);
+
+    // Configure security
+    const std::string governance_file("governance_helloworld_all_enable.smime");
+    const std::string permissions_file("permissions_helloworld.smime");
+    CommonPermissionsConfigure(reader, writer, governance_file, permissions_file);
+
+    if (reader_is_victim)
+    {
+        ASSERT_NO_FATAL_FAILURE(preempt_participant_guid(reader, writer, target_starts_handshake, forge_parameter));
+    }
+    else
+    {
+        ASSERT_NO_FATAL_FAILURE(preempt_participant_guid(writer, reader, target_starts_handshake, forge_parameter));
+    }
+
+    // The victim participant should be authenticated and discovered by the target participant
+    ASSERT_TRUE(reader.wait_participant_discovery(1, std::chrono::seconds(10)));
+    reader.wait_discovery(std::chrono::seconds(10));
+    ASSERT_EQ(1u, reader.get_matched());
+    writer.wait_discovery(std::chrono::seconds(10));
+    ASSERT_EQ(1u, writer.get_matched());
+
+    auto data = default_helloworld_data_generator();
+    const size_t expected_samples = data.size();
+    reader.startReception(data);
+    writer.send(data);
+    ASSERT_TRUE(data.empty());
+    ASSERT_EQ(expected_samples, reader.block_for_all(std::chrono::seconds(10)));
+}
+
+/**
+ * Regression test for GHSA-q598-ch9w-xg3c, where the target participant starts the authentication handshake, and sends
+ * its handshake requests to the forged locators.
+ */
+TEST(Security, MaliciousParticipantGuidPreemptionIgnore_TargetStartsHandshake)
+{
+    // With the certificates used, the reader participant has the lower key
+    run_participant_guid_preemption_test(false, true);
+}
+
+/**
+ * Regression test for GHSA-q598-ch9w-xg3c, where the victim participant starts the authentication handshake, and the
+ * target participant sends its handshake replies to the forged locators.
+ */
+TEST(Security, MaliciousParticipantGuidPreemptionIgnore_VictimStartsHandshake)
+{
+    // With the certificates used, the reader participant has the lower key
+    run_participant_guid_preemption_test(true, false);
+}
+
+/**
+ * Regression test for GHSA-q598-ch9w-xg3c, where the forged DATA(p) also has a permissions token the target participant
+ * does not accept, and the target participant starts the authentication handshake.
+ * Only the data authenticated by the handshake must be used to authorize the victim participant.
+ */
+TEST(Security, MaliciousParticipantGuidPreemptionIgnore_ForgedPermissionsToken_TargetStartsHandshake)
+{
+    run_participant_guid_preemption_test(false, true, forge_permissions_token);
+}
+
+/**
+ * Regression test for GHSA-q598-ch9w-xg3c, where the forged DATA(p) also has a permissions token the target participant
+ * does not accept, and the victim participant starts the authentication handshake.
+ * Only the data authenticated by the handshake must be used to authorize the victim participant.
+ */
+TEST(Security, MaliciousParticipantGuidPreemptionIgnore_ForgedPermissionsToken_VictimStartsHandshake)
+{
+    run_participant_guid_preemption_test(true, false, forge_permissions_token);
+}
+
+/**
+ * Regression test for GHSA-q598-ch9w-xg3c, where the forged DATA(p) also lacks the builtin endpoints used to exchange
+ * the cryptographic keys.
+ * Only the data authenticated by the handshake must be used to match the builtin endpoints of the victim participant.
+ */
+TEST(Security, MaliciousParticipantGuidPreemptionIgnore_ForgedBuiltinEndpoints)
+{
+    run_participant_guid_preemption_test(false, true, forge_builtin_endpoints);
+}
+
+/**
+ * Regression test for GHSA-q598-ch9w-xg3c, where the forged DATA(p) also has the fields of the proof of concept of the
+ * advisory: infinite lease duration and empty security info.
+ */
+TEST(Security, MaliciousParticipantGuidPreemptionIgnore_AdvisoryFields)
+{
+    run_participant_guid_preemption_test(true, false, forge_advisory_fields);
 }
 
 TEST(Security, ValidateAuthenticationHandshakePropertiesParsing)
