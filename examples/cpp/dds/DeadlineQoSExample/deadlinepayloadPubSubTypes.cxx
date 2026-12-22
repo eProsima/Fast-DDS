@@ -96,6 +96,10 @@ bool HelloMsgPubSubType::serialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     // Get the serialized length
 #if FASTCDR_VERSION_MAJOR == 1
@@ -137,6 +141,10 @@ bool HelloMsgPubSubType::deserialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     return true;
 }
@@ -163,6 +171,10 @@ std::function<uint32_t()> HelloMsgPubSubType::getSerializedSizeProvider(
                            4u /*encapsulation*/;
                }
                catch (eprosima::fastcdr::exception::Exception& /*exception*/)
+               {
+                   return 0;
+               }
+               catch (const std::exception& /*exception*/)
                {
                    return 0;
                }

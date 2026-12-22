@@ -21,7 +21,6 @@
 
 
 #include <algorithm>
-#include <cstring>
 #include <mutex>
 
 #include <fastdds/rtps/common/CdrSerialization.hpp>
@@ -154,7 +153,6 @@ std::function<uint32_t()> samplePubSubType::getSerializedSizeProvider(
         void* data,
         DataRepresentationId_t data_representation)
 {
-<<<<<<< HEAD:examples/cpp/dds/Configurability/samplePubSubTypes.cxx
     return [data, data_representation]() -> uint32_t
            {
 #if FASTCDR_VERSION_MAJOR == 1
@@ -176,29 +174,12 @@ std::function<uint32_t()> samplePubSubType::getSerializedSizeProvider(
                {
                    return 0;
                }
+               catch (const std::exception& /*exception*/)
+               {
+                   return 0;
+               }
 #endif // FASTCDR_VERSION_MAJOR == 1
            };
-=======
-    try
-    {
-        eprosima::fastcdr::CdrSizeCalculator calculator(
-            data_representation == DataRepresentationId_t::XCDR_DATA_REPRESENTATION ?
-            eprosima::fastcdr::CdrVersion::XCDRv1 :eprosima::fastcdr::CdrVersion::XCDRv2);
-        size_t current_alignment {0};
-        const ::ShapeType* p_type =
-                static_cast<const ::ShapeType*>(data);
-        auto calc_size = calculator.calculate_serialized_size(*p_type, current_alignment);
-        return static_cast<uint32_t>(calc_size) + 4u /*encapsulation*/;
-    }
-    catch (eprosima::fastcdr::exception::Exception& /*exception*/)
-    {
-        return 0;
-    }
-    catch (const std::exception& /*exception*/)
-    {
-        return 0;
-    }
->>>>>>> 092b5ec (Extend try-catch with std::exception (#6671)):examples/cpp/topic_instances/ShapeTypePubSubTypes.cxx
 }
 
 void* samplePubSubType::createData()
@@ -227,12 +208,6 @@ bool samplePubSubType::getKey(
     {
         return false;
     }
-
-    // The key buffer is reused between calls, so clear it before serializing the key.
-    // Fast CDR skips alignment padding without writing it, and the non-MD5 path copies 16 bytes even when the
-    // serialized key is shorter. Without this, bytes from previously serialized keys would leak into the
-    // instance handle, and the same key could get different handles.
-    std::memset(key_buffer, 0, (std::max)(ShapeType_max_key_cdr_typesize, 16u));
 
     // Object that manages the raw buffer.
     eprosima::fastcdr::FastBuffer fastbuffer(reinterpret_cast<char*>(key_buffer),

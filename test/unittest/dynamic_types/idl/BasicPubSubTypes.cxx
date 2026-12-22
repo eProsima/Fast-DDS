@@ -94,6 +94,10 @@ bool EnumStructPubSubType::serialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     // Get the serialized length
 #if FASTCDR_VERSION_MAJOR == 1
@@ -135,6 +139,10 @@ bool EnumStructPubSubType::deserialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     return true;
 }
@@ -161,6 +169,10 @@ std::function<uint32_t()> EnumStructPubSubType::getSerializedSizeProvider(
                            4u /*encapsulation*/;
                }
                catch (eprosima::fastcdr::exception::Exception& /*exception*/)
+               {
+                   return 0;
+               }
+               catch (const std::exception& /*exception*/)
                {
                    return 0;
                }
@@ -250,6 +262,10 @@ bool AliasStructPubSubType::serialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     // Get the serialized length
 #if FASTCDR_VERSION_MAJOR == 1
@@ -291,6 +307,10 @@ bool AliasStructPubSubType::deserialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     return true;
 }
@@ -317,6 +337,10 @@ std::function<uint32_t()> AliasStructPubSubType::getSerializedSizeProvider(
                            4u /*encapsulation*/;
                }
                catch (eprosima::fastcdr::exception::Exception& /*exception*/)
+               {
+                   return 0;
+               }
+               catch (const std::exception& /*exception*/)
                {
                    return 0;
                }
@@ -406,6 +430,10 @@ bool AliasAliasStructPubSubType::serialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     // Get the serialized length
 #if FASTCDR_VERSION_MAJOR == 1
@@ -447,6 +475,10 @@ bool AliasAliasStructPubSubType::deserialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     return true;
 }
@@ -473,6 +505,10 @@ std::function<uint32_t()> AliasAliasStructPubSubType::getSerializedSizeProvider(
                            4u /*encapsulation*/;
                }
                catch (eprosima::fastcdr::exception::Exception& /*exception*/)
+               {
+                   return 0;
+               }
+               catch (const std::exception& /*exception*/)
                {
                    return 0;
                }
@@ -562,6 +598,10 @@ bool BoolStructPubSubType::serialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     // Get the serialized length
 #if FASTCDR_VERSION_MAJOR == 1
@@ -603,6 +643,10 @@ bool BoolStructPubSubType::deserialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     return true;
 }
@@ -629,6 +673,10 @@ std::function<uint32_t()> BoolStructPubSubType::getSerializedSizeProvider(
                            4u /*encapsulation*/;
                }
                catch (eprosima::fastcdr::exception::Exception& /*exception*/)
+               {
+                   return 0;
+               }
+               catch (const std::exception& /*exception*/)
                {
                    return 0;
                }
@@ -718,6 +766,10 @@ bool OctetStructPubSubType::serialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     // Get the serialized length
 #if FASTCDR_VERSION_MAJOR == 1
@@ -759,6 +811,10 @@ bool OctetStructPubSubType::deserialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     return true;
 }
@@ -785,6 +841,10 @@ std::function<uint32_t()> OctetStructPubSubType::getSerializedSizeProvider(
                            4u /*encapsulation*/;
                }
                catch (eprosima::fastcdr::exception::Exception& /*exception*/)
+               {
+                   return 0;
+               }
+               catch (const std::exception& /*exception*/)
                {
                    return 0;
                }
@@ -874,6 +934,10 @@ bool ShortStructPubSubType::serialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     // Get the serialized length
 #if FASTCDR_VERSION_MAJOR == 1
@@ -915,6 +979,10 @@ bool ShortStructPubSubType::deserialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     return true;
 }
@@ -941,6 +1009,10 @@ std::function<uint32_t()> ShortStructPubSubType::getSerializedSizeProvider(
                            4u /*encapsulation*/;
                }
                catch (eprosima::fastcdr::exception::Exception& /*exception*/)
+               {
+                   return 0;
+               }
+               catch (const std::exception& /*exception*/)
                {
                    return 0;
                }
@@ -1030,6 +1102,10 @@ bool LongStructPubSubType::serialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     // Get the serialized length
 #if FASTCDR_VERSION_MAJOR == 1
@@ -1071,6 +1147,10 @@ bool LongStructPubSubType::deserialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     return true;
 }
@@ -1097,6 +1177,10 @@ std::function<uint32_t()> LongStructPubSubType::getSerializedSizeProvider(
                            4u /*encapsulation*/;
                }
                catch (eprosima::fastcdr::exception::Exception& /*exception*/)
+               {
+                   return 0;
+               }
+               catch (const std::exception& /*exception*/)
                {
                    return 0;
                }
@@ -1186,6 +1270,10 @@ bool LongLongStructPubSubType::serialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     // Get the serialized length
 #if FASTCDR_VERSION_MAJOR == 1
@@ -1227,6 +1315,10 @@ bool LongLongStructPubSubType::deserialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     return true;
 }
@@ -1253,6 +1345,10 @@ std::function<uint32_t()> LongLongStructPubSubType::getSerializedSizeProvider(
                            4u /*encapsulation*/;
                }
                catch (eprosima::fastcdr::exception::Exception& /*exception*/)
+               {
+                   return 0;
+               }
+               catch (const std::exception& /*exception*/)
                {
                    return 0;
                }
@@ -1342,6 +1438,10 @@ bool UShortStructPubSubType::serialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     // Get the serialized length
 #if FASTCDR_VERSION_MAJOR == 1
@@ -1383,6 +1483,10 @@ bool UShortStructPubSubType::deserialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     return true;
 }
@@ -1409,6 +1513,10 @@ std::function<uint32_t()> UShortStructPubSubType::getSerializedSizeProvider(
                            4u /*encapsulation*/;
                }
                catch (eprosima::fastcdr::exception::Exception& /*exception*/)
+               {
+                   return 0;
+               }
+               catch (const std::exception& /*exception*/)
                {
                    return 0;
                }
@@ -1498,6 +1606,10 @@ bool ULongStructPubSubType::serialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     // Get the serialized length
 #if FASTCDR_VERSION_MAJOR == 1
@@ -1539,6 +1651,10 @@ bool ULongStructPubSubType::deserialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     return true;
 }
@@ -1565,6 +1681,10 @@ std::function<uint32_t()> ULongStructPubSubType::getSerializedSizeProvider(
                            4u /*encapsulation*/;
                }
                catch (eprosima::fastcdr::exception::Exception& /*exception*/)
+               {
+                   return 0;
+               }
+               catch (const std::exception& /*exception*/)
                {
                    return 0;
                }
@@ -1654,6 +1774,10 @@ bool ULongLongStructPubSubType::serialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     // Get the serialized length
 #if FASTCDR_VERSION_MAJOR == 1
@@ -1695,6 +1819,10 @@ bool ULongLongStructPubSubType::deserialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     return true;
 }
@@ -1721,6 +1849,10 @@ std::function<uint32_t()> ULongLongStructPubSubType::getSerializedSizeProvider(
                            4u /*encapsulation*/;
                }
                catch (eprosima::fastcdr::exception::Exception& /*exception*/)
+               {
+                   return 0;
+               }
+               catch (const std::exception& /*exception*/)
                {
                    return 0;
                }
@@ -1810,6 +1942,10 @@ bool FloatStructPubSubType::serialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     // Get the serialized length
 #if FASTCDR_VERSION_MAJOR == 1
@@ -1851,6 +1987,10 @@ bool FloatStructPubSubType::deserialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     return true;
 }
@@ -1877,6 +2017,10 @@ std::function<uint32_t()> FloatStructPubSubType::getSerializedSizeProvider(
                            4u /*encapsulation*/;
                }
                catch (eprosima::fastcdr::exception::Exception& /*exception*/)
+               {
+                   return 0;
+               }
+               catch (const std::exception& /*exception*/)
                {
                    return 0;
                }
@@ -1966,6 +2110,10 @@ bool DoubleStructPubSubType::serialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     // Get the serialized length
 #if FASTCDR_VERSION_MAJOR == 1
@@ -2007,6 +2155,10 @@ bool DoubleStructPubSubType::deserialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     return true;
 }
@@ -2033,6 +2185,10 @@ std::function<uint32_t()> DoubleStructPubSubType::getSerializedSizeProvider(
                            4u /*encapsulation*/;
                }
                catch (eprosima::fastcdr::exception::Exception& /*exception*/)
+               {
+                   return 0;
+               }
+               catch (const std::exception& /*exception*/)
                {
                    return 0;
                }
@@ -2122,6 +2278,10 @@ bool LongDoubleStructPubSubType::serialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     // Get the serialized length
 #if FASTCDR_VERSION_MAJOR == 1
@@ -2163,6 +2323,10 @@ bool LongDoubleStructPubSubType::deserialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     return true;
 }
@@ -2189,6 +2353,10 @@ std::function<uint32_t()> LongDoubleStructPubSubType::getSerializedSizeProvider(
                            4u /*encapsulation*/;
                }
                catch (eprosima::fastcdr::exception::Exception& /*exception*/)
+               {
+                   return 0;
+               }
+               catch (const std::exception& /*exception*/)
                {
                    return 0;
                }
@@ -2278,6 +2446,10 @@ bool CharStructPubSubType::serialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     // Get the serialized length
 #if FASTCDR_VERSION_MAJOR == 1
@@ -2319,6 +2491,10 @@ bool CharStructPubSubType::deserialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     return true;
 }
@@ -2345,6 +2521,10 @@ std::function<uint32_t()> CharStructPubSubType::getSerializedSizeProvider(
                            4u /*encapsulation*/;
                }
                catch (eprosima::fastcdr::exception::Exception& /*exception*/)
+               {
+                   return 0;
+               }
+               catch (const std::exception& /*exception*/)
                {
                    return 0;
                }
@@ -2434,6 +2614,10 @@ bool WCharStructPubSubType::serialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     // Get the serialized length
 #if FASTCDR_VERSION_MAJOR == 1
@@ -2475,6 +2659,10 @@ bool WCharStructPubSubType::deserialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     return true;
 }
@@ -2501,6 +2689,10 @@ std::function<uint32_t()> WCharStructPubSubType::getSerializedSizeProvider(
                            4u /*encapsulation*/;
                }
                catch (eprosima::fastcdr::exception::Exception& /*exception*/)
+               {
+                   return 0;
+               }
+               catch (const std::exception& /*exception*/)
                {
                    return 0;
                }
@@ -2590,6 +2782,10 @@ bool StringStructPubSubType::serialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     // Get the serialized length
 #if FASTCDR_VERSION_MAJOR == 1
@@ -2631,6 +2827,10 @@ bool StringStructPubSubType::deserialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     return true;
 }
@@ -2657,6 +2857,10 @@ std::function<uint32_t()> StringStructPubSubType::getSerializedSizeProvider(
                            4u /*encapsulation*/;
                }
                catch (eprosima::fastcdr::exception::Exception& /*exception*/)
+               {
+                   return 0;
+               }
+               catch (const std::exception& /*exception*/)
                {
                    return 0;
                }
@@ -2746,6 +2950,10 @@ bool WStringStructPubSubType::serialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     // Get the serialized length
 #if FASTCDR_VERSION_MAJOR == 1
@@ -2787,6 +2995,10 @@ bool WStringStructPubSubType::deserialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     return true;
 }
@@ -2813,6 +3025,10 @@ std::function<uint32_t()> WStringStructPubSubType::getSerializedSizeProvider(
                            4u /*encapsulation*/;
                }
                catch (eprosima::fastcdr::exception::Exception& /*exception*/)
+               {
+                   return 0;
+               }
+               catch (const std::exception& /*exception*/)
                {
                    return 0;
                }
@@ -2902,6 +3118,10 @@ bool LargeStringStructPubSubType::serialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     // Get the serialized length
 #if FASTCDR_VERSION_MAJOR == 1
@@ -2943,6 +3163,10 @@ bool LargeStringStructPubSubType::deserialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     return true;
 }
@@ -2969,6 +3193,10 @@ std::function<uint32_t()> LargeStringStructPubSubType::getSerializedSizeProvider
                            4u /*encapsulation*/;
                }
                catch (eprosima::fastcdr::exception::Exception& /*exception*/)
+               {
+                   return 0;
+               }
+               catch (const std::exception& /*exception*/)
                {
                    return 0;
                }
@@ -3058,6 +3286,10 @@ bool LargeWStringStructPubSubType::serialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     // Get the serialized length
 #if FASTCDR_VERSION_MAJOR == 1
@@ -3099,6 +3331,10 @@ bool LargeWStringStructPubSubType::deserialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     return true;
 }
@@ -3125,6 +3361,10 @@ std::function<uint32_t()> LargeWStringStructPubSubType::getSerializedSizeProvide
                            4u /*encapsulation*/;
                }
                catch (eprosima::fastcdr::exception::Exception& /*exception*/)
+               {
+                   return 0;
+               }
+               catch (const std::exception& /*exception*/)
                {
                    return 0;
                }
@@ -3214,6 +3454,10 @@ bool ArraytStructPubSubType::serialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     // Get the serialized length
 #if FASTCDR_VERSION_MAJOR == 1
@@ -3255,6 +3499,10 @@ bool ArraytStructPubSubType::deserialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     return true;
 }
@@ -3281,6 +3529,10 @@ std::function<uint32_t()> ArraytStructPubSubType::getSerializedSizeProvider(
                            4u /*encapsulation*/;
                }
                catch (eprosima::fastcdr::exception::Exception& /*exception*/)
+               {
+                   return 0;
+               }
+               catch (const std::exception& /*exception*/)
                {
                    return 0;
                }
@@ -3372,6 +3624,10 @@ bool ArrayArrayStructPubSubType::serialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     // Get the serialized length
 #if FASTCDR_VERSION_MAJOR == 1
@@ -3413,6 +3669,10 @@ bool ArrayArrayStructPubSubType::deserialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     return true;
 }
@@ -3439,6 +3699,10 @@ std::function<uint32_t()> ArrayArrayStructPubSubType::getSerializedSizeProvider(
                            4u /*encapsulation*/;
                }
                catch (eprosima::fastcdr::exception::Exception& /*exception*/)
+               {
+                   return 0;
+               }
+               catch (const std::exception& /*exception*/)
                {
                    return 0;
                }
@@ -3530,6 +3794,10 @@ bool SequenceStructPubSubType::serialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     // Get the serialized length
 #if FASTCDR_VERSION_MAJOR == 1
@@ -3571,6 +3839,10 @@ bool SequenceStructPubSubType::deserialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     return true;
 }
@@ -3597,6 +3869,10 @@ std::function<uint32_t()> SequenceStructPubSubType::getSerializedSizeProvider(
                            4u /*encapsulation*/;
                }
                catch (eprosima::fastcdr::exception::Exception& /*exception*/)
+               {
+                   return 0;
+               }
+               catch (const std::exception& /*exception*/)
                {
                    return 0;
                }
@@ -3690,6 +3966,10 @@ bool SequenceSequenceStructPubSubType::serialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     // Get the serialized length
 #if FASTCDR_VERSION_MAJOR == 1
@@ -3731,6 +4011,10 @@ bool SequenceSequenceStructPubSubType::deserialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     return true;
 }
@@ -3757,6 +4041,10 @@ std::function<uint32_t()> SequenceSequenceStructPubSubType::getSerializedSizePro
                            4u /*encapsulation*/;
                }
                catch (eprosima::fastcdr::exception::Exception& /*exception*/)
+               {
+                   return 0;
+               }
+               catch (const std::exception& /*exception*/)
                {
                    return 0;
                }
@@ -3848,6 +4136,10 @@ bool MapStructPubSubType::serialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     // Get the serialized length
 #if FASTCDR_VERSION_MAJOR == 1
@@ -3889,6 +4181,10 @@ bool MapStructPubSubType::deserialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     return true;
 }
@@ -3915,6 +4211,10 @@ std::function<uint32_t()> MapStructPubSubType::getSerializedSizeProvider(
                            4u /*encapsulation*/;
                }
                catch (eprosima::fastcdr::exception::Exception& /*exception*/)
+               {
+                   return 0;
+               }
+               catch (const std::exception& /*exception*/)
                {
                    return 0;
                }
@@ -4008,6 +4308,10 @@ bool MapMapStructPubSubType::serialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     // Get the serialized length
 #if FASTCDR_VERSION_MAJOR == 1
@@ -4049,6 +4353,10 @@ bool MapMapStructPubSubType::deserialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     return true;
 }
@@ -4075,6 +4383,10 @@ std::function<uint32_t()> MapMapStructPubSubType::getSerializedSizeProvider(
                            4u /*encapsulation*/;
                }
                catch (eprosima::fastcdr::exception::Exception& /*exception*/)
+               {
+                   return 0;
+               }
+               catch (const std::exception& /*exception*/)
                {
                    return 0;
                }
@@ -4165,6 +4477,10 @@ bool BitsetStructPubSubType::serialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     // Get the serialized length
 #if FASTCDR_VERSION_MAJOR == 1
@@ -4206,6 +4522,10 @@ bool BitsetStructPubSubType::deserialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     return true;
 }
@@ -4232,6 +4552,10 @@ std::function<uint32_t()> BitsetStructPubSubType::getSerializedSizeProvider(
                            4u /*encapsulation*/;
                }
                catch (eprosima::fastcdr::exception::Exception& /*exception*/)
+               {
+                   return 0;
+               }
+               catch (const std::exception& /*exception*/)
                {
                    return 0;
                }
@@ -4321,6 +4645,10 @@ bool StructStructPubSubType::serialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     // Get the serialized length
 #if FASTCDR_VERSION_MAJOR == 1
@@ -4362,6 +4690,10 @@ bool StructStructPubSubType::deserialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     return true;
 }
@@ -4388,6 +4720,10 @@ std::function<uint32_t()> StructStructPubSubType::getSerializedSizeProvider(
                            4u /*encapsulation*/;
                }
                catch (eprosima::fastcdr::exception::Exception& /*exception*/)
+               {
+                   return 0;
+               }
+               catch (const std::exception& /*exception*/)
                {
                    return 0;
                }
@@ -4477,6 +4813,10 @@ bool StructStructStructPubSubType::serialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     // Get the serialized length
 #if FASTCDR_VERSION_MAJOR == 1
@@ -4518,6 +4858,10 @@ bool StructStructStructPubSubType::deserialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     return true;
 }
@@ -4544,6 +4888,10 @@ std::function<uint32_t()> StructStructStructPubSubType::getSerializedSizeProvide
                            4u /*encapsulation*/;
                }
                catch (eprosima::fastcdr::exception::Exception& /*exception*/)
+               {
+                   return 0;
+               }
+               catch (const std::exception& /*exception*/)
                {
                    return 0;
                }
@@ -4645,6 +4993,10 @@ bool SimpleUnionStructPubSubType::serialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     // Get the serialized length
 #if FASTCDR_VERSION_MAJOR == 1
@@ -4686,6 +5038,10 @@ bool SimpleUnionStructPubSubType::deserialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     return true;
 }
@@ -4712,6 +5068,10 @@ std::function<uint32_t()> SimpleUnionStructPubSubType::getSerializedSizeProvider
                            4u /*encapsulation*/;
                }
                catch (eprosima::fastcdr::exception::Exception& /*exception*/)
+               {
+                   return 0;
+               }
+               catch (const std::exception& /*exception*/)
                {
                    return 0;
                }
@@ -4801,6 +5161,10 @@ bool UnionUnionUnionStructPubSubType::serialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     // Get the serialized length
 #if FASTCDR_VERSION_MAJOR == 1
@@ -4842,6 +5206,10 @@ bool UnionUnionUnionStructPubSubType::deserialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     return true;
 }
@@ -4868,6 +5236,10 @@ std::function<uint32_t()> UnionUnionUnionStructPubSubType::getSerializedSizeProv
                            4u /*encapsulation*/;
                }
                catch (eprosima::fastcdr::exception::Exception& /*exception*/)
+               {
+                   return 0;
+               }
+               catch (const std::exception& /*exception*/)
                {
                    return 0;
                }
@@ -4957,6 +5329,10 @@ bool WCharUnionStructPubSubType::serialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     // Get the serialized length
 #if FASTCDR_VERSION_MAJOR == 1
@@ -4998,6 +5374,10 @@ bool WCharUnionStructPubSubType::deserialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     return true;
 }
@@ -5024,6 +5404,10 @@ std::function<uint32_t()> WCharUnionStructPubSubType::getSerializedSizeProvider(
                            4u /*encapsulation*/;
                }
                catch (eprosima::fastcdr::exception::Exception& /*exception*/)
+               {
+                   return 0;
+               }
+               catch (const std::exception& /*exception*/)
                {
                    return 0;
                }
