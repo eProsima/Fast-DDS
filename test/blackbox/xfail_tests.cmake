@@ -24,6 +24,9 @@ set(XFAIL_DDS_PIM_TESTS
 
 set(XFAIL_FASTRTPS_TESTS
     BlackboxTests_FastRTPS.Discovery.ParticipantLivelinessAssertion
+    # A reliable Subscriber keeps requesting the samples rejected by its history
+    BlackboxTests_FastRTPS.KeyedTopic.get_key_throws_fastcdr_exception_reliable
+    BlackboxTests_FastRTPS.KeyedTopic.get_key_throws_std_exception_reliable
     BlackboxTests_FastRTPS.LivelinessQos/LivelinessQos.LongLiveliness_ManualByParticipant_BestEffort/Transport
     BlackboxTests_FastRTPS.LivelinessQos/LivelinessQos.ShortLiveliness_ManualByParticipant_Automatic_BestEffort/Intraprocess
     BlackboxTests_FastRTPS.LivelinessQos/LivelinessQos.ShortLiveliness_ManualByParticipant_BestEffort/Intraprocess

@@ -18,11 +18,14 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <exception>
 #include <limits>
 #include <memory>
 #include <mutex>
 
 #include "DataReaderHistory.hpp"
+
+#include <fastcdr/exceptions/Exception.h>
 
 #include <fastdds/dds/topic/TopicDescription.hpp>
 #include <fastdds/dds/topic/TypeSupport.hpp>
@@ -174,12 +177,33 @@ DataReaderHistory::DataReaderHistory(
                     if (type_ != nullptr)
                     {
                         EPROSIMA_LOG_INFO(SUBSCRIBER, "Getting Key of change with no Key transmitted");
-                        type_->deserialize(&a_change->serializedPayload, get_key_object_);
                         bool is_key_protected = false;
 #if HAVE_SECURITY
                         is_key_protected = mp_reader->getAttributes().security_attributes().is_key_protected;
 #endif // if HAVE_SECURITY
-                        return type_->getKey(get_key_object_, &a_change->instanceHandle, is_key_protected);
+                        // This runs on the reception thread with a payload sent by a remote writer, so an exception
+                        // thrown by the type support cannot be let through. The change is dropped instead.
+                        try
+                        {
+                            type_->deserialize(&a_change->serializedPayload, get_key_object_);
+                            return type_->getKey(get_key_object_, &a_change->instanceHandle, is_key_protected);
+                        }
+                        catch (const eprosima::fastcdr::exception::Exception& exception)
+                        {
+                            EPROSIMA_LOG_WARNING(SUBSCRIBER, "Cannot compute the key of a change in topic "
+                                    << topic_name_.c_str() << ": " << exception.what());
+                        }
+                        catch (const std::exception& exception)
+                        {
+                            EPROSIMA_LOG_WARNING(SUBSCRIBER, "Cannot compute the key of a change in topic "
+                                    << topic_name_.c_str() << ": " << exception.what());
+                        }
+                        catch (...)
+                        {
+                            EPROSIMA_LOG_WARNING(SUBSCRIBER, "Cannot compute the key of a change in topic "
+                                    << topic_name_.c_str() << ": unknown exception");
+                        }
+                        return false;
                     }
 
                     EPROSIMA_LOG_WARNING(SUBSCRIBER, "NO KEY in topic: " << topic_name_
@@ -250,8 +274,16 @@ bool DataReaderHistory::received_change_keep_all(
 {
     if (!compute_key_for_change_fn_(a_change))
     {
-        // Store the sample temporally only in ReaderHistory. When completed it will be stored in DataReaderHistory too.
-        return add_to_reader_history_if_not_full(a_change, rejection_reason);
+        if (!a_change->is_fully_assembled())
+        {
+            // Store the sample temporally only in ReaderHistory.
+            // When completed it will be stored in DataReaderHistory too.
+            return add_to_reader_history_if_not_full(a_change, rejection_reason);
+        }
+
+        // The instance is unknown because the key cannot be computed. This reason avoids receiving the change again.
+        rejection_reason = REJECTED_BY_INSTANCES_LIMIT;
+        return false;
     }
 
     bool ret_value = false;
@@ -286,8 +318,16 @@ bool DataReaderHistory::received_change_keep_last(
 {
     if (!compute_key_for_change_fn_(a_change))
     {
-        // Store the sample temporally only in ReaderHistory. When completed it will be stored in SubscriberHistory too.
-        return add_to_reader_history_if_not_full(a_change, rejection_reason);
+        if (!a_change->is_fully_assembled())
+        {
+            // Store the sample temporally only in ReaderHistory.
+            // When completed it will be stored in SubscriberHistory too.
+            return add_to_reader_history_if_not_full(a_change, rejection_reason);
+        }
+
+        // The instance is unknown because the key cannot be computed. This reason avoids receiving the change again.
+        rejection_reason = REJECTED_BY_INSTANCES_LIMIT;
+        return false;
     }
 
     bool ret_value = false;

@@ -21,8 +21,13 @@
 
 
 #include <algorithm>
+#include <cstdint>
+#include <cstring>
 #include <mutex>
+#include <vector>
 
+#include <fastcdr/exceptions/Exception.h>
+#include <fastcdr/exceptions/NotEnoughMemoryException.h>
 #include <fastdds/rtps/common/CdrSerialization.hpp>
 
 #include "Data64kbPubSubTypes.h"
@@ -200,3 +205,5 @@ bool Data64kbPubSubType::getKey(
 
     return false;
 }
+
+
