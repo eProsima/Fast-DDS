@@ -172,12 +172,12 @@ void TypeLookupReplyListener::process_reply()
                 }
             }
         }
-        catch (const std::exception& exception)
+        catch (const eprosima::fastcdr::exception::Exception& exception)
         {
             EPROSIMA_LOG_ERROR(TYPELOOKUP_SERVICE_REPLY_LISTENER,
                     "Error processing reply in type lookup service: " << exception.what());
         }
-        catch (const eprosima::fastcdr::exception::Exception& exception)
+        catch (const std::exception& exception)
         {
             EPROSIMA_LOG_ERROR(TYPELOOKUP_SERVICE_REPLY_LISTENER,
                     "Error processing reply in type lookup service: " << exception.what());
