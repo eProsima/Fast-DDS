@@ -522,7 +522,11 @@ ReturnCode_t DDSFilterFactory::create_content_filter(
                         if (expr->parameters[n])
                         {
                             old_values[n].copy_from(*(expr->parameters[n]), true);
-                            if (!expr->parameters[n]->set_value(filter_parameters[n]))
+                            if (!expr->parameters[n]->set_value(filter_parameters[n]) ||
+                                    !check_value_compatibility(old_values[n].kind,
+                                            expr->parameters[n]->kind, false) ||
+                                    !check_value_compatibility(expr->parameters[n]->kind,
+                                            old_values[n].kind, false))
                             {
                                 ret = RETCODE_BAD_PARAMETER;
                             }
