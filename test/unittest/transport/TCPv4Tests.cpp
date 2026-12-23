@@ -3131,6 +3131,65 @@ TEST_F(RTCPMessageManagerTests, process_message_too_short)
     EXPECT_EQ(result, RETCODE_BAD_REQUEST);
 }
 
+template<typename MsgType>
+static void verify_tcp_control_message_bounds(
+        MsgType& msg)
+{
+    SerializedPayload_t valid_payload(
+        static_cast<uint32_t>(MsgType::getBufferCdrSerializedSize(msg)));
+    ASSERT_TRUE(msg.serialize(&valid_payload));
+    ASSERT_GT(valid_payload.length, 4u);
+
+    // Round-trip into an exact-sized allocation must succeed.
+    SerializedPayload_t exact_payload(valid_payload.length);
+    std::memcpy(exact_payload.data, valid_payload.data, valid_payload.length);
+    exact_payload.length = valid_payload.length;
+    MsgType decoded;
+    EXPECT_TRUE(decoded.deserialize(&exact_payload));
+
+    // Every truncated prefix in an exact-sized allocation must fail cleanly without OOB read.
+    for (uint32_t len = 1; len < valid_payload.length; ++len)
+    {
+        SerializedPayload_t truncated(len);
+        std::memcpy(truncated.data, valid_payload.data, len);
+        truncated.length = len;
+        MsgType out;
+        EXPECT_FALSE(out.deserialize(&truncated));
+    }
+}
+
+// Regression test for issue #6721.
+// Verifies that all TCPControlMessage::deserialize() implementations respect payload->length
+// without reading past the end of the buffer, while preserving valid round-trip deserialization.
+TEST_F(RTCPMessageManagerTests, tcp_control_message_deserialize_bounds)
+{
+    ConnectionRequest_t conn_req;
+    conn_req.protocolVersion(c_rtcpProtocolVersion);
+    verify_tcp_control_message_bounds(conn_req);
+
+    OpenLogicalPortRequest_t open_req;
+    open_req.logicalPort(7400);
+    verify_tcp_control_message_bounds(open_req);
+
+    CheckLogicalPortsRequest_t check_req;
+    check_req.logicalPortsRange({7400, 7401});
+    verify_tcp_control_message_bounds(check_req);
+
+    KeepAliveRequest_t ka_req;
+    verify_tcp_control_message_bounds(ka_req);
+
+    LogicalPortIsClosedRequest_t closed_req;
+    closed_req.logicalPort(7400);
+    verify_tcp_control_message_bounds(closed_req);
+
+    BindConnectionResponse_t bind_rsp;
+    verify_tcp_control_message_bounds(bind_rsp);
+
+    CheckLogicalPortsResponse_t check_rsp;
+    check_rsp.availableLogicalPorts({7400, 7401});
+    verify_tcp_control_message_bounds(check_rsp);
+}
+
 // Regression test for redmine issue #24583.
 // This test verifies that the check for header length underflow before computing body_size
 // correctly prevents the receive thread from getting stuck on an underflowed body_size.
