@@ -14,6 +14,8 @@
 
 #include "MemberDescriptorImpl.hpp"
 
+#include <algorithm>
+
 #include <fastdds/dds/log/Log.hpp>
 #include <fastdds/dds/xtypes/dynamic_types/Types.hpp>
 
