@@ -36,9 +36,9 @@ using namespace eprosima::fastcdr::exception;
 
 LoanableHelloWorld::LoanableHelloWorld()
 {
-    // m_index com.eprosima.idl.parser.typecode.PrimitiveTypeCode@543c6f6d
+    // m_index com.eprosima.idl.parser.typecode.PrimitiveTypeCode@60285225
     m_index = 0;
-    // m_message com.eprosima.idl.parser.typecode.ArrayTypeCode@7403c468
+    // m_message com.eprosima.idl.parser.typecode.ArrayTypeCode@42d8062c
     memset(&m_message, 0, (256) * 1);
 
 }

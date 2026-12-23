@@ -492,6 +492,12 @@ bool SecurityManager::init(
             return false;
         }
     }
+    catch (const std::exception& e)
+    {
+        logError(SECURITY, "Error while configuring security plugin. (" << e.what() << ").");
+        cancel_init();
+        return false;
+    }
 
     enable_security_manager();
 

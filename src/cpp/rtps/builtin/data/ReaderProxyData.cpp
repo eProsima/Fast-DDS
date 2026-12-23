@@ -1041,6 +1041,10 @@ bool ReaderProxyData::readFromCDRMessage(
     {
         std::cerr << "bad_alloc caught: " << ba.what() << '\n';
     }
+    catch (const std::exception& e)
+    {
+        logError(RTPS_PROXY_DATA, "Exception caught: " << e.what());
+    }
 
     return false;
 }

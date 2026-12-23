@@ -1452,6 +1452,10 @@ void StatefulReader::send_acknack(
     {
         logError(RTPS_WRITER, "Max blocking time reached");
     }
+    catch (const std::exception& e)
+    {
+        logError(RTPS_READER, "Error sending message: " << e.what());
+    }
 }
 
 bool StatefulReader::send_sync_nts(

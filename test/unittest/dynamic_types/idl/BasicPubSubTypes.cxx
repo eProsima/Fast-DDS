@@ -75,6 +75,10 @@ bool EnumStructPubSubType::serialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     // Get the serialized length
     payload->length = static_cast<uint32_t>(ser.getSerializedDataLength());
@@ -104,6 +108,10 @@ bool EnumStructPubSubType::deserialize(
         p_type->deserialize(deser);
     }
     catch (eprosima::fastcdr::exception::NotEnoughMemoryException& /*exception*/)
+    {
+        return false;
+    }
+    catch (const std::exception& /*exception*/)
     {
         return false;
     }
@@ -215,6 +223,10 @@ bool AliasStructPubSubType::serialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     // Get the serialized length
     payload->length = static_cast<uint32_t>(ser.getSerializedDataLength());
@@ -244,6 +256,10 @@ bool AliasStructPubSubType::deserialize(
         p_type->deserialize(deser);
     }
     catch (eprosima::fastcdr::exception::NotEnoughMemoryException& /*exception*/)
+    {
+        return false;
+    }
+    catch (const std::exception& /*exception*/)
     {
         return false;
     }
@@ -355,6 +371,10 @@ bool AliasAliasStructPubSubType::serialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     // Get the serialized length
     payload->length = static_cast<uint32_t>(ser.getSerializedDataLength());
@@ -384,6 +404,10 @@ bool AliasAliasStructPubSubType::deserialize(
         p_type->deserialize(deser);
     }
     catch (eprosima::fastcdr::exception::NotEnoughMemoryException& /*exception*/)
+    {
+        return false;
+    }
+    catch (const std::exception& /*exception*/)
     {
         return false;
     }
@@ -495,6 +519,10 @@ bool BoolStructPubSubType::serialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     // Get the serialized length
     payload->length = static_cast<uint32_t>(ser.getSerializedDataLength());
@@ -524,6 +552,10 @@ bool BoolStructPubSubType::deserialize(
         p_type->deserialize(deser);
     }
     catch (eprosima::fastcdr::exception::NotEnoughMemoryException& /*exception*/)
+    {
+        return false;
+    }
+    catch (const std::exception& /*exception*/)
     {
         return false;
     }
@@ -635,6 +667,10 @@ bool OctetStructPubSubType::serialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     // Get the serialized length
     payload->length = static_cast<uint32_t>(ser.getSerializedDataLength());
@@ -664,6 +700,10 @@ bool OctetStructPubSubType::deserialize(
         p_type->deserialize(deser);
     }
     catch (eprosima::fastcdr::exception::NotEnoughMemoryException& /*exception*/)
+    {
+        return false;
+    }
+    catch (const std::exception& /*exception*/)
     {
         return false;
     }
@@ -775,6 +815,10 @@ bool ShortStructPubSubType::serialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     // Get the serialized length
     payload->length = static_cast<uint32_t>(ser.getSerializedDataLength());
@@ -804,6 +848,10 @@ bool ShortStructPubSubType::deserialize(
         p_type->deserialize(deser);
     }
     catch (eprosima::fastcdr::exception::NotEnoughMemoryException& /*exception*/)
+    {
+        return false;
+    }
+    catch (const std::exception& /*exception*/)
     {
         return false;
     }
@@ -915,6 +963,10 @@ bool LongStructPubSubType::serialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     // Get the serialized length
     payload->length = static_cast<uint32_t>(ser.getSerializedDataLength());
@@ -944,6 +996,10 @@ bool LongStructPubSubType::deserialize(
         p_type->deserialize(deser);
     }
     catch (eprosima::fastcdr::exception::NotEnoughMemoryException& /*exception*/)
+    {
+        return false;
+    }
+    catch (const std::exception& /*exception*/)
     {
         return false;
     }
@@ -1055,6 +1111,10 @@ bool LongLongStructPubSubType::serialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     // Get the serialized length
     payload->length = static_cast<uint32_t>(ser.getSerializedDataLength());
@@ -1084,6 +1144,10 @@ bool LongLongStructPubSubType::deserialize(
         p_type->deserialize(deser);
     }
     catch (eprosima::fastcdr::exception::NotEnoughMemoryException& /*exception*/)
+    {
+        return false;
+    }
+    catch (const std::exception& /*exception*/)
     {
         return false;
     }
@@ -1195,6 +1259,10 @@ bool UShortStructPubSubType::serialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     // Get the serialized length
     payload->length = static_cast<uint32_t>(ser.getSerializedDataLength());
@@ -1224,6 +1292,10 @@ bool UShortStructPubSubType::deserialize(
         p_type->deserialize(deser);
     }
     catch (eprosima::fastcdr::exception::NotEnoughMemoryException& /*exception*/)
+    {
+        return false;
+    }
+    catch (const std::exception& /*exception*/)
     {
         return false;
     }
@@ -1335,6 +1407,10 @@ bool ULongStructPubSubType::serialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     // Get the serialized length
     payload->length = static_cast<uint32_t>(ser.getSerializedDataLength());
@@ -1364,6 +1440,10 @@ bool ULongStructPubSubType::deserialize(
         p_type->deserialize(deser);
     }
     catch (eprosima::fastcdr::exception::NotEnoughMemoryException& /*exception*/)
+    {
+        return false;
+    }
+    catch (const std::exception& /*exception*/)
     {
         return false;
     }
@@ -1475,6 +1555,10 @@ bool ULongLongStructPubSubType::serialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     // Get the serialized length
     payload->length = static_cast<uint32_t>(ser.getSerializedDataLength());
@@ -1504,6 +1588,10 @@ bool ULongLongStructPubSubType::deserialize(
         p_type->deserialize(deser);
     }
     catch (eprosima::fastcdr::exception::NotEnoughMemoryException& /*exception*/)
+    {
+        return false;
+    }
+    catch (const std::exception& /*exception*/)
     {
         return false;
     }
@@ -1615,6 +1703,10 @@ bool FloatStructPubSubType::serialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     // Get the serialized length
     payload->length = static_cast<uint32_t>(ser.getSerializedDataLength());
@@ -1644,6 +1736,10 @@ bool FloatStructPubSubType::deserialize(
         p_type->deserialize(deser);
     }
     catch (eprosima::fastcdr::exception::NotEnoughMemoryException& /*exception*/)
+    {
+        return false;
+    }
+    catch (const std::exception& /*exception*/)
     {
         return false;
     }
@@ -1755,6 +1851,10 @@ bool DoubleStructPubSubType::serialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     // Get the serialized length
     payload->length = static_cast<uint32_t>(ser.getSerializedDataLength());
@@ -1784,6 +1884,10 @@ bool DoubleStructPubSubType::deserialize(
         p_type->deserialize(deser);
     }
     catch (eprosima::fastcdr::exception::NotEnoughMemoryException& /*exception*/)
+    {
+        return false;
+    }
+    catch (const std::exception& /*exception*/)
     {
         return false;
     }
@@ -1895,6 +1999,10 @@ bool LongDoubleStructPubSubType::serialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     // Get the serialized length
     payload->length = static_cast<uint32_t>(ser.getSerializedDataLength());
@@ -1924,6 +2032,10 @@ bool LongDoubleStructPubSubType::deserialize(
         p_type->deserialize(deser);
     }
     catch (eprosima::fastcdr::exception::NotEnoughMemoryException& /*exception*/)
+    {
+        return false;
+    }
+    catch (const std::exception& /*exception*/)
     {
         return false;
     }
@@ -2035,6 +2147,10 @@ bool CharStructPubSubType::serialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     // Get the serialized length
     payload->length = static_cast<uint32_t>(ser.getSerializedDataLength());
@@ -2064,6 +2180,10 @@ bool CharStructPubSubType::deserialize(
         p_type->deserialize(deser);
     }
     catch (eprosima::fastcdr::exception::NotEnoughMemoryException& /*exception*/)
+    {
+        return false;
+    }
+    catch (const std::exception& /*exception*/)
     {
         return false;
     }
@@ -2175,6 +2295,10 @@ bool WCharStructPubSubType::serialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     // Get the serialized length
     payload->length = static_cast<uint32_t>(ser.getSerializedDataLength());
@@ -2204,6 +2328,10 @@ bool WCharStructPubSubType::deserialize(
         p_type->deserialize(deser);
     }
     catch (eprosima::fastcdr::exception::NotEnoughMemoryException& /*exception*/)
+    {
+        return false;
+    }
+    catch (const std::exception& /*exception*/)
     {
         return false;
     }
@@ -2315,6 +2443,10 @@ bool StringStructPubSubType::serialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     // Get the serialized length
     payload->length = static_cast<uint32_t>(ser.getSerializedDataLength());
@@ -2344,6 +2476,10 @@ bool StringStructPubSubType::deserialize(
         p_type->deserialize(deser);
     }
     catch (eprosima::fastcdr::exception::NotEnoughMemoryException& /*exception*/)
+    {
+        return false;
+    }
+    catch (const std::exception& /*exception*/)
     {
         return false;
     }
@@ -2455,6 +2591,10 @@ bool WStringStructPubSubType::serialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     // Get the serialized length
     payload->length = static_cast<uint32_t>(ser.getSerializedDataLength());
@@ -2484,6 +2624,10 @@ bool WStringStructPubSubType::deserialize(
         p_type->deserialize(deser);
     }
     catch (eprosima::fastcdr::exception::NotEnoughMemoryException& /*exception*/)
+    {
+        return false;
+    }
+    catch (const std::exception& /*exception*/)
     {
         return false;
     }
@@ -2595,6 +2739,10 @@ bool LargeStringStructPubSubType::serialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     // Get the serialized length
     payload->length = static_cast<uint32_t>(ser.getSerializedDataLength());
@@ -2624,6 +2772,10 @@ bool LargeStringStructPubSubType::deserialize(
         p_type->deserialize(deser);
     }
     catch (eprosima::fastcdr::exception::NotEnoughMemoryException& /*exception*/)
+    {
+        return false;
+    }
+    catch (const std::exception& /*exception*/)
     {
         return false;
     }
@@ -2735,6 +2887,10 @@ bool LargeWStringStructPubSubType::serialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     // Get the serialized length
     payload->length = static_cast<uint32_t>(ser.getSerializedDataLength());
@@ -2764,6 +2920,10 @@ bool LargeWStringStructPubSubType::deserialize(
         p_type->deserialize(deser);
     }
     catch (eprosima::fastcdr::exception::NotEnoughMemoryException& /*exception*/)
+    {
+        return false;
+    }
+    catch (const std::exception& /*exception*/)
     {
         return false;
     }
@@ -2875,6 +3035,10 @@ bool ArraytStructPubSubType::serialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     // Get the serialized length
     payload->length = static_cast<uint32_t>(ser.getSerializedDataLength());
@@ -2904,6 +3068,10 @@ bool ArraytStructPubSubType::deserialize(
         p_type->deserialize(deser);
     }
     catch (eprosima::fastcdr::exception::NotEnoughMemoryException& /*exception*/)
+    {
+        return false;
+    }
+    catch (const std::exception& /*exception*/)
     {
         return false;
     }
@@ -3016,6 +3184,10 @@ bool ArrayArrayStructPubSubType::serialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     // Get the serialized length
     payload->length = static_cast<uint32_t>(ser.getSerializedDataLength());
@@ -3045,6 +3217,10 @@ bool ArrayArrayStructPubSubType::deserialize(
         p_type->deserialize(deser);
     }
     catch (eprosima::fastcdr::exception::NotEnoughMemoryException& /*exception*/)
+    {
+        return false;
+    }
+    catch (const std::exception& /*exception*/)
     {
         return false;
     }
@@ -3156,6 +3332,10 @@ bool SequenceStructPubSubType::serialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     // Get the serialized length
     payload->length = static_cast<uint32_t>(ser.getSerializedDataLength());
@@ -3185,6 +3365,10 @@ bool SequenceStructPubSubType::deserialize(
         p_type->deserialize(deser);
     }
     catch (eprosima::fastcdr::exception::NotEnoughMemoryException& /*exception*/)
+    {
+        return false;
+    }
+    catch (const std::exception& /*exception*/)
     {
         return false;
     }
@@ -3296,6 +3480,10 @@ bool SequenceSequenceStructPubSubType::serialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     // Get the serialized length
     payload->length = static_cast<uint32_t>(ser.getSerializedDataLength());
@@ -3325,6 +3513,10 @@ bool SequenceSequenceStructPubSubType::deserialize(
         p_type->deserialize(deser);
     }
     catch (eprosima::fastcdr::exception::NotEnoughMemoryException& /*exception*/)
+    {
+        return false;
+    }
+    catch (const std::exception& /*exception*/)
     {
         return false;
     }
@@ -3436,6 +3628,10 @@ bool MapStructPubSubType::serialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     // Get the serialized length
     payload->length = static_cast<uint32_t>(ser.getSerializedDataLength());
@@ -3465,6 +3661,10 @@ bool MapStructPubSubType::deserialize(
         p_type->deserialize(deser);
     }
     catch (eprosima::fastcdr::exception::NotEnoughMemoryException& /*exception*/)
+    {
+        return false;
+    }
+    catch (const std::exception& /*exception*/)
     {
         return false;
     }
@@ -3576,6 +3776,10 @@ bool MapMapStructPubSubType::serialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     // Get the serialized length
     payload->length = static_cast<uint32_t>(ser.getSerializedDataLength());
@@ -3605,6 +3809,10 @@ bool MapMapStructPubSubType::deserialize(
         p_type->deserialize(deser);
     }
     catch (eprosima::fastcdr::exception::NotEnoughMemoryException& /*exception*/)
+    {
+        return false;
+    }
+    catch (const std::exception& /*exception*/)
     {
         return false;
     }
@@ -3717,6 +3925,10 @@ bool BitsetStructPubSubType::serialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     // Get the serialized length
     payload->length = static_cast<uint32_t>(ser.getSerializedDataLength());
@@ -3746,6 +3958,10 @@ bool BitsetStructPubSubType::deserialize(
         p_type->deserialize(deser);
     }
     catch (eprosima::fastcdr::exception::NotEnoughMemoryException& /*exception*/)
+    {
+        return false;
+    }
+    catch (const std::exception& /*exception*/)
     {
         return false;
     }
@@ -3857,6 +4073,10 @@ bool StructStructPubSubType::serialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     // Get the serialized length
     payload->length = static_cast<uint32_t>(ser.getSerializedDataLength());
@@ -3886,6 +4106,10 @@ bool StructStructPubSubType::deserialize(
         p_type->deserialize(deser);
     }
     catch (eprosima::fastcdr::exception::NotEnoughMemoryException& /*exception*/)
+    {
+        return false;
+    }
+    catch (const std::exception& /*exception*/)
     {
         return false;
     }
@@ -3997,6 +4221,10 @@ bool StructStructStructPubSubType::serialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     // Get the serialized length
     payload->length = static_cast<uint32_t>(ser.getSerializedDataLength());
@@ -4026,6 +4254,10 @@ bool StructStructStructPubSubType::deserialize(
         p_type->deserialize(deser);
     }
     catch (eprosima::fastcdr::exception::NotEnoughMemoryException& /*exception*/)
+    {
+        return false;
+    }
+    catch (const std::exception& /*exception*/)
     {
         return false;
     }
@@ -4140,6 +4372,10 @@ bool SimpleUnionStructPubSubType::serialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     // Get the serialized length
     payload->length = static_cast<uint32_t>(ser.getSerializedDataLength());
@@ -4169,6 +4405,10 @@ bool SimpleUnionStructPubSubType::deserialize(
         p_type->deserialize(deser);
     }
     catch (eprosima::fastcdr::exception::NotEnoughMemoryException& /*exception*/)
+    {
+        return false;
+    }
+    catch (const std::exception& /*exception*/)
     {
         return false;
     }
@@ -4280,6 +4520,10 @@ bool UnionUnionUnionStructPubSubType::serialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     // Get the serialized length
     payload->length = static_cast<uint32_t>(ser.getSerializedDataLength());
@@ -4309,6 +4553,10 @@ bool UnionUnionUnionStructPubSubType::deserialize(
         p_type->deserialize(deser);
     }
     catch (eprosima::fastcdr::exception::NotEnoughMemoryException& /*exception*/)
+    {
+        return false;
+    }
+    catch (const std::exception& /*exception*/)
     {
         return false;
     }
@@ -4420,6 +4668,10 @@ bool WCharUnionStructPubSubType::serialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     // Get the serialized length
     payload->length = static_cast<uint32_t>(ser.getSerializedDataLength());
@@ -4449,6 +4701,10 @@ bool WCharUnionStructPubSubType::deserialize(
         p_type->deserialize(deser);
     }
     catch (eprosima::fastcdr::exception::NotEnoughMemoryException& /*exception*/)
+    {
+        return false;
+    }
+    catch (const std::exception& /*exception*/)
     {
         return false;
     }

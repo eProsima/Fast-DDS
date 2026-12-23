@@ -36,9 +36,9 @@ using namespace eprosima::fastcdr::exception;
 
 FlowControlExample::FlowControlExample()
 {
-    // m_message com.eprosima.idl.parser.typecode.ArrayTypeCode@3ecd23d9
+    // m_message com.eprosima.idl.parser.typecode.ArrayTypeCode@587d1d39
     memset(&m_message, 0, (600000) * 1);
-    // m_wasFast com.eprosima.idl.parser.typecode.PrimitiveTypeCode@33723e30
+    // m_wasFast com.eprosima.idl.parser.typecode.PrimitiveTypeCode@5bb21b69
     m_wasFast = 0;
 
 }

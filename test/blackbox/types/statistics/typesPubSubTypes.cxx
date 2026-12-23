@@ -76,6 +76,10 @@ namespace eprosima {
                     {
                         return false;
                     }
+                    catch (const std::exception& /*exception*/)
+                    {
+                        return false;
+                    }
 
                     // Get the serialized length
                     payload->length = static_cast<uint32_t>(ser.getSerializedDataLength());
@@ -105,6 +109,10 @@ namespace eprosima {
                         p_type->deserialize(deser);
                     }
                     catch (eprosima::fastcdr::exception::NotEnoughMemoryException& /*exception*/)
+                    {
+                        return false;
+                    }
+                    catch (const std::exception& /*exception*/)
                     {
                         return false;
                     }
@@ -216,6 +224,10 @@ namespace eprosima {
                     {
                         return false;
                     }
+                    catch (const std::exception& /*exception*/)
+                    {
+                        return false;
+                    }
 
                     // Get the serialized length
                     payload->length = static_cast<uint32_t>(ser.getSerializedDataLength());
@@ -245,6 +257,10 @@ namespace eprosima {
                         p_type->deserialize(deser);
                     }
                     catch (eprosima::fastcdr::exception::NotEnoughMemoryException& /*exception*/)
+                    {
+                        return false;
+                    }
+                    catch (const std::exception& /*exception*/)
                     {
                         return false;
                     }
@@ -356,6 +372,10 @@ namespace eprosima {
                     {
                         return false;
                     }
+                    catch (const std::exception& /*exception*/)
+                    {
+                        return false;
+                    }
 
                     // Get the serialized length
                     payload->length = static_cast<uint32_t>(ser.getSerializedDataLength());
@@ -385,6 +405,10 @@ namespace eprosima {
                         p_type->deserialize(deser);
                     }
                     catch (eprosima::fastcdr::exception::NotEnoughMemoryException& /*exception*/)
+                    {
+                        return false;
+                    }
+                    catch (const std::exception& /*exception*/)
                     {
                         return false;
                     }
@@ -496,6 +520,10 @@ namespace eprosima {
                     {
                         return false;
                     }
+                    catch (const std::exception& /*exception*/)
+                    {
+                        return false;
+                    }
 
                     // Get the serialized length
                     payload->length = static_cast<uint32_t>(ser.getSerializedDataLength());
@@ -525,6 +553,10 @@ namespace eprosima {
                         p_type->deserialize(deser);
                     }
                     catch (eprosima::fastcdr::exception::NotEnoughMemoryException& /*exception*/)
+                    {
+                        return false;
+                    }
+                    catch (const std::exception& /*exception*/)
                     {
                         return false;
                     }
@@ -636,6 +668,10 @@ namespace eprosima {
                     {
                         return false;
                     }
+                    catch (const std::exception& /*exception*/)
+                    {
+                        return false;
+                    }
 
                     // Get the serialized length
                     payload->length = static_cast<uint32_t>(ser.getSerializedDataLength());
@@ -665,6 +701,10 @@ namespace eprosima {
                         p_type->deserialize(deser);
                     }
                     catch (eprosima::fastcdr::exception::NotEnoughMemoryException& /*exception*/)
+                    {
+                        return false;
+                    }
+                    catch (const std::exception& /*exception*/)
                     {
                         return false;
                     }
@@ -776,6 +816,10 @@ namespace eprosima {
                     {
                         return false;
                     }
+                    catch (const std::exception& /*exception*/)
+                    {
+                        return false;
+                    }
 
                     // Get the serialized length
                     payload->length = static_cast<uint32_t>(ser.getSerializedDataLength());
@@ -805,6 +849,10 @@ namespace eprosima {
                         p_type->deserialize(deser);
                     }
                     catch (eprosima::fastcdr::exception::NotEnoughMemoryException& /*exception*/)
+                    {
+                        return false;
+                    }
+                    catch (const std::exception& /*exception*/)
                     {
                         return false;
                     }
@@ -918,6 +966,10 @@ namespace eprosima {
                 {
                     return false;
                 }
+                catch (const std::exception& /*exception*/)
+                {
+                    return false;
+                }
 
                 // Get the serialized length
                 payload->length = static_cast<uint32_t>(ser.getSerializedDataLength());
@@ -947,6 +999,10 @@ namespace eprosima {
                     p_type->deserialize(deser);
                 }
                 catch (eprosima::fastcdr::exception::NotEnoughMemoryException& /*exception*/)
+                {
+                    return false;
+                }
+                catch (const std::exception& /*exception*/)
                 {
                     return false;
                 }
@@ -1058,6 +1114,10 @@ namespace eprosima {
                 {
                     return false;
                 }
+                catch (const std::exception& /*exception*/)
+                {
+                    return false;
+                }
 
                 // Get the serialized length
                 payload->length = static_cast<uint32_t>(ser.getSerializedDataLength());
@@ -1087,6 +1147,10 @@ namespace eprosima {
                     p_type->deserialize(deser);
                 }
                 catch (eprosima::fastcdr::exception::NotEnoughMemoryException& /*exception*/)
+                {
+                    return false;
+                }
+                catch (const std::exception& /*exception*/)
                 {
                     return false;
                 }
@@ -1198,6 +1262,10 @@ namespace eprosima {
                 {
                     return false;
                 }
+                catch (const std::exception& /*exception*/)
+                {
+                    return false;
+                }
 
                 // Get the serialized length
                 payload->length = static_cast<uint32_t>(ser.getSerializedDataLength());
@@ -1227,6 +1295,10 @@ namespace eprosima {
                     p_type->deserialize(deser);
                 }
                 catch (eprosima::fastcdr::exception::NotEnoughMemoryException& /*exception*/)
+                {
+                    return false;
+                }
+                catch (const std::exception& /*exception*/)
                 {
                     return false;
                 }
@@ -1338,6 +1410,10 @@ namespace eprosima {
                 {
                     return false;
                 }
+                catch (const std::exception& /*exception*/)
+                {
+                    return false;
+                }
 
                 // Get the serialized length
                 payload->length = static_cast<uint32_t>(ser.getSerializedDataLength());
@@ -1367,6 +1443,10 @@ namespace eprosima {
                     p_type->deserialize(deser);
                 }
                 catch (eprosima::fastcdr::exception::NotEnoughMemoryException& /*exception*/)
+                {
+                    return false;
+                }
+                catch (const std::exception& /*exception*/)
                 {
                     return false;
                 }
@@ -1478,6 +1558,10 @@ namespace eprosima {
                 {
                     return false;
                 }
+                catch (const std::exception& /*exception*/)
+                {
+                    return false;
+                }
 
                 // Get the serialized length
                 payload->length = static_cast<uint32_t>(ser.getSerializedDataLength());
@@ -1507,6 +1591,10 @@ namespace eprosima {
                     p_type->deserialize(deser);
                 }
                 catch (eprosima::fastcdr::exception::NotEnoughMemoryException& /*exception*/)
+                {
+                    return false;
+                }
+                catch (const std::exception& /*exception*/)
                 {
                     return false;
                 }
@@ -1618,6 +1706,10 @@ namespace eprosima {
                 {
                     return false;
                 }
+                catch (const std::exception& /*exception*/)
+                {
+                    return false;
+                }
 
                 // Get the serialized length
                 payload->length = static_cast<uint32_t>(ser.getSerializedDataLength());
@@ -1647,6 +1739,10 @@ namespace eprosima {
                     p_type->deserialize(deser);
                 }
                 catch (eprosima::fastcdr::exception::NotEnoughMemoryException& /*exception*/)
+                {
+                    return false;
+                }
+                catch (const std::exception& /*exception*/)
                 {
                     return false;
                 }
@@ -1758,6 +1854,10 @@ namespace eprosima {
                 {
                     return false;
                 }
+                catch (const std::exception& /*exception*/)
+                {
+                    return false;
+                }
 
                 // Get the serialized length
                 payload->length = static_cast<uint32_t>(ser.getSerializedDataLength());
@@ -1787,6 +1887,10 @@ namespace eprosima {
                     p_type->deserialize(deser);
                 }
                 catch (eprosima::fastcdr::exception::NotEnoughMemoryException& /*exception*/)
+                {
+                    return false;
+                }
+                catch (const std::exception& /*exception*/)
                 {
                     return false;
                 }
@@ -1898,6 +2002,10 @@ namespace eprosima {
                 {
                     return false;
                 }
+                catch (const std::exception& /*exception*/)
+                {
+                    return false;
+                }
 
                 // Get the serialized length
                 payload->length = static_cast<uint32_t>(ser.getSerializedDataLength());
@@ -1927,6 +2035,10 @@ namespace eprosima {
                     p_type->deserialize(deser);
                 }
                 catch (eprosima::fastcdr::exception::NotEnoughMemoryException& /*exception*/)
+                {
+                    return false;
+                }
+                catch (const std::exception& /*exception*/)
                 {
                     return false;
                 }

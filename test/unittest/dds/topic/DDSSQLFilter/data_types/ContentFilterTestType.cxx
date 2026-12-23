@@ -38,35 +38,35 @@ using namespace eprosima::fastcdr::exception;
 
 StructType::StructType()
 {
-    // m_char_field com.eprosima.idl.parser.typecode.PrimitiveTypeCode@5cdd8682
+    // m_char_field com.eprosima.idl.parser.typecode.PrimitiveTypeCode@7dc222ae
     m_char_field = 0;
-    // m_uint8_field com.eprosima.idl.parser.typecode.PrimitiveTypeCode@799d4f69
+    // m_uint8_field com.eprosima.idl.parser.typecode.PrimitiveTypeCode@8b87145
     m_uint8_field = 0;
-    // m_int16_field com.eprosima.idl.parser.typecode.PrimitiveTypeCode@49c43f4e
+    // m_int16_field com.eprosima.idl.parser.typecode.PrimitiveTypeCode@6483f5ae
     m_int16_field = 0;
-    // m_uint16_field com.eprosima.idl.parser.typecode.PrimitiveTypeCode@290dbf45
+    // m_uint16_field com.eprosima.idl.parser.typecode.PrimitiveTypeCode@b9afc07
     m_uint16_field = 0;
-    // m_int32_field com.eprosima.idl.parser.typecode.PrimitiveTypeCode@69a10787
+    // m_int32_field com.eprosima.idl.parser.typecode.PrimitiveTypeCode@80169cf
     m_int32_field = 0;
-    // m_uint32_field com.eprosima.idl.parser.typecode.PrimitiveTypeCode@2d127a61
+    // m_uint32_field com.eprosima.idl.parser.typecode.PrimitiveTypeCode@5427c60c
     m_uint32_field = 0;
-    // m_int64_field com.eprosima.idl.parser.typecode.PrimitiveTypeCode@2bbaf4f0
+    // m_int64_field com.eprosima.idl.parser.typecode.PrimitiveTypeCode@15bfd87
     m_int64_field = 0;
-    // m_uint64_field com.eprosima.idl.parser.typecode.PrimitiveTypeCode@11c20519
+    // m_uint64_field com.eprosima.idl.parser.typecode.PrimitiveTypeCode@543e710e
     m_uint64_field = 0;
-    // m_float_field com.eprosima.idl.parser.typecode.PrimitiveTypeCode@70beb599
+    // m_float_field com.eprosima.idl.parser.typecode.PrimitiveTypeCode@57f23557
     m_float_field = 0.0;
-    // m_double_field com.eprosima.idl.parser.typecode.PrimitiveTypeCode@4e41089d
+    // m_double_field com.eprosima.idl.parser.typecode.PrimitiveTypeCode@3d0f8e03
     m_double_field = 0.0;
-    // m_long_double_field com.eprosima.idl.parser.typecode.PrimitiveTypeCode@32a068d1
+    // m_long_double_field com.eprosima.idl.parser.typecode.PrimitiveTypeCode@6366ebe0
     m_long_double_field = 0.0;
-    // m_bool_field com.eprosima.idl.parser.typecode.PrimitiveTypeCode@33cb5951
+    // m_bool_field com.eprosima.idl.parser.typecode.PrimitiveTypeCode@44f75083
     m_bool_field = false;
-    // m_string_field com.eprosima.idl.parser.typecode.StringTypeCode@365c30cc
+    // m_string_field com.eprosima.idl.parser.typecode.StringTypeCode@2698dc7
     m_string_field ="";
-    // m_enum_field com.eprosima.idl.parser.typecode.EnumTypeCode@701fc37a
+    // m_enum_field com.eprosima.idl.parser.typecode.EnumTypeCode@43d7741f
     m_enum_field = ::RED;
-    // m_enum2_field com.eprosima.idl.parser.typecode.EnumTypeCode@4148db48
+    // m_enum2_field com.eprosima.idl.parser.typecode.EnumTypeCode@17baae6e
     m_enum2_field = ::WOOD;
 
 }
@@ -821,133 +821,133 @@ void StructType::serializeKey(
 
 ContentFilterTestType::ContentFilterTestType()
 {
-    // m_char_field com.eprosima.idl.parser.typecode.PrimitiveTypeCode@6ee12bac
+    // m_char_field com.eprosima.idl.parser.typecode.PrimitiveTypeCode@70b0b186
     m_char_field = 0;
-    // m_uint8_field com.eprosima.idl.parser.typecode.PrimitiveTypeCode@400cff1a
+    // m_uint8_field com.eprosima.idl.parser.typecode.PrimitiveTypeCode@5d20e46
     m_uint8_field = 0;
-    // m_int16_field com.eprosima.idl.parser.typecode.PrimitiveTypeCode@275710fc
+    // m_int16_field com.eprosima.idl.parser.typecode.PrimitiveTypeCode@709ba3fb
     m_int16_field = 0;
-    // m_uint16_field com.eprosima.idl.parser.typecode.PrimitiveTypeCode@525f1e4e
+    // m_uint16_field com.eprosima.idl.parser.typecode.PrimitiveTypeCode@3d36e4cd
     m_uint16_field = 0;
-    // m_int32_field com.eprosima.idl.parser.typecode.PrimitiveTypeCode@4de5031f
+    // m_int32_field com.eprosima.idl.parser.typecode.PrimitiveTypeCode@525b461a
     m_int32_field = 0;
-    // m_uint32_field com.eprosima.idl.parser.typecode.PrimitiveTypeCode@67e2d983
+    // m_uint32_field com.eprosima.idl.parser.typecode.PrimitiveTypeCode@58c1c010
     m_uint32_field = 0;
-    // m_int64_field com.eprosima.idl.parser.typecode.PrimitiveTypeCode@5d47c63f
+    // m_int64_field com.eprosima.idl.parser.typecode.PrimitiveTypeCode@b7f23d9
     m_int64_field = 0;
-    // m_uint64_field com.eprosima.idl.parser.typecode.PrimitiveTypeCode@5ea434c8
+    // m_uint64_field com.eprosima.idl.parser.typecode.PrimitiveTypeCode@61d47554
     m_uint64_field = 0;
-    // m_float_field com.eprosima.idl.parser.typecode.PrimitiveTypeCode@3bbc39f8
+    // m_float_field com.eprosima.idl.parser.typecode.PrimitiveTypeCode@69b794e2
     m_float_field = 0.0;
-    // m_double_field com.eprosima.idl.parser.typecode.PrimitiveTypeCode@4ae3c1cd
+    // m_double_field com.eprosima.idl.parser.typecode.PrimitiveTypeCode@3f200884
     m_double_field = 0.0;
-    // m_long_double_field com.eprosima.idl.parser.typecode.PrimitiveTypeCode@29f69090
+    // m_long_double_field com.eprosima.idl.parser.typecode.PrimitiveTypeCode@4d339552
     m_long_double_field = 0.0;
-    // m_bool_field com.eprosima.idl.parser.typecode.PrimitiveTypeCode@568bf312
+    // m_bool_field com.eprosima.idl.parser.typecode.PrimitiveTypeCode@f0f2775
     m_bool_field = false;
-    // m_string_field com.eprosima.idl.parser.typecode.StringTypeCode@ca263c2
+    // m_string_field com.eprosima.idl.parser.typecode.StringTypeCode@5a4aa2f2
     m_string_field ="";
-    // m_enum_field com.eprosima.idl.parser.typecode.EnumTypeCode@701fc37a
+    // m_enum_field com.eprosima.idl.parser.typecode.EnumTypeCode@43d7741f
     m_enum_field = ::RED;
-    // m_enum2_field com.eprosima.idl.parser.typecode.EnumTypeCode@4148db48
+    // m_enum2_field com.eprosima.idl.parser.typecode.EnumTypeCode@17baae6e
     m_enum2_field = ::WOOD;
-    // m_struct_field com.eprosima.fastdds.idl.parser.typecode.StructTypeCode@589b3632
+    // m_struct_field com.eprosima.fastdds.idl.parser.typecode.StructTypeCode@6591f517
 
-    // m_array_char_field com.eprosima.idl.parser.typecode.ArrayTypeCode@45f45fa1
+    // m_array_char_field com.eprosima.idl.parser.typecode.ArrayTypeCode@345965f2
     memset(&m_array_char_field, 0, (max_array_size) * 1);
-    // m_array_uint8_field com.eprosima.idl.parser.typecode.ArrayTypeCode@4c6e276e
+    // m_array_uint8_field com.eprosima.idl.parser.typecode.ArrayTypeCode@429bd883
     memset(&m_array_uint8_field, 0, (max_array_size) * 1);
-    // m_array_int16_field com.eprosima.idl.parser.typecode.ArrayTypeCode@534df152
+    // m_array_int16_field com.eprosima.idl.parser.typecode.ArrayTypeCode@4d49af10
     memset(&m_array_int16_field, 0, (max_array_size) * 2);
-    // m_array_uint16_field com.eprosima.idl.parser.typecode.ArrayTypeCode@52e677af
+    // m_array_uint16_field com.eprosima.idl.parser.typecode.ArrayTypeCode@279ad2e3
     memset(&m_array_uint16_field, 0, (max_array_size) * 2);
-    // m_array_int32_field com.eprosima.idl.parser.typecode.ArrayTypeCode@35083305
+    // m_array_int32_field com.eprosima.idl.parser.typecode.ArrayTypeCode@58134517
     memset(&m_array_int32_field, 0, (max_array_size) * 4);
-    // m_array_uint32_field com.eprosima.idl.parser.typecode.ArrayTypeCode@8e0379d
+    // m_array_uint32_field com.eprosima.idl.parser.typecode.ArrayTypeCode@4450d156
     memset(&m_array_uint32_field, 0, (max_array_size) * 4);
-    // m_array_int64_field com.eprosima.idl.parser.typecode.ArrayTypeCode@341b80b2
+    // m_array_int64_field com.eprosima.idl.parser.typecode.ArrayTypeCode@4461c7e3
     memset(&m_array_int64_field, 0, (max_array_size) * 8);
-    // m_array_uint64_field com.eprosima.idl.parser.typecode.ArrayTypeCode@55a1c291
+    // m_array_uint64_field com.eprosima.idl.parser.typecode.ArrayTypeCode@351d0846
     memset(&m_array_uint64_field, 0, (max_array_size) * 8);
-    // m_array_float_field com.eprosima.idl.parser.typecode.ArrayTypeCode@40e6dfe1
+    // m_array_float_field com.eprosima.idl.parser.typecode.ArrayTypeCode@7fe8ea47
     memset(&m_array_float_field, 0, (max_array_size) * 4);
-    // m_array_double_field com.eprosima.idl.parser.typecode.ArrayTypeCode@1b083826
+    // m_array_double_field com.eprosima.idl.parser.typecode.ArrayTypeCode@226a82c4
     memset(&m_array_double_field, 0, (max_array_size) * 8);
-    // m_array_long_double_field com.eprosima.idl.parser.typecode.ArrayTypeCode@105fece7
+    // m_array_long_double_field com.eprosima.idl.parser.typecode.ArrayTypeCode@731f8236
     memset(&m_array_long_double_field, 0, (max_array_size) * 16);
-    // m_array_bool_field com.eprosima.idl.parser.typecode.ArrayTypeCode@3ec300f1
+    // m_array_bool_field com.eprosima.idl.parser.typecode.ArrayTypeCode@255b53dc
     memset(&m_array_bool_field, 0, (max_array_size) * 1);
-    // m_array_string_field com.eprosima.idl.parser.typecode.ArrayTypeCode@482cd91f
+    // m_array_string_field com.eprosima.idl.parser.typecode.ArrayTypeCode@1dd92fe2
 
-    // m_array_enum_field com.eprosima.idl.parser.typecode.ArrayTypeCode@123f1134
+    // m_array_enum_field com.eprosima.idl.parser.typecode.ArrayTypeCode@6b53e23f
     memset(&m_array_enum_field, 0, (max_array_size) * 4);
-    // m_array_enum2_field com.eprosima.idl.parser.typecode.ArrayTypeCode@7d68ef40
+    // m_array_enum2_field com.eprosima.idl.parser.typecode.ArrayTypeCode@64d2d351
     memset(&m_array_enum2_field, 0, (max_array_size) * 4);
-    // m_array_struct_field com.eprosima.idl.parser.typecode.ArrayTypeCode@5b0abc94
+    // m_array_struct_field com.eprosima.idl.parser.typecode.ArrayTypeCode@1b68b9a4
 
-    // m_bounded_sequence_char_field com.eprosima.idl.parser.typecode.SequenceTypeCode@25b485ba
+    // m_bounded_sequence_char_field com.eprosima.idl.parser.typecode.SequenceTypeCode@491666ad
 
-    // m_bounded_sequence_uint8_field com.eprosima.idl.parser.typecode.SequenceTypeCode@2b546384
+    // m_bounded_sequence_uint8_field com.eprosima.idl.parser.typecode.SequenceTypeCode@176d53b2
 
-    // m_bounded_sequence_int16_field com.eprosima.idl.parser.typecode.SequenceTypeCode@5d740a0f
+    // m_bounded_sequence_int16_field com.eprosima.idl.parser.typecode.SequenceTypeCode@971d0d8
 
-    // m_bounded_sequence_uint16_field com.eprosima.idl.parser.typecode.SequenceTypeCode@214b199c
+    // m_bounded_sequence_uint16_field com.eprosima.idl.parser.typecode.SequenceTypeCode@51931956
 
-    // m_bounded_sequence_int32_field com.eprosima.idl.parser.typecode.SequenceTypeCode@20d3d15a
+    // m_bounded_sequence_int32_field com.eprosima.idl.parser.typecode.SequenceTypeCode@2b4a2ec7
 
-    // m_bounded_sequence_uint32_field com.eprosima.idl.parser.typecode.SequenceTypeCode@2893de87
+    // m_bounded_sequence_uint32_field com.eprosima.idl.parser.typecode.SequenceTypeCode@564718df
 
-    // m_bounded_sequence_int64_field com.eprosima.idl.parser.typecode.SequenceTypeCode@55ca8de8
+    // m_bounded_sequence_int64_field com.eprosima.idl.parser.typecode.SequenceTypeCode@51b7e5df
 
-    // m_bounded_sequence_uint64_field com.eprosima.idl.parser.typecode.SequenceTypeCode@2c34f934
+    // m_bounded_sequence_uint64_field com.eprosima.idl.parser.typecode.SequenceTypeCode@18a70f16
 
-    // m_bounded_sequence_float_field com.eprosima.idl.parser.typecode.SequenceTypeCode@12d3a4e9
+    // m_bounded_sequence_float_field com.eprosima.idl.parser.typecode.SequenceTypeCode@62e136d3
 
-    // m_bounded_sequence_double_field com.eprosima.idl.parser.typecode.SequenceTypeCode@240237d2
+    // m_bounded_sequence_double_field com.eprosima.idl.parser.typecode.SequenceTypeCode@c8e4bb0
 
-    // m_bounded_sequence_long_double_field com.eprosima.idl.parser.typecode.SequenceTypeCode@25a65b77
+    // m_bounded_sequence_long_double_field com.eprosima.idl.parser.typecode.SequenceTypeCode@6279cee3
 
-    // m_bounded_sequence_bool_field com.eprosima.idl.parser.typecode.SequenceTypeCode@2ed0fbae
+    // m_bounded_sequence_bool_field com.eprosima.idl.parser.typecode.SequenceTypeCode@4206a205
 
-    // m_bounded_sequence_string_field com.eprosima.idl.parser.typecode.SequenceTypeCode@212bf671
+    // m_bounded_sequence_string_field com.eprosima.idl.parser.typecode.SequenceTypeCode@29ba4338
 
-    // m_bounded_sequence_enum_field com.eprosima.idl.parser.typecode.SequenceTypeCode@14a2f921
+    // m_bounded_sequence_enum_field com.eprosima.idl.parser.typecode.SequenceTypeCode@57175e74
 
-    // m_bounded_sequence_enum2_field com.eprosima.idl.parser.typecode.SequenceTypeCode@3c87521
+    // m_bounded_sequence_enum2_field com.eprosima.idl.parser.typecode.SequenceTypeCode@7bb58ca3
 
-    // m_bounded_sequence_struct_field com.eprosima.idl.parser.typecode.SequenceTypeCode@2aece37d
+    // m_bounded_sequence_struct_field com.eprosima.idl.parser.typecode.SequenceTypeCode@c540f5a
 
-    // m_unbounded_sequence_char_field com.eprosima.idl.parser.typecode.SequenceTypeCode@548a102f
+    // m_unbounded_sequence_char_field com.eprosima.idl.parser.typecode.SequenceTypeCode@770c2e6b
 
-    // m_unbounded_sequence_uint8_field com.eprosima.idl.parser.typecode.SequenceTypeCode@5762806e
+    // m_unbounded_sequence_uint8_field com.eprosima.idl.parser.typecode.SequenceTypeCode@1a052a00
 
-    // m_unbounded_sequence_int16_field com.eprosima.idl.parser.typecode.SequenceTypeCode@17c386de
+    // m_unbounded_sequence_int16_field com.eprosima.idl.parser.typecode.SequenceTypeCode@4d826d77
 
-    // m_unbounded_sequence_uint16_field com.eprosima.idl.parser.typecode.SequenceTypeCode@5af97850
+    // m_unbounded_sequence_uint16_field com.eprosima.idl.parser.typecode.SequenceTypeCode@61009542
 
-    // m_unbounded_sequence_int32_field com.eprosima.idl.parser.typecode.SequenceTypeCode@5ef60048
+    // m_unbounded_sequence_int32_field com.eprosima.idl.parser.typecode.SequenceTypeCode@77e9807f
 
-    // m_unbounded_sequence_uint32_field com.eprosima.idl.parser.typecode.SequenceTypeCode@1d548a08
+    // m_unbounded_sequence_uint32_field com.eprosima.idl.parser.typecode.SequenceTypeCode@448ff1a8
 
-    // m_unbounded_sequence_int64_field com.eprosima.idl.parser.typecode.SequenceTypeCode@16aa0a0a
+    // m_unbounded_sequence_int64_field com.eprosima.idl.parser.typecode.SequenceTypeCode@1a38c59b
 
-    // m_unbounded_sequence_uint64_field com.eprosima.idl.parser.typecode.SequenceTypeCode@780cb77
+    // m_unbounded_sequence_uint64_field com.eprosima.idl.parser.typecode.SequenceTypeCode@7f77e91b
 
-    // m_unbounded_sequence_float_field com.eprosima.idl.parser.typecode.SequenceTypeCode@691a7f8f
+    // m_unbounded_sequence_float_field com.eprosima.idl.parser.typecode.SequenceTypeCode@44a664f2
 
-    // m_unbounded_sequence_double_field com.eprosima.idl.parser.typecode.SequenceTypeCode@50a7bc6e
+    // m_unbounded_sequence_double_field com.eprosima.idl.parser.typecode.SequenceTypeCode@7f9fcf7f
 
-    // m_unbounded_sequence_long_double_field com.eprosima.idl.parser.typecode.SequenceTypeCode@161b062a
+    // m_unbounded_sequence_long_double_field com.eprosima.idl.parser.typecode.SequenceTypeCode@2357d90a
 
-    // m_unbounded_sequence_bool_field com.eprosima.idl.parser.typecode.SequenceTypeCode@17c1bced
+    // m_unbounded_sequence_bool_field com.eprosima.idl.parser.typecode.SequenceTypeCode@6328d34a
 
-    // m_unbounded_sequence_string_field com.eprosima.idl.parser.typecode.SequenceTypeCode@2d9d4f9d
+    // m_unbounded_sequence_string_field com.eprosima.idl.parser.typecode.SequenceTypeCode@145eaa29
 
-    // m_unbounded_sequence_enum_field com.eprosima.idl.parser.typecode.SequenceTypeCode@4034c28c
+    // m_unbounded_sequence_enum_field com.eprosima.idl.parser.typecode.SequenceTypeCode@15bb6bea
 
-    // m_unbounded_sequence_enum2_field com.eprosima.idl.parser.typecode.SequenceTypeCode@e50a6f6
+    // m_unbounded_sequence_enum2_field com.eprosima.idl.parser.typecode.SequenceTypeCode@8b96fde
 
-    // m_unbounded_sequence_struct_field com.eprosima.idl.parser.typecode.SequenceTypeCode@14ec4505
+    // m_unbounded_sequence_struct_field com.eprosima.idl.parser.typecode.SequenceTypeCode@2d2e5f00
 
 
 }

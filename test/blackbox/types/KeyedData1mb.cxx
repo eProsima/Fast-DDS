@@ -36,9 +36,9 @@ using namespace eprosima::fastcdr::exception;
 
 KeyedData1mb::KeyedData1mb()
 {
-    // m_key com.eprosima.idl.parser.typecode.PrimitiveTypeCode@23bb8443
+    // m_key com.eprosima.idl.parser.typecode.PrimitiveTypeCode@7f416310
     m_key = 0;
-    // m_data com.eprosima.idl.parser.typecode.SequenceTypeCode@4ba2ca36
+    // m_data com.eprosima.idl.parser.typecode.SequenceTypeCode@50de0926
 
 
 }

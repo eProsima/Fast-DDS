@@ -61,7 +61,7 @@ on:
 env:
   security-cmake-flag: ${{ inputs.security == true && '-DSECURITY=ON' || '-DSECURITY=OFF' }}
   colcon-build-default-cmake-args: '-DCMAKE_CXX_FLAGS_INIT="-Werror -Wall -Wextra -Wpedantic -Wunused-value -Woverloaded-virtual"'
-  
+
 defaults:
   run:
     shell: bash
@@ -123,19 +123,12 @@ jobs:
         with:
           api_token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Get Fast CDR branch
-        id: get_fastcdr_branch
-        uses: eProsima/eProsima-CI/ubuntu/get_related_branch_from_repo@v0
-        with:
-          remote_repository: eProsima/Fast-CDR
-          fallback_branch: ${{ inputs.fastcdr-branch }}
-
       - name: Download Fast CDR
         uses: eProsima/eProsima-CI/external/checkout@v0
         with:
           repository: eProsima/Fast-CDR
           path: ${{ github.workspace }}/src/fastcdr
-          ref: ${{ steps.get_fastcdr_branch.outputs.deduced_branch }}
+          ref: ${{ inputs.fastcdr-branch }}
 
       - name: Fetch Fast DDS dependencies
         uses: eProsima/eProsima-CI/ubuntu/vcs_import@v0

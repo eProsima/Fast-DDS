@@ -825,6 +825,11 @@ DeliveryRetCode StatelessWriter::deliver_sample_nts(
     {
         ret_code = DeliveryRetCode::EXCEEDED_LIMIT;
     }
+    catch (const std::exception& e)
+    {
+        logError(RTPS_WRITER, "Error sending message: " << e.what());
+        ret_code = DeliveryRetCode::NOT_DELIVERED;
+    }
 
     group.sender(this, &locator_selector);
 

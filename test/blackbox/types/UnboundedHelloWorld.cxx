@@ -36,9 +36,9 @@ using namespace eprosima::fastcdr::exception;
 
 UnboundedHelloWorld::UnboundedHelloWorld()
 {
-    // m_index com.eprosima.idl.parser.typecode.PrimitiveTypeCode@3ecd23d9
+    // m_index com.eprosima.idl.parser.typecode.PrimitiveTypeCode@2c039ac6
     m_index = 0;
-    // m_message com.eprosima.idl.parser.typecode.StringTypeCode@33723e30
+    // m_message com.eprosima.idl.parser.typecode.StringTypeCode@6b57696f
     m_message ="";
 
 }

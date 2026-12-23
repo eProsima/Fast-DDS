@@ -121,6 +121,10 @@ bool DynamicPubSubType::deserialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
     return true;
 }
 
@@ -192,6 +196,10 @@ bool DynamicPubSubType::serialize(
         ((DynamicData*)data)->serialize(ser); // Serialize the object:
     }
     catch (eprosima::fastcdr::exception::Exception& /*exception*/)
+    {
+        return false;
+    }
+    catch (const std::exception& /*exception*/)
     {
         return false;
     }

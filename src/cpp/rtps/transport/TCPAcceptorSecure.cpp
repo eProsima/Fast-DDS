@@ -158,6 +158,10 @@ void TCPAcceptorSecure::accept(
     {
         logError(RTCP_TLS, "Exception accepting: " << error.message());
     }
+    catch (const std::exception& e)
+    {
+        logError(RTCP_TLS, "Exception accepting: " << e.what());
+    }
 }
 
 } // namespace rtps

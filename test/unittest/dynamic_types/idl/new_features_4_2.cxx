@@ -37,23 +37,23 @@ using namespace eprosima::fastcdr::exception;
 
 NewAliases::NewAliases()
 {
-    // m_int8_ com.eprosima.idl.parser.typecode.PrimitiveTypeCode@71a794e5
+    // m_int8_ com.eprosima.idl.parser.typecode.PrimitiveTypeCode@27fe3806
     m_int8_ = 0;
-    // m_uint8_ com.eprosima.idl.parser.typecode.PrimitiveTypeCode@76329302
+    // m_uint8_ com.eprosima.idl.parser.typecode.PrimitiveTypeCode@5f71c76a
     m_uint8_ = 0;
-    // m_int16_ com.eprosima.idl.parser.typecode.PrimitiveTypeCode@5e25a92e
+    // m_int16_ com.eprosima.idl.parser.typecode.PrimitiveTypeCode@1d7acb34
     m_int16_ = 0;
-    // m_uint16_ com.eprosima.idl.parser.typecode.PrimitiveTypeCode@4df828d7
+    // m_uint16_ com.eprosima.idl.parser.typecode.PrimitiveTypeCode@48a242ce
     m_uint16_ = 0;
-    // m_int32_ com.eprosima.idl.parser.typecode.PrimitiveTypeCode@b59d31
+    // m_int32_ com.eprosima.idl.parser.typecode.PrimitiveTypeCode@1e4a7dd4
     m_int32_ = 0;
-    // m_uint32_ com.eprosima.idl.parser.typecode.PrimitiveTypeCode@62fdb4a6
+    // m_uint32_ com.eprosima.idl.parser.typecode.PrimitiveTypeCode@4f51b3e0
     m_uint32_ = 0;
-    // m_int64_ com.eprosima.idl.parser.typecode.PrimitiveTypeCode@11e21d0e
+    // m_int64_ com.eprosima.idl.parser.typecode.PrimitiveTypeCode@4b9e255
     m_int64_ = 0;
-    // m_uint64_ com.eprosima.idl.parser.typecode.PrimitiveTypeCode@3e77a1ed
+    // m_uint64_ com.eprosima.idl.parser.typecode.PrimitiveTypeCode@51b279c9
     m_uint64_ = 555;
-    // m_local_string com.eprosima.idl.parser.typecode.StringTypeCode@1176dcec
+    // m_local_string com.eprosima.idl.parser.typecode.StringTypeCode@1cab0bfb
     m_local_string ="";
 
     // Just to register all known types
@@ -546,9 +546,9 @@ void NewAliases::serializeKey(
 WCharUnion::WCharUnion()
 {
     m__d = 'a';
-    // m_case_zero com.eprosima.idl.parser.typecode.PrimitiveTypeCode@5d20e46
+    // m_case_zero com.eprosima.idl.parser.typecode.PrimitiveTypeCode@70beb599
     m_case_zero = 0;
-    // m_case_one com.eprosima.idl.parser.typecode.PrimitiveTypeCode@709ba3fb
+    // m_case_one com.eprosima.idl.parser.typecode.PrimitiveTypeCode@4e41089d
     m_case_one = 0;
 }
 
@@ -901,9 +901,9 @@ void WCharUnion::deserialize(
 OctetUnion::OctetUnion()
 {
     m__d = 5;
-    // m_case_five com.eprosima.idl.parser.typecode.PrimitiveTypeCode@5a4aa2f2
+    // m_case_five com.eprosima.idl.parser.typecode.PrimitiveTypeCode@b59d31
     m_case_five = 0;
-    // m_case_seven com.eprosima.idl.parser.typecode.PrimitiveTypeCode@6591f517
+    // m_case_seven com.eprosima.idl.parser.typecode.PrimitiveTypeCode@62fdb4a6
     m_case_seven = 0;
 }
 
@@ -1256,9 +1256,9 @@ void OctetUnion::deserialize(
 Int8Union::Int8Union()
 {
     m__d = 3;
-    // m_case_three com.eprosima.idl.parser.typecode.PrimitiveTypeCode@4461c7e3
+    // m_case_three com.eprosima.idl.parser.typecode.PrimitiveTypeCode@1176dcec
     m_case_three = 0;
-    // m_case_six com.eprosima.idl.parser.typecode.PrimitiveTypeCode@351d0846
+    // m_case_six com.eprosima.idl.parser.typecode.PrimitiveTypeCode@120d6fe6
     m_case_six = 0;
 }
 
@@ -2010,9 +2010,9 @@ int16_t bitmodule::MyBitset::f() const
 
 bitmodule::BitsetBitmask::BitsetBitmask()
 {
-    // m_mybitset com.eprosima.idl.parser.typecode.BitsetTypeCode@475e586c
+    // m_mybitset com.eprosima.idl.parser.typecode.BitsetTypeCode@3bbc39f8
 
-    // m_mybitmask com.eprosima.idl.parser.typecode.BitmaskTypeCode@657c8ad9
+    // m_mybitmask com.eprosima.idl.parser.typecode.BitmaskTypeCode@4ae3c1cd
     m_mybitmask = static_cast<bitmodule::MyBitMask>(0);
 
     // Just to register all known types
@@ -2217,9 +2217,9 @@ void bitmodule::BitsetBitmask::serializeKey(
 
 bitmodule::BM2::BM2()    : bitmodule::BitsetBitmask() 
 {
-    // m_two com.eprosima.idl.parser.typecode.BitmaskTypeCode@657c8ad9
+    // m_two com.eprosima.idl.parser.typecode.BitmaskTypeCode@4ae3c1cd
     m_two = static_cast<bitmodule::MyBitMask>(0);
-    // m_mylong com.eprosima.idl.parser.typecode.PrimitiveTypeCode@3c153a1
+    // m_mylong com.eprosima.idl.parser.typecode.PrimitiveTypeCode@35083305
     m_mylong = 0;
 
     // Just to register all known types
@@ -2431,13 +2431,13 @@ void bitmodule::BM2::serializeKey(
 
 StructTest::StructTest()    : NewAliases() 
 {
-    // m_charUnion com.eprosima.idl.parser.typecode.UnionTypeCode@6580cfdd
+    // m_charUnion com.eprosima.idl.parser.typecode.UnionTypeCode@363ee3a2
 
-    // m_octetUnion com.eprosima.idl.parser.typecode.UnionTypeCode@7e0b85f9
+    // m_octetUnion com.eprosima.idl.parser.typecode.UnionTypeCode@4690b489
 
-    // m_int8Union com.eprosima.idl.parser.typecode.UnionTypeCode@63355449
+    // m_int8Union com.eprosima.idl.parser.typecode.UnionTypeCode@79b06cab
 
-    // m_myStructBits com.eprosima.fastdds.idl.parser.typecode.StructTypeCode@9353778
+    // m_myStructBits com.eprosima.fastdds.idl.parser.typecode.StructTypeCode@3eb7fc54
 
 
     // Just to register all known types

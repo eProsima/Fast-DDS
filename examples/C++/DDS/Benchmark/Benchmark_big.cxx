@@ -36,9 +36,9 @@ using namespace eprosima::fastcdr::exception;
 
 BenchMarkBig::BenchMarkBig()
 {
-    // m_data com.eprosima.idl.parser.typecode.ArrayTypeCode@51c8530f
+    // m_data com.eprosima.idl.parser.typecode.ArrayTypeCode@e874448
     memset(&m_data, 0, (8388608) * 1);
-    // m_index com.eprosima.idl.parser.typecode.PrimitiveTypeCode@c81cdd1
+    // m_index com.eprosima.idl.parser.typecode.PrimitiveTypeCode@7113b13f
     m_index = 0;
 
 }

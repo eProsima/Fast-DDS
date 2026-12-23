@@ -228,7 +228,7 @@ bool UDPTransportInterface::OpenAndBindInputSockets(
             mInputSockets[IPLocator::getPhysicalPort(locator)].push_back(p_channel_resource);
         }
     }
-    catch (asio::system_error const& e)
+    catch (const std::exception& e)
     {
         (void)e;
         logInfo(TRANSPORT_UDP, "UDPTransport Error binding at port: ("
@@ -328,7 +328,7 @@ bool UDPTransportInterface::OpenOutputChannel(
                     sender_resource_list.emplace_back(
                         static_cast<SenderResource*>(new UDPSenderResource(*this, unicastSocket, false, true)));
                 }
-                catch (asio::system_error const& e)
+                catch (const std::exception& e)
                 {
                     (void)e;
                     logWarning(TRANSPORT_UDP, "UDPTransport Error binding interface "
@@ -352,7 +352,7 @@ bool UDPTransportInterface::OpenOutputChannel(
                         sender_resource_list.emplace_back(
                             static_cast<SenderResource*>(new UDPSenderResource(*this, multicastSocket, true)));
                     }
-                    catch (asio::system_error const& e)
+                    catch (const std::exception& e)
                     {
                         (void)e;
                         logWarning(TRANSPORT_UDP, "UDPTransport Error binding interface "
@@ -383,18 +383,9 @@ bool UDPTransportInterface::OpenOutputChannel(
             }
         }
     }
-    catch (asio::system_error const& e)
+    catch (const std::exception& e)
     {
         (void)e;
-        /* TODO Que hacer?
-           logError(TRANSPORT_UDP, "UDPTransport Error binding at port: (" << IPLocator::getPhysicalPort(locator) << ")"
-            << " with msg: " << e.what());
-           for (auto& socket : mOutputSockets)
-           {
-            delete socket;
-           }
-           mOutputSockets.clear();
-         */
         return false;
     }
 

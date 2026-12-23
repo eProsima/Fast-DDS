@@ -36,7 +36,7 @@ using namespace eprosima::fastcdr::exception;
 
 StringTest::StringTest()
 {
-    // m_message com.eprosima.idl.parser.typecode.StringTypeCode@6a1aab78
+    // m_message com.eprosima.idl.parser.typecode.StringTypeCode@6f195bc3
     m_message ="";
 
 }

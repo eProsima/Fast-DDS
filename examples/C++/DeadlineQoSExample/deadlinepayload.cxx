@@ -36,9 +36,9 @@ using namespace eprosima::fastcdr::exception;
 
 HelloMsg::HelloMsg()
 {
-    // m_deadlinekey com.eprosima.idl.parser.typecode.PrimitiveTypeCode@74294adb
+    // m_deadlinekey com.eprosima.idl.parser.typecode.PrimitiveTypeCode@52525845
     m_deadlinekey = 0;
-    // m_payload com.eprosima.idl.parser.typecode.StringTypeCode@1188e820
+    // m_payload com.eprosima.idl.parser.typecode.StringTypeCode@68ceda24
     m_payload ="";
 
 }

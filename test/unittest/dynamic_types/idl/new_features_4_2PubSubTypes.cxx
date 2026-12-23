@@ -72,6 +72,10 @@ bool NewAliasesPubSubType::serialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     // Get the serialized length
     payload->length = static_cast<uint32_t>(ser.getSerializedDataLength());
@@ -101,6 +105,10 @@ bool NewAliasesPubSubType::deserialize(
         p_type->deserialize(deser);
     }
     catch (eprosima::fastcdr::exception::NotEnoughMemoryException& /*exception*/)
+    {
+        return false;
+    }
+    catch (const std::exception& /*exception*/)
     {
         return false;
     }
@@ -219,6 +227,10 @@ namespace bitmodule {
         {
             return false;
         }
+        catch (const std::exception& /*exception*/)
+        {
+            return false;
+        }
 
         // Get the serialized length
         payload->length = static_cast<uint32_t>(ser.getSerializedDataLength());
@@ -248,6 +260,10 @@ namespace bitmodule {
             p_type->deserialize(deser);
         }
         catch (eprosima::fastcdr::exception::NotEnoughMemoryException& /*exception*/)
+        {
+            return false;
+        }
+        catch (const std::exception& /*exception*/)
         {
             return false;
         }
@@ -359,6 +375,10 @@ namespace bitmodule {
         {
             return false;
         }
+        catch (const std::exception& /*exception*/)
+        {
+            return false;
+        }
 
         // Get the serialized length
         payload->length = static_cast<uint32_t>(ser.getSerializedDataLength());
@@ -388,6 +408,10 @@ namespace bitmodule {
             p_type->deserialize(deser);
         }
         catch (eprosima::fastcdr::exception::NotEnoughMemoryException& /*exception*/)
+        {
+            return false;
+        }
+        catch (const std::exception& /*exception*/)
         {
             return false;
         }
@@ -501,6 +525,10 @@ bool StructTestPubSubType::serialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
     // Get the serialized length
     payload->length = static_cast<uint32_t>(ser.getSerializedDataLength());
@@ -530,6 +558,10 @@ bool StructTestPubSubType::deserialize(
         p_type->deserialize(deser);
     }
     catch (eprosima::fastcdr::exception::NotEnoughMemoryException& /*exception*/)
+    {
+        return false;
+    }
+    catch (const std::exception& /*exception*/)
     {
         return false;
     }

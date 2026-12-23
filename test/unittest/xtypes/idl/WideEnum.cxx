@@ -38,7 +38,7 @@ using namespace eprosima::fastcdr::exception;
 
 MyEnumWideStruct::MyEnumWideStruct()
 {
-    // m_my_enum_wide com.eprosima.idl.parser.typecode.EnumTypeCode@3d0f8e03
+    // m_my_enum_wide com.eprosima.idl.parser.typecode.EnumTypeCode@149494d8
     m_my_enum_wide = ::A;
 
     // Just to register all known types
@@ -192,11 +192,11 @@ void MyEnumWideStruct::serializeKey(
 SimpleWideUnion::SimpleWideUnion()
 {
     m__d = A;
-    // m_first com.eprosima.idl.parser.typecode.PrimitiveTypeCode@365c30cc
+    // m_first com.eprosima.idl.parser.typecode.PrimitiveTypeCode@44f75083
     m_first = 0;
-    // m_second com.eprosima.idl.parser.typecode.PrimitiveTypeCode@701fc37a
+    // m_second com.eprosima.idl.parser.typecode.PrimitiveTypeCode@2698dc7
     m_second = 0;
-    // m_third com.eprosima.idl.parser.typecode.PrimitiveTypeCode@4148db48
+    // m_third com.eprosima.idl.parser.typecode.PrimitiveTypeCode@43d7741f
     m_third = 0;
 }
 
@@ -639,7 +639,7 @@ void SimpleWideUnion::deserialize(
 
 SimpleWideUnionStruct::SimpleWideUnionStruct()
 {
-    // m_my_union com.eprosima.idl.parser.typecode.UnionTypeCode@3ffcd140
+    // m_my_union com.eprosima.idl.parser.typecode.UnionTypeCode@1ad282e0
 
 
     // Just to register all known types

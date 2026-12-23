@@ -40,7 +40,7 @@ using namespace eprosima::fastcdr::exception;
 
 EnumStruct::EnumStruct()
 {
-    // m_my_enum com.eprosima.idl.parser.typecode.EnumTypeCode@5f71c76a
+    // m_my_enum com.eprosima.idl.parser.typecode.EnumTypeCode@545997b1
     m_my_enum = ::A;
 
     // Just to register all known types
@@ -193,7 +193,7 @@ void EnumStruct::serializeKey(
 
 AliasStruct::AliasStruct()
 {
-    // m_my_alias com.eprosima.idl.parser.typecode.AliasTypeCode@1ad282e0
+    // m_my_alias com.eprosima.idl.parser.typecode.AliasTypeCode@24a35978
     m_my_alias = ::A;
 
     // Just to register all known types
@@ -346,7 +346,7 @@ void AliasStruct::serializeKey(
 
 AliasAliasStruct::AliasAliasStruct()
 {
-    // m_my_alias_alias com.eprosima.idl.parser.typecode.AliasTypeCode@5e955596
+    // m_my_alias_alias com.eprosima.idl.parser.typecode.AliasTypeCode@319b92f3
     m_my_alias_alias = ::A;
 
     // Just to register all known types
@@ -499,7 +499,7 @@ void AliasAliasStruct::serializeKey(
 
 BoolStruct::BoolStruct()
 {
-    // m_my_bool com.eprosima.idl.parser.typecode.PrimitiveTypeCode@166fa74d
+    // m_my_bool com.eprosima.idl.parser.typecode.PrimitiveTypeCode@1f021e6c
     m_my_bool = false;
 
     // Just to register all known types
@@ -647,7 +647,7 @@ void BoolStruct::serializeKey(
 
 OctetStruct::OctetStruct()
 {
-    // m_my_octet com.eprosima.idl.parser.typecode.PrimitiveTypeCode@4e4aea35
+    // m_my_octet com.eprosima.idl.parser.typecode.PrimitiveTypeCode@44a3ec6b
     m_my_octet = 0;
 
     // Just to register all known types
@@ -795,7 +795,7 @@ void OctetStruct::serializeKey(
 
 ShortStruct::ShortStruct()
 {
-    // m_my_int16 com.eprosima.idl.parser.typecode.PrimitiveTypeCode@799d4f69
+    // m_my_int16 com.eprosima.idl.parser.typecode.PrimitiveTypeCode@7dc222ae
     m_my_int16 = 0;
 
     // Just to register all known types
@@ -943,7 +943,7 @@ void ShortStruct::serializeKey(
 
 LongStruct::LongStruct()
 {
-    // m_my_int32 com.eprosima.idl.parser.typecode.PrimitiveTypeCode@5e25a92e
+    // m_my_int32 com.eprosima.idl.parser.typecode.PrimitiveTypeCode@27fe3806
     m_my_int32 = 0;
 
     // Just to register all known types
@@ -1091,7 +1091,7 @@ void LongStruct::serializeKey(
 
 LongLongStruct::LongLongStruct()
 {
-    // m_my_int64 com.eprosima.idl.parser.typecode.PrimitiveTypeCode@21a947fe
+    // m_my_int64 com.eprosima.idl.parser.typecode.PrimitiveTypeCode@3439f68d
     m_my_int64 = 0;
 
     // Just to register all known types
@@ -1239,7 +1239,7 @@ void LongLongStruct::serializeKey(
 
 UShortStruct::UShortStruct()
 {
-    // m_my_uint16 com.eprosima.idl.parser.typecode.PrimitiveTypeCode@442675e1
+    // m_my_uint16 com.eprosima.idl.parser.typecode.PrimitiveTypeCode@3bd94634
     m_my_uint16 = 0;
 
     // Just to register all known types
@@ -1387,7 +1387,7 @@ void UShortStruct::serializeKey(
 
 ULongStruct::ULongStruct()
 {
-    // m_my_uint32 com.eprosima.idl.parser.typecode.PrimitiveTypeCode@6b0c2d26
+    // m_my_uint32 com.eprosima.idl.parser.typecode.PrimitiveTypeCode@130f889
     m_my_uint32 = 0;
 
     // Just to register all known types
@@ -1535,7 +1535,7 @@ void ULongStruct::serializeKey(
 
 ULongLongStruct::ULongLongStruct()
 {
-    // m_my_uint64 com.eprosima.idl.parser.typecode.PrimitiveTypeCode@38364841
+    // m_my_uint64 com.eprosima.idl.parser.typecode.PrimitiveTypeCode@33b37288
     m_my_uint64 = 0;
 
     // Just to register all known types
@@ -1683,7 +1683,7 @@ void ULongLongStruct::serializeKey(
 
 FloatStruct::FloatStruct()
 {
-    // m_my_float32 com.eprosima.idl.parser.typecode.PrimitiveTypeCode@3c0a50da
+    // m_my_float32 com.eprosima.idl.parser.typecode.PrimitiveTypeCode@1efee8e7
     m_my_float32 = 0.0;
 
     // Just to register all known types
@@ -1831,7 +1831,7 @@ void FloatStruct::serializeKey(
 
 DoubleStruct::DoubleStruct()
 {
-    // m_my_float64 com.eprosima.idl.parser.typecode.PrimitiveTypeCode@77be656f
+    // m_my_float64 com.eprosima.idl.parser.typecode.PrimitiveTypeCode@517cd4b
     m_my_float64 = 0.0;
 
     // Just to register all known types
@@ -1979,7 +1979,7 @@ void DoubleStruct::serializeKey(
 
 LongDoubleStruct::LongDoubleStruct()
 {
-    // m_my_float128 com.eprosima.idl.parser.typecode.PrimitiveTypeCode@19dc67c2
+    // m_my_float128 com.eprosima.idl.parser.typecode.PrimitiveTypeCode@6cc7b4de
     m_my_float128 = 0.0;
 
     // Just to register all known types
@@ -2127,7 +2127,7 @@ void LongDoubleStruct::serializeKey(
 
 CharStruct::CharStruct()
 {
-    // m_my_char com.eprosima.idl.parser.typecode.PrimitiveTypeCode@78a2da20
+    // m_my_char com.eprosima.idl.parser.typecode.PrimitiveTypeCode@d6da883
     m_my_char = 0;
 
     // Just to register all known types
@@ -2275,7 +2275,7 @@ void CharStruct::serializeKey(
 
 WCharStruct::WCharStruct()
 {
-    // m_my_wchar com.eprosima.idl.parser.typecode.PrimitiveTypeCode@7364985f
+    // m_my_wchar com.eprosima.idl.parser.typecode.PrimitiveTypeCode@2d127a61
     m_my_wchar = 0;
 
     // Just to register all known types
@@ -2423,7 +2423,7 @@ void WCharStruct::serializeKey(
 
 StringStruct::StringStruct()
 {
-    // m_my_string com.eprosima.idl.parser.typecode.StringTypeCode@5a4aa2f2
+    // m_my_string com.eprosima.idl.parser.typecode.StringTypeCode@5e25a92e
     m_my_string ="";
 
     // Just to register all known types
@@ -2577,7 +2577,7 @@ void StringStruct::serializeKey(
 
 WStringStruct::WStringStruct()
 {
-    // m_my_wstring com.eprosima.idl.parser.typecode.StringTypeCode@4d49af10
+    // m_my_wstring com.eprosima.idl.parser.typecode.StringTypeCode@11e21d0e
 
 
     // Just to register all known types
@@ -2732,7 +2732,7 @@ void WStringStruct::serializeKey(
 
 LargeStringStruct::LargeStringStruct()
 {
-    // m_my_large_string com.eprosima.idl.parser.typecode.StringTypeCode@64d2d351
+    // m_my_large_string com.eprosima.idl.parser.typecode.StringTypeCode@21a947fe
     m_my_large_string ="";
 
     // Just to register all known types
@@ -2890,7 +2890,7 @@ void LargeStringStruct::serializeKey(
 
 LargeWStringStruct::LargeWStringStruct()
 {
-    // m_my_large_wstring com.eprosima.idl.parser.typecode.StringTypeCode@176d53b2
+    // m_my_large_wstring com.eprosima.idl.parser.typecode.StringTypeCode@6c3f5566
 
 
     // Just to register all known types
@@ -3045,7 +3045,7 @@ void LargeWStringStruct::serializeKey(
 
 ArraytStruct::ArraytStruct()
 {
-    // m_my_array com.eprosima.idl.parser.typecode.ArrayTypeCode@62e136d3
+    // m_my_array com.eprosima.idl.parser.typecode.ArrayTypeCode@71248c21
     memset(&m_my_array, 0, (2 * 2 * 2) * 4);
 
     // Just to register all known types
@@ -3207,7 +3207,7 @@ void ArraytStruct::serializeKey(
 
 ArrayArrayStruct::ArrayArrayStruct()
 {
-    // m_my_array_array com.eprosima.idl.parser.typecode.ArrayTypeCode@1a38c59b
+    // m_my_array_array com.eprosima.idl.parser.typecode.ArrayTypeCode@28c4711c
 
 
     // Just to register all known types
@@ -3378,7 +3378,7 @@ void ArrayArrayStruct::serializeKey(
 
 SequenceStruct::SequenceStruct()
 {
-    // m_my_sequence com.eprosima.idl.parser.typecode.SequenceTypeCode@240237d2
+    // m_my_sequence com.eprosima.idl.parser.typecode.SequenceTypeCode@51b7e5df
 
 
     // Just to register all known types
@@ -3542,7 +3542,7 @@ void SequenceStruct::serializeKey(
 
 SequenceSequenceStruct::SequenceSequenceStruct()
 {
-    // m_my_sequence_sequence com.eprosima.idl.parser.typecode.SequenceTypeCode@4387b79e
+    // m_my_sequence_sequence com.eprosima.idl.parser.typecode.SequenceTypeCode@14a2f921
 
 
     // Just to register all known types
@@ -3718,7 +3718,7 @@ void SequenceSequenceStruct::serializeKey(
 
 MapStruct::MapStruct()
 {
-    // m_my_map com.eprosima.idl.parser.typecode.MapTypeCode@1198b989
+    // m_my_map com.eprosima.idl.parser.typecode.MapTypeCode@17c386de
 
 
     // Just to register all known types
@@ -3892,7 +3892,7 @@ void MapStruct::serializeKey(
 
 MapMapStruct::MapMapStruct()
 {
-    // m_my_map_map com.eprosima.idl.parser.typecode.MapTypeCode@7ff95560
+    // m_my_map_map com.eprosima.idl.parser.typecode.MapTypeCode@5af97850
 
 
     // Just to register all known types
@@ -4241,7 +4241,7 @@ uint32_t MyBitset::b() const
 
 BitsetStruct::BitsetStruct()
 {
-    // m_a com.eprosima.idl.parser.typecode.BitsetTypeCode@2ddc8ecb
+    // m_a com.eprosima.idl.parser.typecode.BitsetTypeCode@4b44655e
 
 
     // Just to register all known types
@@ -4396,9 +4396,9 @@ void BitsetStruct::serializeKey(
 
 StructStruct::StructStruct()
 {
-    // m_a com.eprosima.idl.parser.typecode.PrimitiveTypeCode@229d10bd
+    // m_a com.eprosima.idl.parser.typecode.PrimitiveTypeCode@290d210d
     m_a = 0;
-    // m_b com.eprosima.idl.parser.typecode.PrimitiveTypeCode@47542153
+    // m_b com.eprosima.idl.parser.typecode.PrimitiveTypeCode@1d76aeea
     m_b = 0;
 
     // Just to register all known types
@@ -4592,9 +4592,9 @@ void StructStruct::serializeKey(
 
 StructStructStruct::StructStructStruct()
 {
-    // m_child_struct com.eprosima.fastdds.idl.parser.typecode.StructTypeCode@33afa13b
+    // m_child_struct com.eprosima.fastdds.idl.parser.typecode.StructTypeCode@78dd667e
 
-    // m_child_int64 com.eprosima.idl.parser.typecode.PrimitiveTypeCode@7a4ccb53
+    // m_child_int64 com.eprosima.idl.parser.typecode.PrimitiveTypeCode@10db82ae
     m_child_int64 = 0;
 
     // Just to register all known types
@@ -4794,9 +4794,9 @@ void StructStructStruct::serializeKey(
 SimpleUnion::SimpleUnion()
 {
     m__d = A;
-    // m_first com.eprosima.idl.parser.typecode.PrimitiveTypeCode@159f197
+    // m_first com.eprosima.idl.parser.typecode.PrimitiveTypeCode@75f32542
     m_first = 0;
-    // m_second com.eprosima.idl.parser.typecode.PrimitiveTypeCode@78aab498
+    // m_second com.eprosima.idl.parser.typecode.PrimitiveTypeCode@7f1302d6
     m_second = 0;
 }
 
@@ -5149,9 +5149,9 @@ void SimpleUnion::deserialize(
 UnionUnion::UnionUnion()
 {
     m__d = A;
-    // m_first com.eprosima.idl.parser.typecode.PrimitiveTypeCode@1677d1
+    // m_first com.eprosima.idl.parser.typecode.PrimitiveTypeCode@5bfa9431
     m_first = 0;
-    // m_second com.eprosima.idl.parser.typecode.UnionTypeCode@48fa0f47
+    // m_second com.eprosima.idl.parser.typecode.UnionTypeCode@5db250b4
 
 }
 
@@ -5509,9 +5509,9 @@ void UnionUnion::deserialize(
 WCharUnion::WCharUnion()
 {
     m__d = A;
-    // m_first com.eprosima.idl.parser.typecode.PrimitiveTypeCode@161479c6
+    // m_first com.eprosima.idl.parser.typecode.PrimitiveTypeCode@233fe9b6
     m_first = 0;
-    // m_second com.eprosima.idl.parser.typecode.PrimitiveTypeCode@4313f5bc
+    // m_second com.eprosima.idl.parser.typecode.PrimitiveTypeCode@358ee631
     m_second = 0;
 }
 
@@ -5863,7 +5863,7 @@ void WCharUnion::deserialize(
 
 SimpleUnionStruct::SimpleUnionStruct()
 {
-    // m_my_union com.eprosima.idl.parser.typecode.UnionTypeCode@48fa0f47
+    // m_my_union com.eprosima.idl.parser.typecode.UnionTypeCode@5db250b4
 
 
     // Just to register all known types
@@ -6018,7 +6018,7 @@ void SimpleUnionStruct::serializeKey(
 
 UnionUnionUnionStruct::UnionUnionUnionStruct()
 {
-    // m_my_union com.eprosima.idl.parser.typecode.UnionTypeCode@2b6faea6
+    // m_my_union com.eprosima.idl.parser.typecode.UnionTypeCode@60dcc9fe
 
 
     // Just to register all known types
@@ -6173,7 +6173,7 @@ void UnionUnionUnionStruct::serializeKey(
 
 WCharUnionStruct::WCharUnionStruct()
 {
-    // m_my_union com.eprosima.idl.parser.typecode.UnionTypeCode@778d1062
+    // m_my_union com.eprosima.idl.parser.typecode.UnionTypeCode@222114ba
 
 
     // Just to register all known types

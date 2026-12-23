@@ -152,6 +152,11 @@ bool AESGCMGMAC_Transform::encode_serialized_payload(
         logError(SECURITY_CRYPTO, "Error in fastcdr trying to serialize SecureDataHeader");
         return false;
     }
+    catch (const std::exception&)
+    {
+        logError(SECURITY_CRYPTO, "Error trying to serialize SecureDataHeader");
+        return false;
+    }
 
     SecureDataTag tag;
 
@@ -169,6 +174,11 @@ bool AESGCMGMAC_Transform::encode_serialized_payload(
         logError(SECURITY_CRYPTO, "Error in fastcdr trying to serialize SecureDataBody");
         return false;
     }
+    catch (const std::exception&)
+    {
+        logError(SECURITY_CRYPTO, "Error trying to serialize SecureDataBody");
+        return false;
+    }
 
     try
     {
@@ -182,6 +192,11 @@ bool AESGCMGMAC_Transform::encode_serialized_payload(
     catch (eprosima::fastcdr::exception::Exception&)
     {
         logError(SECURITY_CRYPTO, "Error in fastcdr trying to serialize SecureDataTag");
+        return false;
+    }
+    catch (const std::exception&)
+    {
+        logError(SECURITY_CRYPTO, "Error trying to serialize SecureDataTag");
         return false;
     }
 
@@ -279,6 +294,11 @@ bool AESGCMGMAC_Transform::encode_datawriter_submessage(
         logError(SECURITY_CRYPTO, "Error in fastcdr trying to serialize SecureDataHeader");
         return false;
     }
+    catch (const std::exception&)
+    {
+        logError(SECURITY_CRYPTO, "Error trying to serialize SecureDataHeader");
+        return false;
+    }
 
     SecureDataTag tag;
 
@@ -295,6 +315,11 @@ bool AESGCMGMAC_Transform::encode_datawriter_submessage(
     catch (eprosima::fastcdr::exception::Exception&)
     {
         logError(SECURITY_CRYPTO, "Error in fastcdr trying to serialize SecureDataBody");
+        return false;
+    }
+    catch (const std::exception&)
+    {
+        logError(SECURITY_CRYPTO, "Error trying to serialize SecureDataBody");
         return false;
     }
 
@@ -324,6 +349,11 @@ bool AESGCMGMAC_Transform::encode_datawriter_submessage(
     catch (eprosima::fastcdr::exception::Exception&)
     {
         logError(SECURITY_CRYPTO, "Error in fastcdr trying to serialize SecureDataTag");
+        return false;
+    }
+    catch (const std::exception&)
+    {
+        logError(SECURITY_CRYPTO, "Error trying to serialize SecureDataTag");
         return false;
     }
 
@@ -419,6 +449,11 @@ bool AESGCMGMAC_Transform::encode_datareader_submessage(
         logError(SECURITY_CRYPTO, "Error in fastcdr trying to serialize SecureDataHeader");
         return false;
     }
+    catch (const std::exception&)
+    {
+        logError(SECURITY_CRYPTO, "Error trying to serialize SecureDataHeader");
+        return false;
+    }
 
     SecureDataTag tag;
 
@@ -436,6 +471,11 @@ bool AESGCMGMAC_Transform::encode_datareader_submessage(
     catch (eprosima::fastcdr::exception::Exception&)
     {
         logError(SECURITY_CRYPTO, "Error in fastcdr trying to serialize SecureDataBody");
+        return false;
+    }
+    catch (const std::exception&)
+    {
+        logError(SECURITY_CRYPTO, "Error trying to serialize SecureDataBody");
         return false;
     }
 
@@ -466,6 +506,11 @@ bool AESGCMGMAC_Transform::encode_datareader_submessage(
     catch (eprosima::fastcdr::exception::Exception&)
     {
         logError(SECURITY_CRYPTO, "Error in fastcdr trying to serialize SecureDataTag");
+        return false;
+    }
+    catch (const std::exception&)
+    {
+        logError(SECURITY_CRYPTO, "Error trying to serialize SecureDataTag");
         return false;
     }
 
@@ -560,6 +605,11 @@ bool AESGCMGMAC_Transform::encode_rtps_message(
         logError(SECURITY_CRYPTO, "Error in fastcdr trying to serialize SecureDataHeader");
         return false;
     }
+    catch (const std::exception&)
+    {
+        logError(SECURITY_CRYPTO, "Error trying to serialize SecureDataHeader");
+        return false;
+    }
 
     SecureDataTag tag;
 
@@ -577,6 +627,11 @@ bool AESGCMGMAC_Transform::encode_rtps_message(
     catch (eprosima::fastcdr::exception::Exception&)
     {
         logError(SECURITY_CRYPTO, "Error in fastcdr trying to serialize SecureDataBody");
+        return false;
+    }
+    catch (const std::exception&)
+    {
+        logError(SECURITY_CRYPTO, "Error trying to serialize SecureDataBody");
         return false;
     }
 
@@ -606,6 +661,11 @@ bool AESGCMGMAC_Transform::encode_rtps_message(
     catch (eprosima::fastcdr::exception::Exception&)
     {
         logError(SECURITY_CRYPTO, "Error in fastcdr trying to serialize SecureDataTag");
+        return false;
+    }
+    catch (const std::exception&)
+    {
+        logError(SECURITY_CRYPTO, "Error trying to serialize SecureDataTag");
         return false;
     }
 
@@ -697,6 +757,11 @@ bool AESGCMGMAC_Transform::decode_rtps_message(
         logError(SECURITY_CRYPTO, "Error in fastcdr trying to deserialize SecureDataHeader");
         return false;
     }
+    catch (const std::exception&)
+    {
+        logError(SECURITY_CRYPTO, "Error trying to deserialize SecureDataHeader");
+        return false;
+    }
 
     uint32_t session_id;
     memcpy(&session_id, header.session_id.data(), 4);
@@ -731,6 +796,11 @@ bool AESGCMGMAC_Transform::decode_rtps_message(
     catch (eprosima::fastcdr::exception::Exception&)
     {
         logError(SECURITY_CRYPTO, "Error in fastcdr trying to deserialize SecureDataBody header");
+        return false;
+    }
+    catch (const std::exception&)
+    {
+        logError(SECURITY_CRYPTO, "Error trying to deserialize SecureDataBody header");
         return false;
     }
 
@@ -822,6 +892,11 @@ bool AESGCMGMAC_Transform::decode_rtps_message(
         logError(SECURITY_CRYPTO, "Error in fastcdr trying to deserialize SecureDataTag length");
         return false;
     }
+    catch (const std::exception&)
+    {
+        logError(SECURITY_CRYPTO, "Error trying to deserialize SecureDataTag length");
+        return false;
+    }
 
     uint32_t length = plain_buffer.max_size - plain_buffer.pos;
     if (!deserialize_SecureDataBody(decoder, is_encrypted ? body_state : protected_body_state, tag,
@@ -909,6 +984,11 @@ bool AESGCMGMAC_Transform::preprocess_secure_submsg(
     catch (eprosima::fastcdr::exception::Exception&)
     {
         logError(SECURITY_CRYPTO, "Error in fastcdr trying to deserialize SecureDataHeader");
+        return false;
+    }
+    catch (const std::exception&)
+    {
+        logError(SECURITY_CRYPTO, "Error trying to deserialize SecureDataHeader");
         return false;
     }
 
@@ -1105,6 +1185,11 @@ bool AESGCMGMAC_Transform::decode_datawriter_submessage(
         logError(SECURITY_CRYPTO, "Error in fastcdr trying to deserialize SecureDataHeader");
         return false;
     }
+    catch (const std::exception&)
+    {
+        logError(SECURITY_CRYPTO, "Error trying to deserialize SecureDataHeader");
+        return false;
+    }
 
     auto keyMat = find_key(sending_writer->Entity2RemoteKeyMaterial, header.transform_identifier);
     if (keyMat == nullptr)
@@ -1136,6 +1221,11 @@ bool AESGCMGMAC_Transform::decode_datawriter_submessage(
     catch (eprosima::fastcdr::exception::Exception&)
     {
         logError(SECURITY_CRYPTO, "Error in fastcdr trying to deserialize SecureDataBody header");
+        return false;
+    }
+    catch (const std::exception&)
+    {
+        logError(SECURITY_CRYPTO, "Error trying to deserialize SecureDataBody header");
         return false;
     }
 
@@ -1190,6 +1280,11 @@ bool AESGCMGMAC_Transform::decode_datawriter_submessage(
     catch (eprosima::fastcdr::exception::Exception&)
     {
         logError(SECURITY_CRYPTO, "Error in fastcdr trying to deserialize SecureDataTag length");
+        return false;
+    }
+    catch (const std::exception&)
+    {
+        logError(SECURITY_CRYPTO, "Error trying to deserialize SecureDataTag length");
         return false;
     }
 
@@ -1286,6 +1381,11 @@ bool AESGCMGMAC_Transform::decode_datareader_submessage(
         logError(SECURITY_CRYPTO, "Error in fastcdr trying to deserialize SecureDataHeader");
         return false;
     }
+    catch (const std::exception&)
+    {
+        logError(SECURITY_CRYPTO, "Error trying to deserialize SecureDataHeader");
+        return false;
+    }
 
     auto keyMat = find_key(sending_reader->Entity2RemoteKeyMaterial, header.transform_identifier);
     if (keyMat == nullptr)
@@ -1317,6 +1417,11 @@ bool AESGCMGMAC_Transform::decode_datareader_submessage(
     catch (eprosima::fastcdr::exception::Exception&)
     {
         logError(SECURITY_CRYPTO, "Error in fastcdr trying to deserialize SecureDataBody header");
+        return false;
+    }
+    catch (const std::exception&)
+    {
+        logError(SECURITY_CRYPTO, "Error trying to deserialize SecureDataBody header");
         return false;
     }
 
@@ -1371,6 +1476,11 @@ bool AESGCMGMAC_Transform::decode_datareader_submessage(
     catch (eprosima::fastcdr::exception::Exception&)
     {
         logError(SECURITY_CRYPTO, "Error in fastcdr trying to deserialize SecureDataTag length");
+        return false;
+    }
+    catch (const std::exception&)
+    {
+        logError(SECURITY_CRYPTO, "Error trying to deserialize SecureDataTag length");
         return false;
     }
 
@@ -1441,6 +1551,11 @@ bool AESGCMGMAC_Transform::decode_serialized_payload(
         logError(SECURITY_CRYPTO, "Error in fastcdr trying to deserialize SecureDataHeader");
         return false;
     }
+    catch (const std::exception&)
+    {
+        logError(SECURITY_CRYPTO, "Error trying to deserialize SecureDataHeader");
+        return false;
+    }
 
     auto keyMat = find_key(sending_writer->Entity2RemoteKeyMaterial, header.transform_identifier);
     if (keyMat == nullptr)
@@ -1488,6 +1603,11 @@ bool AESGCMGMAC_Transform::decode_serialized_payload(
         logError(SECURITY_CRYPTO, "Error in fastcdr trying to deserialize SecureDataBody header");
         return false;
     }
+    catch (const std::exception&)
+    {
+        logError(SECURITY_CRYPTO, "Error trying to deserialize SecureDataBody header");
+        return false;
+    }
 
     decoder.jump(body_length + body_align);
 
@@ -1499,6 +1619,11 @@ bool AESGCMGMAC_Transform::decode_serialized_payload(
     catch (eprosima::fastcdr::exception::Exception&)
     {
         logError(SECURITY_CRYPTO, "Error in fastcdr trying to deserialize SecureDataTag length");
+        return false;
+    }
+    catch (const std::exception&)
+    {
+        logError(SECURITY_CRYPTO, "Error trying to deserialize SecureDataTag length");
         return false;
     }
 
