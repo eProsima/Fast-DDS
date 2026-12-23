@@ -1664,6 +1664,81 @@ TEST_F(SHMTransportTests, port_not_ok_listener_recover)
     thread_listener.join();
 }
 
+// Listener::close() is called from the thread that closes the input channel, while the listening
+// thread may be replacing the port in Listener::regenerate_port(). close() must not keep working on
+// the memory of the port that has just been released.
+// Without protection, this test ends with a segmentation fault.
+TEST_F(SHMTransportTests, listener_close_while_port_is_regenerated)
+{
+    auto shared_mem_manager = SharedMemManager::create(domain_name);
+    SharedMemGlobal* shared_mem_global = shared_mem_manager->global_segment();
+    MockPortSharedMemGlobal port_mocker;
+
+    shared_mem_global->remove_port(0);
+    // The listener has the only reference to its port
+    auto listener = shared_mem_manager->open_port(0, 1, 1000)->create_listener();
+    // Same port, mapped again at another address
+    auto port = shared_mem_global->open_port(0, 1, 1000);
+
+    Semaphore sem_lock_done;
+    Semaphore sem_end_thread_locker;
+    std::thread thread_locker([&]
+            {
+                // lock has to be done in another thread because
+                // boost::inteprocess_named_mutex and  interprocess_mutex are recursive in Win32
+                EXPECT_TRUE(port_mocker.lock_empty_cv_mutex(*port));
+                sem_lock_done.post();
+                sem_end_thread_locker.wait();
+                port_mocker.unlock_empty_cv_mutex(*port);
+            });
+    sem_lock_done.wait();
+
+    // close() blocks on the mutex of the port
+    std::thread thread_close([&]
+            {
+                listener->close();
+            });
+    std::this_thread::sleep_for(std::chrono::milliseconds(200));
+
+    // Meanwhile, the port is found not OK and the listener moves to a new one
+    port_mocker.set_port_not_ok(*port);
+    listener->regenerate_port();
+
+    sem_end_thread_locker.post();
+    thread_locker.join();
+    thread_close.join();
+
+    // The listener is closed, so it does not wait for data
+    ASSERT_EQ(listener->pop(), nullptr);
+}
+
+// A listener that has been closed must remain closed when its port is regenerated
+TEST_F(SHMTransportTests, listener_remains_closed_after_port_regeneration)
+{
+    auto shared_mem_manager = SharedMemManager::create(domain_name);
+    SharedMemGlobal* shared_mem_global = shared_mem_manager->global_segment();
+
+    shared_mem_global->remove_port(0);
+    auto listener = shared_mem_manager->open_port(0, 1, 1000)->create_listener();
+
+    listener->close();
+    listener->regenerate_port();
+
+    std::atomic<bool> pop_returned(false);
+    std::thread thread_listener([&]
+            {
+                EXPECT_EQ(listener->pop(), nullptr);
+                pop_returned = true;
+            });
+
+    std::this_thread::sleep_for(std::chrono::seconds(1));
+    EXPECT_TRUE(pop_returned.load());
+
+    // Do not block the test if the listener was reopened
+    listener->close();
+    thread_listener.join();
+}
+
 //! This test has been updated to avoid flakiness #20993
 TEST_F(SHMTransportTests, buffer_recover)
 {

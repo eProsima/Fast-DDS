@@ -17,6 +17,7 @@
 
 #include <atomic>
 #include <list>
+#include <mutex>
 #include <thread>
 #include <unordered_map>
 
@@ -687,10 +688,18 @@ public:
         {
             global_listener_ = std::move(other.global_listener_);
             other.global_listener_.reset();
-            global_port_ = other.global_port_;
+            {
+                // The previous port is left in other, to be released without holding the mutex
+                std::lock_guard<std::mutex> guard(global_port_mutex_);
+                global_port_.swap(other.global_port_);
+            }
             other.global_port_.reset();
             shared_mem_manager_ = other.shared_mem_manager_;
-            is_closed_.exchange(other.is_closed_);
+            if (other.is_closed_.load())
+            {
+                // Never set to false, as close() may have been called on this listener
+                is_closed_.store(true);
+            }
 
             return *this;
         }
@@ -815,13 +824,23 @@ public:
          */
         void close()
         {
+            // The listening thread may replace the port in regenerate_port(), so keep the current one alive
+            std::shared_ptr<SharedMemGlobal::Port> port;
+            {
+                std::lock_guard<std::mutex> guard(global_port_mutex_);
+                port = global_port_;
+            }
+
             // Just in case a thread is blocked in pop() function
-            global_port_->close_listener(&is_closed_);
+            port->close_listener(&is_closed_);
         }
 
     private:
 
         std::shared_ptr<SharedMemGlobal::Port> global_port_;
+
+        // Protects global_port_ between close() and the listening thread, the only one that replaces it
+        std::mutex global_port_mutex_;
 
         std::unique_ptr<SharedMemGlobal::Listener> global_listener_;
         uint32_t listener_index_;
