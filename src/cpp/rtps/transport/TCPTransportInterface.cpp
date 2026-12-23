@@ -452,6 +452,13 @@ uint16_t TCPTransportInterface::create_acceptor_socket(
                     locator) << ")" << " with code: " << code);
         return false;
     }
+    catch (const std::exception& e)
+    {
+        (void)e;
+        EPROSIMA_LOG_ERROR(RTCP, "TCPTransport Error binding at port: (" << IPLocator::getPhysicalPort(
+                    locator) << ")" << " with msg: " << e.what());
+        return false;
+    }
 
     return final_port;
 }
@@ -1522,7 +1529,7 @@ bool TCPTransportInterface::Receive(
         }
         success = false;
     }
-    catch (const asio::system_error& error)
+    catch (const std::exception& error)
     {
         (void)error;
         // Close the channel

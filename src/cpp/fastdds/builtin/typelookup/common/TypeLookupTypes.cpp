@@ -1068,6 +1068,10 @@ bool TypeLookup_RequestTypeSupport::serialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
 #if FASTCDR_VERSION_MAJOR == 1
     payload->length = static_cast<uint32_t>(ser.getSerializedDataLength());     //Get the serialized length
@@ -1100,6 +1104,10 @@ bool TypeLookup_RequestTypeSupport::deserialize(
         deser >> *p_type;
     }
     catch (eprosima::fastcdr::exception::Exception& /*exception*/)
+    {
+        return false;
+    }
+    catch (const std::exception& /*exception*/)
     {
         return false;
     }
@@ -1172,6 +1180,10 @@ bool TypeLookup_ReplyTypeSupport::serialize(
     {
         return false;
     }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
+    }
 
 #if FASTCDR_VERSION_MAJOR == 1
     payload->length = static_cast<uint32_t>(ser.getSerializedDataLength());     //Get the serialized length
@@ -1203,6 +1215,10 @@ bool TypeLookup_ReplyTypeSupport::deserialize(
         deser >> *p_type;
     }
     catch (eprosima::fastcdr::exception::Exception& /*exception*/)
+    {
+        return false;
+    }
+    catch (const std::exception& /*exception*/)
     {
         return false;
     }

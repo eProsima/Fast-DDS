@@ -1196,6 +1196,10 @@ private:
             catch (fastrtps::rtps::RTPSMessageGroup::timeout&)
             {
             }
+            catch (const std::exception& e)
+            {
+                EPROSIMA_LOG_ERROR(RTPS_WRITER, "Error sending message: " << e.what());
+            }
         }
 
         return ret_value;

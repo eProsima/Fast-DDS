@@ -70,6 +70,10 @@ bool DDSFilterExpression::evaluate(
     {
         return false;
     }
+    catch (const std::exception&)
+    {
+        return false;
+    }
 
     root->reset();
     for (auto it = fields.begin();

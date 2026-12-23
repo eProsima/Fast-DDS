@@ -972,6 +972,10 @@ inline bool QosPoliciesSerializer<TypeIdV1>::read_content_from_cdr_message(
     {
         qos_policy.clear();
     }
+    catch (const std::exception&)
+    {
+        qos_policy.clear();
+    }
 
     return true;
 }
@@ -1051,6 +1055,10 @@ inline bool QosPoliciesSerializer<TypeObjectV1>::read_content_from_cdr_message(
         deser >> qos_policy.m_type_object;
     }
     catch (eprosima::fastcdr::exception::Exception& /*exception*/)
+    {
+        qos_policy.clear();
+    }
+    catch (const std::exception&)
     {
         qos_policy.clear();
     }
@@ -1138,10 +1146,9 @@ inline bool QosPoliciesSerializer<xtypes::TypeInformation>::read_content_from_cd
     {
         qos_policy.assigned(false);
     }
-    catch (const std::bad_alloc&)
+    catch (const std::exception&)
     {
-        EPROSIMA_LOG_WARNING(QOS_POLICIES_SERIALIZER,
-                "PID_TYPE_INFORMATION rejected: wire-controlled sequence count would exhaust memory.");
+        EPROSIMA_LOG_WARNING(QOS_POLICIES_SERIALIZER, "PID_TYPE_INFORMATION rejected: deserialization failed.");
         qos_policy.assigned(false);
     }
 
