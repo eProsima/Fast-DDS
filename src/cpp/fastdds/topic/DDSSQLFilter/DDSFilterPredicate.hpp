@@ -72,6 +72,16 @@ public:
      */
     void value_has_changed();
 
+    /**
+     * Check whether the predicate was constructed in a valid state.
+     *
+     * @return true if valid, false otherwise (e.g., invalid MATCH regular expression).
+     */
+    bool is_valid() const noexcept
+    {
+        return valid_;
+    }
+
 protected:
 
     void propagate_reset() noexcept final;
@@ -87,6 +97,9 @@ private:
     OperationKind op_;
     std::shared_ptr<DDSFilterValue> left_;
     std::shared_ptr<DDSFilterValue> right_;
+
+    /// Whether the right operand could be used as the pattern of a LIKE or MATCH operation
+    bool valid_ = true;
 
 };
 
