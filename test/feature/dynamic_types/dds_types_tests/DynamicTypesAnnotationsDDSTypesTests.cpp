@@ -20,6 +20,7 @@
 #include "../../../dds-types-test/helpers/basic_inner_types.hpp"
 #include "../../../dds-types-test/annotationsPubSubTypes.hpp"
 #include "../../../dds-types-test/annotationsTypeObjectSupport.hpp"
+#include <fastdds/dds/domain/DomainParticipantFactory.hpp>
 #include <fastdds/dds/xtypes/dynamic_types/AnnotationDescriptor.hpp>
 #include <fastdds/dds/xtypes/dynamic_types/DynamicData.hpp>
 #include <fastdds/dds/xtypes/dynamic_types/DynamicDataFactory.hpp>
@@ -29,6 +30,9 @@
 #include <fastdds/dds/xtypes/dynamic_types/MemberDescriptor.hpp>
 #include <fastdds/dds/xtypes/dynamic_types/TypeDescriptor.hpp>
 #include <fastdds/dds/xtypes/dynamic_types/Types.hpp>
+#include <fastdds/dds/xtypes/type_representation/ITypeObjectRegistry.hpp>
+#include <fastdds/dds/xtypes/type_representation/TypeObject.hpp>
+#include <fastdds/dds/xtypes/type_representation/TypeObjectUtils.hpp>
 
 constexpr const char* var_basic_short_name = "var_basic_short";
 constexpr const char* basic_annotations_member_name = "basic_annotations_member";
@@ -278,6 +282,253 @@ TEST_F(DynamicTypesDDSTypesTest, DDSTypesTest_BasicAnnotationsTest)
     check_typeobject_registry(struct_type, static_type_ids);
 
     EXPECT_EQ(DynamicDataFactory::get_instance()->delete_data(data), RETCODE_OK);
+}
+
+// Regression test: custom annotations with enumeration parameters must survive the conversion
+// DynamicType -> TypeObject -> DynamicType.
+TEST_F(DynamicTypesDDSTypesTest, DDSTypesTest_EnumParameterAnnotationTypeObjectRoundTrip)
+{
+    DynamicTypeBuilderFactory::_ref_type factory {DynamicTypeBuilderFactory::get_instance()};
+
+    TypeDescriptor::_ref_type enum_type_descriptor {traits<TypeDescriptor>::make_shared()};
+    enum_type_descriptor->kind(TK_ENUM);
+    enum_type_descriptor->name("EnumAnnotationParameterHelper");
+    DynamicTypeBuilder::_ref_type enum_builder {factory->create_type(enum_type_descriptor)};
+    MemberDescriptor::_ref_type enum_literal {traits<MemberDescriptor>::make_shared()};
+    enum_literal->type(factory->get_primitive_type(TK_INT32));
+    enum_literal->name("LOW");
+    ASSERT_EQ(RETCODE_OK, enum_builder->add_member(enum_literal));
+    enum_literal = traits<MemberDescriptor>::make_shared();
+    enum_literal->type(factory->get_primitive_type(TK_INT32));
+    enum_literal->name("HIGH");
+    ASSERT_EQ(RETCODE_OK, enum_builder->add_member(enum_literal));
+    enum_literal = traits<MemberDescriptor>::make_shared();
+    enum_literal->type(factory->get_primitive_type(TK_INT32));
+    enum_literal->name("CRITICAL");
+    enum_literal->literal_value("10");
+    ASSERT_EQ(RETCODE_OK, enum_builder->add_member(enum_literal));
+    DynamicType::_ref_type enum_type {enum_builder->build()};
+    ASSERT_TRUE(enum_type);
+
+    TypeDescriptor::_ref_type annotation_type {traits<TypeDescriptor>::make_shared()};
+    annotation_type->kind(TK_ANNOTATION);
+    annotation_type->name("EnumParameterAnnotation");
+    DynamicTypeBuilder::_ref_type annotation_builder {factory->create_type(annotation_type)};
+    // TypeObject sorts the annotation parameters by name. Add them in that order to be able to compare the types.
+    MemberDescriptor::_ref_type annotation_parameter {traits<MemberDescriptor>::make_shared()};
+    annotation_parameter->name("default_level");
+    annotation_parameter->type(enum_type);
+    annotation_parameter->default_value("HIGH");
+    ASSERT_EQ(RETCODE_OK, annotation_builder->add_member(annotation_parameter));
+    annotation_parameter = traits<MemberDescriptor>::make_shared();
+    annotation_parameter->name("level");
+    annotation_parameter->type(enum_type);
+    ASSERT_EQ(RETCODE_OK, annotation_builder->add_member(annotation_parameter));
+
+    AnnotationDescriptor::_ref_type type_annotation {traits<AnnotationDescriptor>::make_shared()};
+    type_annotation->type(annotation_builder->build());
+    type_annotation->set_value("level", "CRITICAL");
+    AnnotationDescriptor::_ref_type member_annotation {traits<AnnotationDescriptor>::make_shared()};
+    member_annotation->type(type_annotation->type());
+    member_annotation->set_value("level", "HIGH");
+
+    TypeDescriptor::_ref_type type_descriptor {traits<TypeDescriptor>::make_shared()};
+    type_descriptor->kind(TK_STRUCTURE);
+    type_descriptor->name("EnumAnnotatedStruct");
+    DynamicTypeBuilder::_ref_type type_builder {factory->create_type(type_descriptor)};
+    ASSERT_TRUE(type_builder);
+    ASSERT_EQ(RETCODE_OK, type_builder->apply_annotation(type_annotation));
+    MemberDescriptor::_ref_type member_descriptor {traits<MemberDescriptor>::make_shared()};
+    member_descriptor->name("var_long");
+    member_descriptor->type(factory->get_primitive_type(TK_INT32));
+    ASSERT_EQ(RETCODE_OK, type_builder->add_member(member_descriptor));
+    ASSERT_EQ(RETCODE_OK, type_builder->apply_annotation_to_member(0, member_annotation));
+    DynamicType::_ref_type struct_type {type_builder->build()};
+    ASSERT_TRUE(struct_type);
+
+    xtypes::TypeIdentifierPair type_ids;
+    ASSERT_EQ(RETCODE_OK, DomainParticipantFactory::get_instance()->type_object_registry().
+                    register_typeobject_w_dynamic_type(struct_type, type_ids));
+    bool ec {false};
+    xtypes::TypeObject type_object;
+    ASSERT_EQ(RETCODE_OK, DomainParticipantFactory::get_instance()->type_object_registry().get_type_object(
+                xtypes::TypeObjectUtils::retrieve_complete_type_identifier(type_ids, ec), type_object));
+
+    // Enumeration values are transmitted as the literal value, not as the literal index.
+    const xtypes::CompleteStructType& complete_struct {type_object.complete().struct_type()};
+    ASSERT_TRUE(complete_struct.header().detail().ann_custom().has_value());
+    const xtypes::AppliedAnnotation& applied_type_annotation {
+        complete_struct.header().detail().ann_custom().value().at(0)};
+    ASSERT_TRUE(applied_type_annotation.param_seq().has_value());
+    EXPECT_EQ(10, applied_type_annotation.param_seq().value().at(0).value().enumerated_value());
+    ASSERT_TRUE(complete_struct.member_seq().at(0).detail().ann_custom().has_value());
+    const xtypes::AppliedAnnotation& applied_member_annotation {
+        complete_struct.member_seq().at(0).detail().ann_custom().value().at(0)};
+    ASSERT_TRUE(applied_member_annotation.param_seq().has_value());
+    EXPECT_EQ(1, applied_member_annotation.param_seq().value().at(0).value().enumerated_value());
+
+    // Parameters without default value take the first literal.
+    xtypes::TypeObject annotation_type_object;
+    ASSERT_EQ(RETCODE_OK, DomainParticipantFactory::get_instance()->type_object_registry().get_type_object(
+                applied_type_annotation.annotation_typeid(), annotation_type_object));
+    const xtypes::CompleteAnnotationParameterSeq& parameters {
+        annotation_type_object.complete().annotation_type().member_seq()};
+    ASSERT_EQ(2u, parameters.size());
+    for (const xtypes::CompleteAnnotationParameter& parameter : parameters)
+    {
+        EXPECT_EQ(parameter.name().to_string() == "level" ? 0 : 1, parameter.default_value().enumerated_value());
+    }
+
+    DynamicTypeBuilder::_ref_type builder {factory->create_type_w_type_object(type_object)};
+    ASSERT_TRUE(builder);
+    EXPECT_TRUE(builder->equals(struct_type));
+}
+
+/**
+ * @brief Register a struct TypeObject with an applied annotation that cannot be converted into a DynamicType.
+ * The types are registered only the first time.
+ *
+ * @param [out] struct_type_id Complete TypeIdentifier of the registered struct.
+ */
+static void register_invalid_annotated_struct(
+        xtypes::TypeIdentifier& struct_type_id)
+{
+    bool ec {false};
+    xtypes::TypeIdentifierPair struct_type_ids;
+    if (RETCODE_OK == DomainParticipantFactory::get_instance()->type_object_registry().get_type_identifiers(
+                "InvalidAnnotatedStruct", struct_type_ids))
+    {
+        struct_type_id = xtypes::TypeObjectUtils::retrieve_complete_type_identifier(struct_type_ids, ec);
+        return;
+    }
+
+    DynamicTypeBuilderFactory::_ref_type factory {DynamicTypeBuilderFactory::get_instance()};
+
+    TypeDescriptor::_ref_type enum_type_descriptor {traits<TypeDescriptor>::make_shared()};
+    enum_type_descriptor->kind(TK_ENUM);
+    enum_type_descriptor->name("InvalidAnnotationEnumHelper");
+    DynamicTypeBuilder::_ref_type enum_builder {factory->create_type(enum_type_descriptor)};
+    MemberDescriptor::_ref_type enum_literal {traits<MemberDescriptor>::make_shared()};
+    enum_literal->type(factory->get_primitive_type(TK_INT32));
+    enum_literal->name("ONLY_LITERAL");
+    ASSERT_EQ(RETCODE_OK, enum_builder->add_member(enum_literal));
+    xtypes::TypeIdentifierPair enum_type_ids;
+    ASSERT_EQ(RETCODE_OK, DomainParticipantFactory::get_instance()->type_object_registry().
+                    register_typeobject_w_dynamic_type(enum_builder->build(), enum_type_ids));
+    const xtypes::TypeIdentifier& enum_type_id {xtypes::TypeObjectUtils::retrieve_complete_type_identifier(
+                                                    enum_type_ids, ec)};
+
+    // The default value of the parameter does not correspond to any literal of the enumeration.
+    xtypes::CompleteAnnotationParameterSeq parameters;
+    xtypes::TypeObjectUtils::add_complete_annotation_parameter(parameters,
+            xtypes::TypeObjectUtils::build_complete_annotation_parameter(
+                xtypes::TypeObjectUtils::build_common_annotation_parameter(0, enum_type_id), "level",
+                xtypes::TypeObjectUtils::build_annotation_parameter_value_enum(7)));
+    xtypes::TypeIdentifierPair annotation_type_ids;
+    ASSERT_EQ(RETCODE_OK, xtypes::TypeObjectUtils::build_and_register_annotation_type_object(
+                xtypes::TypeObjectUtils::build_complete_annotation_type(0,
+                xtypes::TypeObjectUtils::build_complete_annotation_header("InvalidEnumParameterAnnotation"),
+                parameters), "InvalidEnumParameterAnnotation", annotation_type_ids));
+
+    xtypes::AppliedAnnotationSeq applied_annotations;
+    xtypes::TypeObjectUtils::add_applied_annotation(applied_annotations,
+            xtypes::TypeObjectUtils::build_applied_annotation(
+                xtypes::TypeObjectUtils::retrieve_complete_type_identifier(annotation_type_ids, ec),
+                eprosima::fastcdr::optional<xtypes::AppliedAnnotationParameterSeq>()));
+    ASSERT_EQ(RETCODE_OK, xtypes::TypeObjectUtils::build_and_register_struct_type_object(
+                xtypes::TypeObjectUtils::build_complete_struct_type(
+                    xtypes::TypeObjectUtils::build_struct_type_flag(xtypes::ExtensibilityKind::APPENDABLE, false,
+                    false),
+                    xtypes::TypeObjectUtils::build_complete_struct_header(xtypes::TypeIdentifier(),
+                    xtypes::TypeObjectUtils::build_complete_type_detail(
+                        eprosima::fastcdr::optional<xtypes::AppliedBuiltinTypeAnnotations>(),
+                        applied_annotations, "InvalidAnnotatedStruct")),
+                    xtypes::CompleteStructMemberSeq()), "InvalidAnnotatedStruct", struct_type_ids));
+    struct_type_id = xtypes::TypeObjectUtils::retrieve_complete_type_identifier(struct_type_ids, ec);
+}
+
+/**
+ * @brief Register a struct TypeObject with a single member and retrieve it from the TypeObjectRegistry.
+ *
+ * @param [in] type_name Name of the struct.
+ * @param [in] member_type_id TypeIdentifier of the struct member.
+ * @param [out] type_object Registered TypeObject.
+ */
+static void register_struct_with_member(
+        const std::string& type_name,
+        const xtypes::TypeIdentifier& member_type_id,
+        xtypes::TypeObject& type_object)
+{
+    xtypes::CompleteStructMemberSeq members;
+    xtypes::TypeObjectUtils::add_complete_struct_member(members,
+            xtypes::TypeObjectUtils::build_complete_struct_member(
+                xtypes::TypeObjectUtils::build_common_struct_member(0,
+                xtypes::TypeObjectUtils::build_struct_member_flag(
+                    xtypes::TryConstructFailAction::DISCARD, false, false, false, false),
+                member_type_id),
+                xtypes::TypeObjectUtils::build_complete_member_detail("member",
+                eprosima::fastcdr::optional<xtypes::AppliedBuiltinMemberAnnotations>(),
+                eprosima::fastcdr::optional<xtypes::AppliedAnnotationSeq>())));
+    xtypes::TypeIdentifierPair struct_type_ids;
+    ASSERT_EQ(RETCODE_OK, xtypes::TypeObjectUtils::build_and_register_struct_type_object(
+                xtypes::TypeObjectUtils::build_complete_struct_type(
+                    xtypes::TypeObjectUtils::build_struct_type_flag(xtypes::ExtensibilityKind::APPENDABLE, false,
+                    false),
+                    xtypes::TypeObjectUtils::build_complete_struct_header(xtypes::TypeIdentifier(),
+                    xtypes::TypeObjectUtils::build_complete_type_detail(
+                        eprosima::fastcdr::optional<xtypes::AppliedBuiltinTypeAnnotations>(),
+                        eprosima::fastcdr::optional<xtypes::AppliedAnnotationSeq>(), type_name)),
+                    members), type_name, struct_type_ids));
+    bool ec {false};
+    ASSERT_EQ(RETCODE_OK, DomainParticipantFactory::get_instance()->type_object_registry().get_type_object(
+                xtypes::TypeObjectUtils::retrieve_complete_type_identifier(struct_type_ids, ec), type_object));
+}
+
+// Regression test: an applied annotation whose type cannot be converted into a DynamicType must make
+// create_type_w_type_object fail instead of crashing.
+TEST_F(DynamicTypesDDSTypesTest, DDSTypesTest_InvalidAnnotationTypeObject)
+{
+    xtypes::TypeIdentifier struct_type_id;
+    ASSERT_NO_FATAL_FAILURE(register_invalid_annotated_struct(struct_type_id));
+
+    xtypes::TypeObject type_object;
+    ASSERT_EQ(RETCODE_OK, DomainParticipantFactory::get_instance()->type_object_registry().get_type_object(
+                struct_type_id, type_object));
+    EXPECT_FALSE(DynamicTypeBuilderFactory::get_instance()->create_type_w_type_object(type_object));
+}
+
+// Regression test: a struct member whose type has an applied annotation that cannot be converted into a
+// DynamicType must make create_type_w_type_object fail instead of crashing.
+TEST_F(DynamicTypesDDSTypesTest, DDSTypesTest_InvalidAnnotationNestedTypeObject)
+{
+    xtypes::TypeIdentifier inner_type_id;
+    ASSERT_NO_FATAL_FAILURE(register_invalid_annotated_struct(inner_type_id));
+
+    xtypes::TypeObject type_object;
+    ASSERT_NO_FATAL_FAILURE(register_struct_with_member("InvalidAnnotationOuterStruct", inner_type_id,
+            type_object));
+    EXPECT_FALSE(DynamicTypeBuilderFactory::get_instance()->create_type_w_type_object(type_object));
+}
+
+// Regression test: a struct member which is a plain sequence of a type with an applied annotation that cannot be
+// converted into a DynamicType must make create_type_w_type_object fail instead of crashing.
+TEST_F(DynamicTypesDDSTypesTest, DDSTypesTest_InvalidAnnotationPlainSequenceTypeObject)
+{
+    xtypes::TypeIdentifier inner_type_id;
+    ASSERT_NO_FATAL_FAILURE(register_invalid_annotated_struct(inner_type_id));
+
+    xtypes::TypeIdentifier sequence_type_id;
+    sequence_type_id.seq_sdefn(xtypes::TypeObjectUtils::build_plain_sequence_s_elem_defn(
+                xtypes::TypeObjectUtils::build_plain_collection_header(xtypes::EK_COMPLETE,
+                xtypes::TypeObjectUtils::build_collection_element_flag(
+                    xtypes::TryConstructFailAction::DISCARD, false)),
+                10, eprosima::fastcdr::external<xtypes::TypeIdentifier>(
+                    new xtypes::TypeIdentifier(inner_type_id))));
+
+    xtypes::TypeObject type_object;
+    ASSERT_NO_FATAL_FAILURE(register_struct_with_member("InvalidAnnotationSequenceStruct", sequence_type_id,
+            type_object));
+    EXPECT_FALSE(DynamicTypeBuilderFactory::get_instance()->create_type_w_type_object(type_object));
 }
 
 } // dds

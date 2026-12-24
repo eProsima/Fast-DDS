@@ -176,8 +176,17 @@ private:
             MemberDescriptor::_ref_type& ret_val,
             const xtypes::MemberFlag& flags);
 
+    /*!
+     * @brief Converts an annotation parameter value into its DynamicTypes string representation.
+     *
+     * @param value Annotation parameter value taken from the TypeObject.
+     * @param type DynamicType of the annotation parameter. Enumeration values are represented by the name of the
+     * literal, so it is required to convert them.
+     * @return String representation of the value.
+     */
     std::string get_annotation_parameter_value(
-            const xtypes::AnnotationParameterValue& value);
+            const xtypes::AnnotationParameterValue& value,
+            const traits<DynamicType>::ref_type& type);
     std::string get_string_from_name_hash(
             const xtypes::NameHash& name);
     //-------------------------------------------------------------------

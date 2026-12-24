@@ -56,10 +56,27 @@ bool value_compare(
             case TK_FLOAT128:
             case TK_CHAR8:
             case TK_CHAR16:
-            case TK_ENUM:
                 ret_value = (d1.empty() && 0 == d2.compare("0")) ||
                         (0 == d1.compare("0") && d2.empty());
                 break;
+            case TK_ENUM:
+            {
+                // Enumeration values are literal names. The default one is the literal annotated with
+                // @default_literal, or the first literal when no literal is annotated.
+                auto enum_type {traits<DynamicType>::narrow<DynamicTypeImpl>(type)};
+                if (!enum_type)
+                {
+                    break;
+                }
+                std::string default_literal {enum_type->default_literal().to_string()};
+                if (default_literal.empty() && !enum_type->get_all_members_by_index().empty())
+                {
+                    default_literal = enum_type->get_all_members_by_index().at(0)->get_name().to_string();
+                }
+                ret_value = (d1.empty() && d2 == default_literal) ||
+                        (d1 == default_literal && d2.empty());
+                break;
+            }
             default:
                 break;
         }
