@@ -1317,6 +1317,35 @@ TEST_F(DDSSQLFilterValueTests, test_update_params)
     EXPECT_EQ(RETCODE_OK, ret);
 }
 
+TEST_F(DDSSQLFilterValueTests, test_update_params_type_mismatch)
+{
+    static const std::string expression = "string_field = %0";
+
+    IContentFilter* filter = nullptr;
+    auto ret = create_content_filter(uut, expression, { "'ZZZ'" }, &type_support, filter);
+    EXPECT_EQ(RETCODE_OK, ret);
+    ASSERT_NE(nullptr, filter);
+
+    const auto& values = DDSSQLFilterValueGlobalData::values();
+    std::array<bool, 5> results{false, false, false, false, true};
+    ASSERT_EQ(results.size(), values.size());
+    perform_basic_check(filter, results, values);
+
+    StackAllocatedSequence<const char*, 1> params;
+    params.length(1);
+    params[0] = "123";
+
+    ret = uut.create_content_filter("DDSSQL", "ContentFilterTestType", &type_support, nullptr, params, filter);
+    EXPECT_EQ(RETCODE_BAD_PARAMETER, ret);
+    if (RETCODE_BAD_PARAMETER == ret)
+    {
+        perform_basic_check(filter, results, values);
+    }
+
+    ret = uut.delete_content_filter("DDSSQL", filter);
+    EXPECT_EQ(RETCODE_OK, ret);
+}
+
 // Check that key-only payloads always pass the filter
 TEST_F(DDSSQLFilterValueTests, key_only_payload)
 {
