@@ -176,6 +176,60 @@ TEST_F(ReaderHistoryTests, get_change)
     }
 }
 
+TEST_F(ReaderHistoryTests, find_change_multiple_writers_same_timestamp)
+{
+    // Changes from different writers with the same source timestamp
+    auto create_change = [](uint32_t writer_id, uint32_t sequence, int32_t timestamp_sec)
+            {
+                CacheChange_t* ch = new CacheChange_t(0);
+                ch->writerGUID = GUID_t(GuidPrefix_t::unknown(), writer_id);
+                ch->sequenceNumber = SequenceNumber_t(0, sequence);
+                ch->sourceTimestamp = rtps::Time_t(timestamp_sec, 0);
+                return ch;
+            };
+
+    CacheChange_t* first = create_change(1U, 1079U, 100);
+    CacheChange_t* second = create_change(2U, 1079U, 100);
+    CacheChange_t* third = create_change(3U, 1080U, 100);
+    changes_list.push_back(first);
+    changes_list.push_back(second);
+    changes_list.push_back(third);
+
+    // Empty history
+    EXPECT_EQ(history->find_change(first), history->changesEnd());
+
+    ASSERT_TRUE(history->add_change(first));
+    ASSERT_TRUE(history->add_change(second));
+    ASSERT_TRUE(history->add_change(third));
+
+    // Every stored change is found
+    for (CacheChange_t* ch : {first, second, third})
+    {
+        auto it = history->find_change(ch);
+        ASSERT_NE(it, history->changesEnd());
+        EXPECT_EQ(*it, ch);
+    }
+
+    // Query with writer GUID and sequence number only (no source timestamp)
+    CacheChange_t query;
+    query.writerGUID = second->writerGUID;
+    query.sequenceNumber = second->sequenceNumber;
+    auto it = history->find_change(&query);
+    ASSERT_NE(it, history->changesEnd());
+    EXPECT_EQ(*it, second);
+
+    // Absent writer with a sequence number that exists for other writers
+    query.writerGUID = GUID_t(GuidPrefix_t::unknown(), 4U);
+    query.sequenceNumber = SequenceNumber_t(0, 1079U);
+    query.sourceTimestamp = rtps::Time_t(100, 0);
+    EXPECT_EQ(history->find_change(&query), history->changesEnd());
+
+    // Absent sequence number from a known writer
+    query.writerGUID = second->writerGUID;
+    query.sequenceNumber = SequenceNumber_t(0, 1081U);
+    EXPECT_EQ(history->find_change(&query), history->changesEnd());
+}
+
 TEST_F(ReaderHistoryTests, change_order)
 {
     constexpr uint32_t n_writers = 4;

@@ -63,7 +63,13 @@ History::const_iterator History::find_change_nts(
         return lb;
     }
 
-    return changesEnd();
+    // history_order_cmp only compares source timestamps across writers,
+    // so the binary search can miss a stored change. Fall back to the linear search used before #5997.
+    return std::find_if(changesBegin(), changesEnd(), [this, ch](const CacheChange_t* chi)
+                   {
+                       // use the derived classes comparison criteria for searching
+                       return this->matches_change(chi, ch);
+                   });
 }
 
 bool History::matches_change(
