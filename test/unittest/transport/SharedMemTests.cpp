@@ -1664,6 +1664,161 @@ TEST_F(SHMTransportTests, port_not_ok_listener_recover)
     thread_listener.join();
 }
 
+TEST_F(SHMTransportTests, unlinked_port_segment_listener_recover)
+{
+    constexpr uint32_t kPortId = 0;
+    constexpr uint32_t kHealthyTimeoutMs = 200;
+
+    auto listener_manager = SharedMemManager::create(domain_name);
+    auto writer_manager = SharedMemManager::create(domain_name);
+    SharedMemGlobal* shared_mem_global = listener_manager->global_segment();
+
+    shared_mem_global->remove_port(kPortId);
+    auto read_port = listener_manager->open_port(
+        kPortId, 1, kHealthyTimeoutMs, SharedMemGlobal::Port::OpenMode::ReadExclusive);
+    auto listener = read_port->create_listener();
+
+    std::atomic<uint32_t> stage(0u);
+    std::atomic<uint8_t> received_payload(0u);
+
+    std::thread thread_listener([&]
+            {
+                auto buff = listener->pop();
+                if (buff != nullptr)
+                {
+                    stage.store(99u);
+                    return;
+                }
+                stage.store(1u);
+                buff = listener->pop();
+                if (buff != nullptr)
+                {
+                    received_payload.store(*static_cast<uint8_t*>(buff->data()));
+                    stage.store(2u);
+                }
+            });
+
+    // Give the listener thread time to enter wait_pop().
+    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+
+    // Unlink the backing port segment without marking node_->is_port_ok = false
+    // (simulating external /dev/shm cleanup or a racing unlink on an active port).
+    shared_mem_global->remove_port(kPortId);
+
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(5000);
+    while (stage.load() == 0u && std::chrono::steady_clock::now() < deadline)
+    {
+        std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    }
+
+    const uint32_t observed_stage = stage.load();
+    if (observed_stage != 1u)
+    {
+        listener->close();
+        thread_listener.join();
+        FAIL() << "Listener failed to detect unlinked port segment and remained deaf (stage="
+               << observed_stage << ")";
+    }
+
+    // After automatic regeneration, a writer opening the port must be able to deliver data.
+    auto write_port = writer_manager->open_port(
+        kPortId, 1, kHealthyTimeoutMs, SharedMemGlobal::Port::OpenMode::Write);
+    ASSERT_TRUE(write_port->has_listeners());
+
+    auto data_segment = writer_manager->create_segment(1, 1);
+    auto buffer = data_segment->alloc_buffer(
+        1, std::chrono::steady_clock::now() + std::chrono::milliseconds(100));
+    ASSERT_NE(buffer, nullptr);
+    *static_cast<uint8_t*>(buffer->data()) = 0x2A;
+
+    bool is_port_ok = false;
+    ASSERT_TRUE(write_port->try_push(buffer, is_port_ok));
+    ASSERT_TRUE(is_port_ok);
+
+    thread_listener.join();
+    ASSERT_EQ(stage.load(), 2u);
+    ASSERT_EQ(received_payload.load(), 0x2A);
+}
+
+TEST_F(SHMTransportTests, replaced_port_segment_listener_recover)
+{
+    constexpr uint32_t kPortId = 0;
+    constexpr uint32_t kHealthyTimeoutMs = 200;
+
+    auto listener_manager = SharedMemManager::create(domain_name);
+    auto writer_manager = SharedMemManager::create(domain_name);
+    SharedMemGlobal* shared_mem_global = listener_manager->global_segment();
+
+    shared_mem_global->remove_port(kPortId);
+    auto read_port = listener_manager->open_port(
+        kPortId, 1, kHealthyTimeoutMs, SharedMemGlobal::Port::OpenMode::ReadExclusive);
+    auto listener = read_port->create_listener();
+
+    std::atomic<uint32_t> stage(0u);
+    std::atomic<uint8_t> received_payload(0u);
+
+    std::thread thread_listener([&]
+            {
+                auto buff = listener->pop();
+                if (buff != nullptr)
+                {
+                    stage.store(99u);
+                    return;
+                }
+                stage.store(1u);
+                buff = listener->pop();
+                if (buff != nullptr)
+                {
+                    received_payload.store(*static_cast<uint8_t*>(buff->data()));
+                    stage.store(2u);
+                }
+            });
+
+    // Give the listener thread time to enter wait_pop().
+    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+
+    // Reproduce the #6569 split-segment state deterministically:
+    // unlink the listener's active segment (leaving its mapped is_port_ok == true)
+    // and immediately create a brand-new replacement segment at the same port name
+    // from a separate writer manager (different UUID, num_listeners == 0).
+    shared_mem_global->remove_port(kPortId);
+    auto replacement_write_port = writer_manager->open_port(
+        kPortId, 1, kHealthyTimeoutMs, SharedMemGlobal::Port::OpenMode::Write);
+    ASSERT_FALSE(replacement_write_port->has_listeners());
+
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(5000);
+    while (stage.load() == 0u && std::chrono::steady_clock::now() < deadline)
+    {
+        std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    }
+
+    const uint32_t observed_stage = stage.load();
+    if (observed_stage != 1u)
+    {
+        listener->close();
+        thread_listener.join();
+        FAIL() << "Listener failed to detect replaced port segment and remained deaf (stage="
+               << observed_stage << ")";
+    }
+
+    // The regenerated listener must now be attached to the replacement segment on disk.
+    ASSERT_TRUE(replacement_write_port->has_listeners());
+
+    auto data_segment = writer_manager->create_segment(1, 1);
+    auto buffer = data_segment->alloc_buffer(
+        1, std::chrono::steady_clock::now() + std::chrono::milliseconds(100));
+    ASSERT_NE(buffer, nullptr);
+    *static_cast<uint8_t*>(buffer->data()) = 0x42;
+
+    bool is_port_ok = false;
+    ASSERT_TRUE(replacement_write_port->try_push(buffer, is_port_ok));
+    ASSERT_TRUE(is_port_ok);
+
+    thread_listener.join();
+    ASSERT_EQ(stage.load(), 2u);
+    ASSERT_EQ(received_payload.load(), 0x42);
+}
+
 //! This test has been updated to avoid flakiness #20993
 TEST_F(SHMTransportTests, buffer_recover)
 {
