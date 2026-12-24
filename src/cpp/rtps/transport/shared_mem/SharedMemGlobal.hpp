@@ -527,8 +527,16 @@ public:
                 const BufferDescriptor& buffer_descriptor,
                 bool* listeners_active)
         {
+            // Do not wait for the mutex of a port that is already known to be inoperative:
+            // its owner may have died without unlocking it.
+            if (!node_->is_port_ok)
+            {
+                throw std::runtime_error("the port is marked as not ok!");
+            }
+
             std::unique_lock<SharedMemSegment::mutex> lock_empty(node_->empty_cv_mutex);
 
+            // Check again, the port may have been marked while waiting for the mutex
             if (!node_->is_port_ok)
             {
                 throw std::runtime_error("the port is marked as not ok!");
@@ -681,8 +689,9 @@ public:
          * forces wake-up all listeners on this port.
          * This function is used when destroying a listener waiting for messages
          * in the port.
+         * If empty_cv_mutex cannot be locked, the flag is set anyway. The listener sees it when
+         * its current wait times out (port_wait_timeout_ms), at the latest after one more lock timeout.
          * @param is_listener_closed pointer to the atomic is_closed flag of the Listener object.
-         * @throw std::exception on error
          */
         void close_listener(
                 std::atomic<bool>* is_listener_closed)
@@ -697,7 +706,9 @@ public:
             }
             catch (const std::exception&)
             {
-                // Any failure while waiting on the shared-memory mutex
+                // Any failure while waiting on the shared-memory mutex.
+                // The listener must be closed anyway, or its thread would never end.
+                is_listener_closed->store(true);
             }
 
         }

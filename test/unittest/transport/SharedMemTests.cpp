@@ -1387,6 +1387,95 @@ TEST_F(SHMTransportTests, empty_cv_mutex_deadlocked_try_push)
     thread_locker.join();
 }
 
+// A port already marked as not OK must be reported at once, even if a process died holding its mutex
+TEST_F(SHMTransportTests, try_push_does_not_wait_for_the_mutex_of_a_port_not_ok)
+{
+    auto shared_mem_manager = SharedMemManager::create(domain_name);
+    SharedMemGlobal* shared_mem_global = shared_mem_manager->global_segment();
+    MockPortSharedMemGlobal port_mocker;
+
+    shared_mem_global->remove_port(0);
+    auto global_port = shared_mem_global->open_port(0, 1, 1000);
+
+    Semaphore sem_lock_done;
+    Semaphore sem_end_thread_locker;
+    std::thread thread_locker([&]
+            {
+                // lock has to be done in another thread because
+                // boost::inteprocess_named_mutex and  interprocess_mutex are recursive in Win32
+                EXPECT_TRUE(port_mocker.lock_empty_cv_mutex(*global_port));
+                sem_lock_done.post();
+                sem_end_thread_locker.wait();
+                port_mocker.unlock_empty_cv_mutex(*global_port);
+            });
+    sem_lock_done.wait();
+    port_mocker.set_port_not_ok(*global_port);
+
+    bool listeners_active = false;
+    SharedMemSegment::Id random_id;
+    random_id.generate();
+    SharedMemGlobal::BufferDescriptor foo = {random_id, 0, 0};
+
+    auto start = std::chrono::steady_clock::now();
+    EXPECT_THROW(global_port->try_push(foo, &listeners_active), std::exception);
+    // Waiting for the mutex takes BOOST_INTERPROCESS_TIMEOUT_WHEN_LOCKING_DURATION_MS (1 second)
+    EXPECT_LT(std::chrono::steady_clock::now() - start, std::chrono::milliseconds(500));
+
+    sem_end_thread_locker.post();
+    thread_locker.join();
+}
+
+// Closing a listener must stop its thread even if the mutex of the port cannot be locked in time.
+TEST_F(SHMTransportTests, listener_is_closed_when_the_mutex_of_the_port_cannot_be_locked)
+{
+    auto shared_mem_manager = SharedMemManager::create(domain_name);
+    SharedMemGlobal* shared_mem_global = shared_mem_manager->global_segment();
+    MockPortSharedMemGlobal port_mocker;
+
+    shared_mem_global->remove_port(0);
+    // With this timeout the listener wakes up every 2 seconds, and the watchdog does not interfere
+    auto listener = shared_mem_manager->open_port(0, 1, 6000)->create_listener();
+    auto port = shared_mem_global->open_port(0, 1, 6000);
+
+    std::atomic<bool> pop_returned(false);
+    std::thread thread_listener([&]
+            {
+                EXPECT_EQ(listener->pop(), nullptr);
+                pop_returned = true;
+            });
+    // Give time to the listener to wait, which releases the mutex
+    std::this_thread::sleep_for(std::chrono::milliseconds(200));
+
+    Semaphore sem_lock_done;
+    Semaphore sem_end_thread_locker;
+    std::thread thread_locker([&]
+            {
+                // lock has to be done in another thread because
+                // boost::inteprocess_named_mutex and  interprocess_mutex are recursive in Win32
+                EXPECT_TRUE(port_mocker.lock_empty_cv_mutex(*port));
+                sem_lock_done.post();
+                sem_end_thread_locker.wait();
+                port_mocker.unlock_empty_cv_mutex(*port);
+            });
+    sem_lock_done.wait();
+
+    // The mutex cannot be locked, and it is released afterwards
+    listener->close();
+    sem_end_thread_locker.post();
+    thread_locker.join();
+
+    // Two waits of the listener are more than enough to see that it has been closed
+    for (int i = 0; i < 40 && !pop_returned.load(); ++i)
+    {
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    }
+    EXPECT_TRUE(pop_returned.load());
+
+    // Do not block the test if the listener was not closed
+    listener->close();
+    thread_listener.join();
+}
+
 TEST_F(SHMTransportTests, dead_listener_sender_port_recover)
 {
     auto shared_mem_manager = SharedMemManager::create(domain_name);
