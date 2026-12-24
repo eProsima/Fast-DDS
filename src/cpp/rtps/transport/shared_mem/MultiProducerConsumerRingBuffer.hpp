@@ -54,7 +54,8 @@ public:
 
         uint32_t ref_counter() const
         {
-            return ref_counter_.load(std::memory_order_relaxed);
+            // Acquire the descriptor published by push() before the listener reads it.
+            return ref_counter_.load(std::memory_order_acquire);
         }
 
         friend class MultiProducerConsumerRingBuffer<T>;
