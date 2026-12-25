@@ -103,6 +103,69 @@ TEST(TopicPayloadPoolRegistryTests, get_while_another_thread_releases_the_pool)
     EXPECT_EQ(empty_results.load(), 0u);
 }
 
+// A preallocated pool used to be shared with any endpoint of the same topic, even when the
+// endpoint needed larger payloads than the ones the pool was created for.
+TEST(TopicPayloadPoolRegistryTests, preallocated_pool_fits_larger_payloads)
+{
+    PoolConfig small_cfg{ PREALLOCATED_MEMORY_MODE, 16u, 4u, 4u };
+    PoolConfig large_cfg{ PREALLOCATED_MEMORY_MODE, 3000u, 4u, 4u };
+
+    auto small_pool = TopicPayloadPoolRegistry::get("topic_sizes", small_cfg);
+    auto large_pool = TopicPayloadPoolRegistry::get("topic_sizes", large_cfg);
+    ASSERT_TRUE(small_pool);
+    ASSERT_TRUE(large_pool);
+    EXPECT_NE(small_pool, large_pool);
+
+    ASSERT_TRUE(large_pool->reserve_history(large_cfg, false));
+    SerializedPayload_t payload;
+    ASSERT_TRUE(large_pool->get_payload(3000u, payload));
+    EXPECT_GE(payload.max_size, 3000u);
+    EXPECT_TRUE(large_pool->release_payload(payload));
+    EXPECT_TRUE(large_pool->release_history(large_cfg, false));
+
+    // Endpoints with payloads that fit in the larger pool share it
+    auto other_small_pool = TopicPayloadPoolRegistry::get("topic_sizes", small_cfg);
+    auto other_large_pool = TopicPayloadPoolRegistry::get("topic_sizes", large_cfg);
+    EXPECT_EQ(other_small_pool, large_pool);
+    EXPECT_EQ(other_large_pool, large_pool);
+}
+
+// Replacing a smaller preallocated pool must not release it while the registry is locked,
+// as it may have lost its last other owner on another thread in the meantime.
+TEST(TopicPayloadPoolRegistryTests, replace_pool_while_another_thread_releases_it)
+{
+    static constexpr uint32_t num_threads = 4u;
+    static constexpr uint32_t gets_per_thread = 5000u;
+
+    PoolConfig small_cfg{ PREALLOCATED_MEMORY_MODE, 16u, 4u, 4u };
+    PoolConfig large_cfg{ PREALLOCATED_MEMORY_MODE, 3000u, 4u, 4u };
+
+    std::vector<std::thread> threads;
+    std::atomic<uint32_t> empty_results(0u);
+
+    for (uint32_t i = 0; i < num_threads; i++)
+    {
+        const PoolConfig cfg = (0u == i % 2u) ? small_cfg : large_cfg;
+        threads.emplace_back([cfg, &empty_results]
+                {
+                    for (uint32_t j = 0; j < gets_per_thread; j++)
+                    {
+                        if (!TopicPayloadPoolRegistry::get("replace_topic", cfg))
+                        {
+                            empty_results.fetch_add(1);
+                        }
+                    }
+                });
+    }
+
+    for (std::thread& thread : threads)
+    {
+        thread.join();
+    }
+
+    EXPECT_EQ(empty_results.load(), 0u);
+}
+
 TEST(TopicPayloadPoolRegistryTests, entries_released_with_last_pool)
 {
     const auto& registry = detail::TopicPayloadPoolRegistry::instance();
