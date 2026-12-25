@@ -35,7 +35,39 @@ if(UNIX AND NOT(APPLE) AND NOT(QNXNTO) AND NOT(ANDROID))
     endif()
 
     set(SHELL_EXECUTABLE ${BASH_EXECUTABLE})
+<<<<<<< HEAD
     set(DOCKER_IMAGE_NAME "ubuntu:22.04")
+=======
+    set(DOCKER_IMAGE_NAME "ubuntu-examples-test")
+    set(DOCKER_BUILD_COMPOSE "build:
+      context: ${CMAKE_CURRENT_SOURCE_DIR}/ubuntu
+      dockerfile: Dockerfile")
+
+    set(PROJECT_BINARY_DIR_COMPOSE_VOLUME "${PROJECT_BINARY_DIR}:${PROJECT_BINARY_DIR}")
+    set(fastcdr_LIB_DIR_COMPOSE_VOLUME "${fastcdr_LIB_DIR}:${fastcdr_LIB_DIR}")
+    set(CMAKE_INSTALL_PREFIX_COMPOSE_VOLUME "${CMAKE_INSTALL_PREFIX}:${CMAKE_INSTALL_PREFIX}")
+
+    set(PATH_ENVIRONMENT_VARIABLE_COMPOSE "LD_LIBRARY_PATH: ${PROJECT_BINARY_DIR}/src/cpp:${fastcdr_LIB_DIR}")
+    set(EXAMPLE_PREFIX_DIR_COMPOSE "${PROJECT_BINARY_DIR}/examples/cpp")
+    set(EXAMPLE_SUFFIX_DIR_COMPOSE "")
+    set(FASTDDS_DEFAULT_PROFILES_FILE_PREFIX_COMPOSE "${PROJECT_BINARY_DIR}/examples/cpp")
+    set(COMMAND_EXAMPLE_DIR_PREFIX_COMPOSE "$\${EXAMPLE_DIR}")
+    set(COMMAND_CONCATENATE_COMPOSE "&")
+    set(COMMAND_BACKGROUND_JOB_COMPOSE "")
+    # Wait for the background process too, so it is not killed when the foreground one ends
+    set(COMMAND_WAIT_BACKGROUND_JOB_COMPOSE "; wait")
+
+    set(SUB_ADDITIONAL_ARGS_COMPOSE "$\${SUB_ADDITIONAL_ARGS_COMPOSE}")
+    set(PUB_ADDITIONAL_ARGS_COMPOSE "$\${PUB_ADDITIONAL_ARGS_COMPOSE}")
+    set(SERVER1_ADDITIONAL_ARGS_COMPOSE "$\${SERVER1_ADDITIONAL_ARGS_COMPOSE}")
+    set(SERVER2_ADDITIONAL_ARGS_COMPOSE "$\${SERVER2_ADDITIONAL_ARGS_COMPOSE}")
+    set(ISOLATED_SUB_ADDITIONAL_ARGS_COMPOSE "$\${ISOLATED_SUB_ADDITIONAL_ARGS_COMPOSE}")
+    set(PUBSUB_ADDITIONAL_ARGS_COMPOSE "$\${PUBSUB_ADDITIONAL_ARGS_COMPOSE}")
+    set(CLIENT_ADDITIONAL_ARGS_COMPOSE "$\${CLIENT_ADDITIONAL_ARGS_COMPOSE}")
+    set(XML_ARG_COMPOSE "$\${XML_FILE}")
+    set(SPLIT_ARGS_COMPOSE "")
+    set(NETWORK_MODE_COMPOSE "network_mode: host")
+>>>>>>> ceccd91 (Avoid losing samples being overwritten in datasharing (#6705))
 
 # Windows configurations
 elseif(WIN32)
@@ -51,6 +83,56 @@ elseif(WIN32)
     # We don't know which docker image to use for Windows yet
     message(FATAL_ERROR "Windows not supported yet")
 
+<<<<<<< HEAD
+=======
+    # Ensure drives inside docker are mounted in C: drive
+    string(REGEX REPLACE ".:" "C:" CMAKE_INSTALL_PREFIX_C ${CMAKE_INSTALL_PREFIX})
+    string(REGEX REPLACE ".:" "C:" PROJECT_BINARY_DIR_C ${PROJECT_BINARY_DIR})
+    string(REGEX REPLACE ".:" "C:" fastcdr_INSTALL_DIR_C ${fastcdr_INSTALL_DIR})
+
+    set(PROJECT_BINARY_DIR_COMPOSE_VOLUME "${PROJECT_BINARY_DIR}:${PROJECT_BINARY_DIR_C}")
+    set(fastcdr_LIB_DIR_COMPOSE_VOLUME "${fastcdr_INSTALL_DIR}/bin:${fastcdr_INSTALL_DIR_C}/bin")
+    set(CMAKE_INSTALL_PREFIX_COMPOSE_VOLUME "${CMAKE_INSTALL_PREFIX}/bin:${CMAKE_INSTALL_PREFIX_C}/bin")
+
+    set(PATH_ENVIRONMENT_VARIABLE_COMPOSE "PATH: C:/Program Files/OpenSSL-Win64;${CMAKE_INSTALL_PREFIX_C}/bin;${fastcdr_INSTALL_DIR_C}/bin;C:/Windows/System32;C:/Windows/System32/downlevel;")
+    set(EXAMPLE_PREFIX_DIR_COMPOSE "${PROJECT_BINARY_DIR_C}/examples/cpp")
+    if (CMAKE_BUILD_TYPE)
+        set(EXAMPLE_SUFFIX_DIR_COMPOSE "${CMAKE_BUILD_TYPE}")
+    else()
+        set(EXAMPLE_SUFFIX_DIR_COMPOSE "Release")
+    endif()
+    set(FASTDDS_DEFAULT_PROFILES_FILE_PREFIX_COMPOSE "${PROJECT_BINARY_DIR_C}/examples/cpp")
+    set(COMMAND_EXAMPLE_DIR_PREFIX_COMPOSE "& $\$Env:EXAMPLE_DIR")
+    set(COMMAND_CONCATENATE_COMPOSE "&\" \"")
+    set(COMMAND_BACKGROUND_JOB_COMPOSE "; Receive-Job 1 -Wait")
+    # Receive-Job already waits for the background job
+    set(COMMAND_WAIT_BACKGROUND_JOB_COMPOSE "")
+
+    set(SUB_ADDITIONAL_ARGS_COMPOSE "$\$Env:SUB_ADDITIONAL_ARGS_COMPOSE")
+    set(PUB_ADDITIONAL_ARGS_COMPOSE "$\$Env:PUB_ADDITIONAL_ARGS_COMPOSE")
+    set(SERVER1_ADDITIONAL_ARGS_COMPOSE "$\$Env:SERVER1_ADDITIONAL_ARGS_COMPOSE")
+    set(SERVER2_ADDITIONAL_ARGS_COMPOSE "$\$Env:SERVER2_ADDITIONAL_ARGS_COMPOSE")
+    set(ISOLATED_SUB_ADDITIONAL_ARGS_COMPOSE "$\$Env:ISOLATED_SUB_ADDITIONAL_ARGS_COMPOSE")
+    set(PUBSUB_ADDITIONAL_ARGS_COMPOSE "$\$Env:PUBSUB_ADDITIONAL_ARGS_COMPOSE")
+    set(CLIENT_ADDITIONAL_ARGS_COMPOSE "$\$Env:CLIENT_ADDITIONAL_ARGS_COMPOSE")
+    set(XML_ARG_COMPOSE "$\$Env:XML_FILE")
+    set(SPLIT_ARGS_COMPOSE ".split(' ')")
+    # network_mode: host is not supported in windows docker containers yet.
+    set(NETWORK_MODE_COMPOSE "")
+
+    set(WIN_DOCKERFILE ${CMAKE_CURRENT_LIST_DIR}/windows/Dockerfile)
+    # Generate image for testing
+    add_custom_target(
+        windows_docker_image_testing_generation
+        ALL
+        # Launch the docker build command using the build context.
+        COMMAND ${DOCKER_EXECUTABLE} build
+            --tag ${DOCKER_IMAGE_NAME}
+            --file ${WIN_DOCKERFILE}
+            ${CMAKE_CURRENT_LIST_DIR}
+        COMMENT "Creating windows image for testing..." VERBATIM
+        WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+>>>>>>> ceccd91 (Avoid losing samples being overwritten in datasharing (#6705))
 # Unsupported platform
 else()
     message(FATAL_ERROR "Unsupported platform")

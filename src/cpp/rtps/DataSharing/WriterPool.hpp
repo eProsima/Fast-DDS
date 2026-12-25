@@ -231,9 +231,9 @@ public:
 
             // Initialize the data in the descriptor
             descriptor_->history_size = pool_size_ + 1;
-            descriptor_->notified_begin = 0u;
-            descriptor_->notified_end = 0u;
-            descriptor_->liveliness_sequence = 0u;
+            descriptor_->notified_begin.store(0u, std::memory_order_relaxed);
+            descriptor_->notified_end.store(0u, std::memory_order_relaxed);
+            descriptor_->liveliness_sequence.store(0u, std::memory_order_relaxed);
 
             free_history_size_ = pool_size_;
         }
@@ -293,7 +293,10 @@ public:
         node->sequence_number(cache_change->sequenceNumber);
 
         // Add it to the history
-        history_[static_cast<uint32_t>(descriptor_->notified_end)] = segment_->get_offset_from_address(node);
+        // The writer is the only one modifying notified_end, so it can read it relaxed.
+        auto index = static_cast<std::uint32_t>(descriptor_->notified_end.load(std::memory_order_relaxed));
+        // The advance below publishes this entry to the readers.
+        history_[index] = segment_->get_offset_from_address(node);
         EPROSIMA_LOG_INFO(DATASHARING_PAYLOADPOOL, "Change added to shared history"
                 << " with SN " << cache_change->sequenceNumber);
         advance(descriptor_->notified_end);
@@ -312,8 +315,14 @@ public:
     {
         assert(cache_change);
         assert(cache_change->serializedPayload.data);
+<<<<<<< HEAD
         assert(cache_change->payload_owner() == this);
         assert(descriptor_->notified_end != descriptor_->notified_begin);
+=======
+        assert(cache_change->serializedPayload.payload_owner == this);
+        assert(descriptor_->notified_end.load(std::memory_order_relaxed) !=
+                descriptor_->notified_begin.load(std::memory_order_relaxed));
+>>>>>>> ceccd91 (Avoid losing samples being overwritten in datasharing (#6705))
         assert(free_history_size_ < descriptor_->history_size);
 
         EPROSIMA_LOG_INFO(DATASHARING_PAYLOADPOOL, "Change removed from shared history"
@@ -325,9 +334,12 @@ public:
 
     void advance_till_first_non_removed()
     {
-        while (descriptor_->notified_begin != descriptor_->notified_end)
+        // The writer is the only one modifying the indexes, so it can read them relaxed
+        std::uint64_t begin_index;
+        while ((begin_index = descriptor_->notified_begin.load(std::memory_order_relaxed)) !=
+                descriptor_->notified_end.load(std::memory_order_relaxed))
         {
-            auto offset = history_[static_cast<uint32_t>(descriptor_->notified_begin)];
+            auto offset = history_[static_cast<std::uint32_t>(begin_index)];
             auto payload = static_cast<PayloadNode*>(segment_->get_address_from_offset(offset));
             if (!payload->has_been_removed())
             {
@@ -343,7 +355,7 @@ public:
 
     void assert_liveliness()
     {
-        ++descriptor_->liveliness_sequence;
+        descriptor_->liveliness_sequence.fetch_add(1u, std::memory_order_relaxed);
     }
 
     bool is_initialized() const
@@ -354,6 +366,26 @@ public:
 private:
 
     using DataSharingPayloadPool::init_shared_memory;
+
+    // Keep the base overload visible, as the one below would hide it
+    using DataSharingPayloadPool::advance;
+
+    /**
+     * Advances a shared index to the history to the next position.
+     *
+     * Only the writer modifies the shared indexes, so it can read them relaxed. The new value is stored with
+     * release semantics, so a reader that acquires it also sees everything written before (i.e. the history entry
+     * and its payload).
+     *
+     * @param [in,out] index The index to advance.
+     */
+    void advance(
+            std::atomic<std::uint64_t>& index) const
+    {
+        std::uint64_t value = index.load(std::memory_order_relaxed);
+        advance(value);
+        index.store(value, std::memory_order_release);
+    }
 
     octet* payloads_pool_;          //< Shared pool of payloads
 
