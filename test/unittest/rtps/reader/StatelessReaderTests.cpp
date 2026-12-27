@@ -182,6 +182,85 @@ TEST(StatelessReaderTests, ExclusiveOwnershipUnmatchedWriterProcessing)
     RTPSDomain::removeRTPSReader(reader);
 }
 
+/* Regression test for https://github.com/eProsima/Fast-DDS/issues/6693
+   A DATA submessage for a sequence number that already has an incomplete fragmented change
+   must be discarded instead of being delivered and later completed again by the fragments.
+ */
+TEST(StatelessReaderTests, DataCollidingWithIncompleteDataFragIsDiscarded)
+{
+    RTPSParticipantAttributes part_attrs;
+    RTPSParticipant* part = RTPSDomain::createParticipant(0, false, part_attrs, nullptr);
+
+    HistoryAttributes hatt{};
+    ReaderHistory reader_history(hatt);
+    WriterHistory writer_history(hatt);
+
+    ReaderAttributes reader_att{};
+    reader_att.endpoint.endpointKind = READER;
+    reader_att.endpoint.reliabilityKind = BEST_EFFORT;
+    reader_att.endpoint.durabilityKind = VOLATILE;
+
+    RTPSReader* reader = RTPSDomain::createRTPSReader(part, reader_att, &reader_history, nullptr);
+    StatelessReader* uut = dynamic_cast<StatelessReader*>(reader);
+    ASSERT_NE(uut, nullptr);
+
+    WriterAttributes writer_att{};
+    writer_att.endpoint.endpointKind = WRITER;
+    writer_att.endpoint.reliabilityKind = RELIABLE;
+    writer_att.endpoint.durabilityKind = TRANSIENT_LOCAL;
+
+    RTPSWriter* writer = RTPSDomain::createRTPSWriter(part, writer_att, &writer_history, nullptr);
+    ASSERT_NE(writer, nullptr);
+
+    TopicDescription topic_desc;
+    topic_desc.type_name = "string";
+    topic_desc.topic_name = "topic";
+    part->register_reader(reader, topic_desc, fastdds::dds::ReaderQos());
+    part->register_writer(writer, topic_desc, fastdds::dds::WriterQos());
+
+    auto writer_guid = writer->getGuid();
+    ASSERT_TRUE(uut->matched_writer_is_matched(writer_guid));
+
+    // First fragment of a 24-byte sample, split into 16-byte fragments.
+    CacheChange_t fragment1;
+    fragment1.writerGUID = writer_guid;
+    fragment1.sequenceNumber = {0, 1};
+    fragment1.kind = ChangeKind_t::ALIVE;
+    fragment1.serializedPayload.reserve(16);
+    fragment1.serializedPayload.length = 16;
+    fragment1.setFragmentSize(16);
+    ASSERT_TRUE(uut->process_data_frag_msg(&fragment1, 24, 1, 1));
+
+    ReaderHistory* history = uut->get_history();
+    ASSERT_EQ(0u, history->getHistorySize());
+
+    // A complete DATA submessage arrives for the same sequence number.
+    CacheChange_t data;
+    data.writerGUID = writer_guid;
+    data.sequenceNumber = {0, 1};
+    data.kind = ChangeKind_t::ALIVE;
+    data.serializedPayload.reserve(24);
+    data.serializedPayload.length = 24;
+    ASSERT_TRUE(uut->process_data_msg(&data));
+
+    // The DATA submessage must have been discarded.
+    EXPECT_EQ(0u, history->getHistorySize());
+
+    // The remaining fragment completes the reassembly.
+    CacheChange_t fragment2;
+    fragment2.writerGUID = writer_guid;
+    fragment2.sequenceNumber = {0, 1};
+    fragment2.kind = ChangeKind_t::ALIVE;
+    fragment2.serializedPayload.reserve(8);
+    fragment2.serializedPayload.length = 8;
+    fragment2.setFragmentSize(16);
+    ASSERT_TRUE(uut->process_data_frag_msg(&fragment2, 24, 2, 1));
+    EXPECT_EQ(1u, history->getHistorySize());
+
+    RTPSDomain::removeRTPSWriter(writer);
+    RTPSDomain::removeRTPSReader(reader);
+}
+
 } // namespace rtps
 } // namespace fastdds
 } // namespace eprosima
