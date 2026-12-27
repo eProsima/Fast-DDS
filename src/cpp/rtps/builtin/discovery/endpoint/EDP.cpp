@@ -957,6 +957,28 @@ bool EDP::valid_matching(
         incompatible_qos.set(fastdds::dds::LIVELINESS_QOS_POLICY_ID);
     }
 
+    // PresentationQosPolicy (RxO)
+    if (wdata->presentation.access_scope < rdata->presentation.access_scope ||
+            (rdata->presentation.coherent_access && !wdata->presentation.coherent_access) ||
+            (rdata->presentation.ordered_access && !wdata->presentation.ordered_access))
+    {
+        EPROSIMA_LOG_WARNING(RTPS_EDP, "Incompatible Presentation QoS: offered (access_scope "
+                << wdata->presentation.access_scope << ", coherent " << wdata->presentation.coherent_access
+                << ", ordered " << wdata->presentation.ordered_access << ") does not satisfy requested (access_scope "
+                << rdata->presentation.access_scope << ", coherent " << rdata->presentation.coherent_access
+                << ", ordered " << rdata->presentation.ordered_access << ")");
+        incompatible_qos.set(fastdds::dds::PRESENTATION_QOS_POLICY_ID);
+    }
+
+    // DestinationOrderQosPolicy (RxO)
+    if (wdata->destination_order.kind < rdata->destination_order.kind)
+    {
+        EPROSIMA_LOG_WARNING(RTPS_EDP, "Incompatible DestinationOrder QoS: offered kind "
+                << wdata->destination_order.kind << " is < requested kind "
+                << rdata->destination_order.kind);
+        incompatible_qos.set(fastdds::dds::DESTINATIONORDER_QOS_POLICY_ID);
+    }
+
     // DataRepresentationQosPolicy
     if (!checkDataRepresentationQos(wdata, rdata))
     {
