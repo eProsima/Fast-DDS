@@ -182,6 +182,76 @@ TEST(StatelessReaderTests, ExclusiveOwnershipUnmatchedWriterProcessing)
     RTPSDomain::removeRTPSReader(reader);
 }
 
+/* Regression test for https://github.com/eProsima/Fast-DDS/issues/6688
+   A DATA_FRAG submessage for an in-progress fragmented change must declare the same
+   sampleSize and fragmentSize as the first one. Otherwise it must be discarded instead of
+   completing the reassembly with an inconsistent geometry.
+ */
+TEST(StatelessReaderTests, ConflictingDataFragGeometryIsDiscarded)
+{
+    RTPSParticipantAttributes part_attrs;
+    RTPSParticipant* part = RTPSDomain::createParticipant(0, false, part_attrs, nullptr);
+
+    HistoryAttributes hatt{};
+    ReaderHistory reader_history(hatt);
+    WriterHistory writer_history(hatt);
+
+    ReaderAttributes reader_att{};
+    reader_att.endpoint.endpointKind = READER;
+    reader_att.endpoint.reliabilityKind = BEST_EFFORT;
+    reader_att.endpoint.durabilityKind = VOLATILE;
+
+    RTPSReader* reader = RTPSDomain::createRTPSReader(part, reader_att, &reader_history, nullptr);
+    StatelessReader* uut = dynamic_cast<StatelessReader*>(reader);
+    ASSERT_NE(uut, nullptr);
+
+    WriterAttributes writer_att{};
+    writer_att.endpoint.endpointKind = WRITER;
+    writer_att.endpoint.reliabilityKind = RELIABLE;
+    writer_att.endpoint.durabilityKind = TRANSIENT_LOCAL;
+
+    RTPSWriter* writer = RTPSDomain::createRTPSWriter(part, writer_att, &writer_history, nullptr);
+    ASSERT_NE(writer, nullptr);
+
+    TopicDescription topic_desc;
+    topic_desc.type_name = "string";
+    topic_desc.topic_name = "topic";
+    part->register_reader(reader, topic_desc, fastdds::dds::ReaderQos());
+    part->register_writer(writer, topic_desc, fastdds::dds::WriterQos());
+
+    auto writer_guid = writer->getGuid();
+    ASSERT_TRUE(uut->matched_writer_is_matched(writer_guid));
+
+    // First fragment of a 24-byte sample, split into 16-byte fragments.
+    CacheChange_t fragment1;
+    fragment1.writerGUID = writer_guid;
+    fragment1.sequenceNumber = {0, 1};
+    fragment1.kind = ChangeKind_t::ALIVE;
+    fragment1.serializedPayload.reserve(16);
+    fragment1.serializedPayload.length = 16;
+    fragment1.setFragmentSize(16);
+    ASSERT_TRUE(uut->process_data_frag_msg(&fragment1, 24, 1, 1));
+
+    ReaderHistory* history = uut->get_history();
+    EXPECT_EQ(0u, history->getHistorySize());
+
+    // Second fragment declares a conflicting sampleSize (64 instead of 24).
+    CacheChange_t fragment2;
+    fragment2.writerGUID = writer_guid;
+    fragment2.sequenceNumber = {0, 1};
+    fragment2.kind = ChangeKind_t::ALIVE;
+    fragment2.serializedPayload.reserve(16);
+    fragment2.serializedPayload.length = 16;
+    fragment2.setFragmentSize(16);
+    ASSERT_TRUE(uut->process_data_frag_msg(&fragment2, 64, 2, 1));
+
+    // The conflicting fragment must have been discarded: the sample is not completed.
+    EXPECT_EQ(0u, history->getHistorySize());
+
+    RTPSDomain::removeRTPSWriter(writer);
+    RTPSDomain::removeRTPSReader(reader);
+}
+
 } // namespace rtps
 } // namespace fastdds
 } // namespace eprosima
