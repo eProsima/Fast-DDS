@@ -414,6 +414,10 @@ void DataReaderImpl::set_read_communication_status(
                 listener->on_data_available(user_reader);
             }
         }
+
+        // The listener may have already taken all the available data. Only report
+        // DATA_AVAILABLE if there is still something left to read.
+        trigger_value = history_->get_unread_count(false) > 0;
     }
 
     StatusMask notify_status = StatusMask::data_on_readers();
@@ -1184,6 +1188,9 @@ void DataReaderImpl::update_subscription_matched_status(
 
     if (count_change < 0)
     {
+        // writer_not_alive() adds a state notification sample to the history, so it must be
+        // serialized with the read/take operations that clear the DATA_AVAILABLE status.
+        std::lock_guard<RecursiveTimedMutex> guard(reader_->getMutex());
         if (history_->writer_not_alive(status.remoteEndpointGuid))
         {
             set_read_communication_status(true);
