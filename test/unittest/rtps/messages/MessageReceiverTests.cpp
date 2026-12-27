@@ -125,9 +125,10 @@ public:
     }
 
     bool process_data_msg(
-            CacheChange_t*) override
+            CacheChange_t* change) override
     {
         ++data_count;
+        last_source_timestamp = change->sourceTimestamp;
         return true;
     }
 
@@ -168,6 +169,7 @@ public:
     unsigned int data_frag_count = 0;
     unsigned int heartbeat_count = 0;
     unsigned int gap_count = 0;
+    Time_t last_source_timestamp{};
 };
 
 //! Writer counting the submessages the MessageReceiver forwards to it.
@@ -517,6 +519,38 @@ TEST_F(MessageReceiverTests, data_with_unknown_writer_id_is_ignored)
         process(msg);
     }
     EXPECT_EQ(1u, reader_->data_count);
+}
+
+/**
+ * @test Regression for https://github.com/eProsima/Fast-DDS/issues/6691
+ *       An INFO_TS submessage carrying TIME_INFINITE must not become the source timestamp
+ *       of the following DATA submessage.
+ */
+TEST_F(MessageReceiverTests, infinite_info_timestamp_is_not_used_as_source_timestamp)
+{
+    CDRMessage_t msg(1000);
+    ASSERT_TRUE(RTPSMessageCreator::addHeader(&msg, remote_prefix_));
+
+    // INFO_TS with TIME_INFINITE and the invalidate flag unset.
+    ASSERT_TRUE(RTPSMessageCreator::addSubmessageInfoTS(&msg, Time_t(0x7fffffff, 0xffffffff), false));
+
+    CacheChange_t change;
+    change.kind = ALIVE;
+    change.writerGUID = GUID_t(remote_prefix_, remote_writer_id_);
+    change.sequenceNumber = {0, 1};
+    change.serializedPayload.reserve(4u);
+    change.serializedPayload.length = 4u;
+
+    NetworkBuffer pending_buffer;
+    uint8_t pending_padding = 0;
+    bool is_big_submessage = false;
+    ASSERT_TRUE(RTPSMessageCreator::addSubmessageData(&msg, &change, NO_KEY, local_reader_id_, false, nullptr,
+            is_big_submessage, true, pending_buffer, pending_padding));
+    process(msg);
+
+    ASSERT_EQ(1u, reader_->data_count);
+    EXPECT_EQ(0, reader_->last_source_timestamp.seconds());
+    EXPECT_EQ(0u, reader_->last_source_timestamp.nanosec());
 }
 
 /**

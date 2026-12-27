@@ -62,8 +62,11 @@ int64_t Time_t::to_ns() const
         return -2;
     }
 
-    int64_t nano = seconds_ * static_cast<int64_t>(C_NANOSECONDS_PER_SEC);
-    nano += nanosec_;
+    int64_t nano = static_cast<int64_t>(seconds_) * C_NANOSECONDS_PER_SEC;
+    // fraction_ == 0xffffffff is kept as-is in nanosec_ to preserve the exact fractional
+    // representation of the infinite/invalid sentinels. For any other value it still
+    // represents 0.999999999 s, not 4294967295 ns.
+    nano += (fraction_ == 0xffffffff) ? static_cast<int64_t>(C_NANOSECONDS_PER_SEC - 1) : nanosec_;
     return nano;
 }
 
