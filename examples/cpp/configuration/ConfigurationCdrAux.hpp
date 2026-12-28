@@ -25,7 +25,7 @@
 #include "Configuration.hpp"
 
 constexpr uint32_t Configuration_max_cdr_typesize {32UL};
-constexpr uint32_t Configuration_max_key_cdr_typesize {0UL};
+constexpr uint32_t Configuration_max_key_cdr_typesize {28UL};
 
 
 namespace eprosima {

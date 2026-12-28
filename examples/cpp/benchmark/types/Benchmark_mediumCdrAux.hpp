@@ -25,7 +25,7 @@
 #include "Benchmark_medium.hpp"
 
 constexpr uint32_t BenchMarkMedium_max_cdr_typesize {524296UL};
-constexpr uint32_t BenchMarkMedium_max_key_cdr_typesize {0UL};
+constexpr uint32_t BenchMarkMedium_max_key_cdr_typesize {524292UL};
 
 
 namespace eprosima {

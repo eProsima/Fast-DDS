@@ -111,7 +111,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_string8();
+    scdr << data.var_string8();
+
 
 }
 
@@ -193,7 +194,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_string16();
+    scdr << data.var_string16();
+
 
 }
 
@@ -275,7 +277,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_small_string();
+    scdr << data.var_small_string();
+
 
 }
 
@@ -357,7 +360,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_small_wstring();
+    scdr << data.var_small_wstring();
+
 
 }
 
@@ -439,7 +443,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_large_string();
+    scdr << data.var_large_string();
+
 
 }
 
@@ -521,7 +526,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_large_wstring();
+    scdr << data.var_large_wstring();
+
 
 }
 

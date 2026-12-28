@@ -118,7 +118,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.value();
+    scdr << data.value();
+
 
 }
 
@@ -217,9 +218,11 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.major();
+    scdr << data.major();
 
-                        scdr << data.minor();
+
+    scdr << data.minor();
+
 
 }
 
@@ -308,7 +311,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.vendorId();
+    scdr << data.vendorId();
+
 
 }
 
@@ -397,7 +401,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.value();
+    scdr << data.value();
+
 
 }
 
@@ -500,9 +505,11 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        serialize_key(scdr, data.guidPrefix());
+    serialize_key(scdr, data.guidPrefix());
 
-                        serialize_key(scdr, data.entityId());
+
+    serialize_key(scdr, data.entityId());
+
 
 }
 
@@ -601,9 +608,11 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.high();
+    scdr << data.high();
 
-                        scdr << data.low();
+
+    scdr << data.low();
+
 
 }
 
@@ -692,7 +701,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.value();
+    scdr << data.value();
+
 
 }
 
@@ -791,9 +801,11 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.seconds();
+    scdr << data.seconds();
 
-                        scdr << data.fraction();
+
+    scdr << data.fraction();
+
 
 }
 
@@ -906,11 +918,14 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        serialize_key(scdr, data.bitmapBase());
+    serialize_key(scdr, data.bitmapBase());
 
-                        scdr << data.numBits();
 
-                        scdr << data.bitmap();
+    scdr << data.numBits();
+
+
+    scdr << data.bitmap();
+
 
 }
 
@@ -1019,11 +1034,14 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.kind();
+    scdr << data.kind();
 
-                        scdr << data.port();
 
-                        scdr << data.address();
+    scdr << data.port();
+
+
+    scdr << data.address();
+
 
 }
 
@@ -1122,9 +1140,11 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.seconds();
+    scdr << data.seconds();
 
-                        scdr << data.fraction();
+
+    scdr << data.fraction();
+
 
 }
 
@@ -1213,7 +1233,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.value();
+    scdr << data.value();
+
 
 }
 
@@ -1302,7 +1323,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.value();
+    scdr << data.value();
+
 
 }
 
@@ -1391,7 +1413,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.name();
+    scdr << data.name();
+
 
 }
 
@@ -1519,13 +1542,17 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.prefix();
+    scdr << data.prefix();
 
-                        serialize_key(scdr, data.version());
 
-                        serialize_key(scdr, data.vendorId());
+    serialize_key(scdr, data.version());
 
-                        serialize_key(scdr, data.guidPrefix());
+
+    serialize_key(scdr, data.vendorId());
+
+
+    serialize_key(scdr, data.guidPrefix());
+
 
 }
 
@@ -1634,11 +1661,14 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.submessageId();
+    scdr << data.submessageId();
 
-                        scdr << data.flags();
 
-                        scdr << data.submessageLength();
+    scdr << data.flags();
+
+
+    scdr << data.submessageLength();
+
 
 }
 
@@ -1777,15 +1807,20 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        serialize_key(scdr, data.submsgHeader());
+    serialize_key(scdr, data.submsgHeader());
 
-                        serialize_key(scdr, data.readerId());
 
-                        serialize_key(scdr, data.writerId());
+    serialize_key(scdr, data.readerId());
 
-                        serialize_key(scdr, data.readerSNState());
 
-                        serialize_key(scdr, data.count());
+    serialize_key(scdr, data.writerId());
+
+
+    serialize_key(scdr, data.readerSNState());
+
+
+    serialize_key(scdr, data.count());
+
 
 }
 
@@ -1936,17 +1971,23 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        serialize_key(scdr, data.submsgHeader());
+    serialize_key(scdr, data.submsgHeader());
 
-                        serialize_key(scdr, data.readerId());
 
-                        serialize_key(scdr, data.writerId());
+    serialize_key(scdr, data.readerId());
 
-                        serialize_key(scdr, data.firstSN());
 
-                        serialize_key(scdr, data.lastSN());
+    serialize_key(scdr, data.writerId());
 
-                        serialize_key(scdr, data.count());
+
+    serialize_key(scdr, data.firstSN());
+
+
+    serialize_key(scdr, data.lastSN());
+
+
+    serialize_key(scdr, data.count());
+
 
 }
 
@@ -2049,9 +2090,11 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        serialize_key(scdr, data.submsgHeader());
+    serialize_key(scdr, data.submsgHeader());
 
-                        serialize_key(scdr, data.guidPrefix());
+
+    serialize_key(scdr, data.guidPrefix());
+
 
 }
 
@@ -2192,15 +2235,20 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        serialize_key(scdr, data.submsgHeader());
+    serialize_key(scdr, data.submsgHeader());
 
-                        scdr << data.unused();
 
-                        serialize_key(scdr, data.version());
+    scdr << data.unused();
 
-                        serialize_key(scdr, data.vendorId());
 
-                        serialize_key(scdr, data.guidPrefix());
+    serialize_key(scdr, data.version());
+
+
+    serialize_key(scdr, data.vendorId());
+
+
+    serialize_key(scdr, data.guidPrefix());
+
 
 }
 
@@ -2296,13 +2344,18 @@ void serialize_key(
                     Cdr& scdr,
                     const eprosima::fastdds::rtps::core::SubmessageHeader& data);
 
+            extern void serialize_key(
+                    Cdr& scdr,
+                    const eprosima::fastdds::rtps::core::detail::Time_t& data);
 
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        serialize_key(scdr, data.submsgHeader());
+    serialize_key(scdr, data.submsgHeader());
 
-                        scdr << data.timestamp();
+
+    serialize_key(scdr, data.timestamp());
+
 
 }
 
@@ -2592,9 +2645,11 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        serialize_key(scdr, data.msg_header());
+    serialize_key(scdr, data.msg_header());
 
-                        scdr << data.submessages();
+
+    scdr << data.submessages();
+
 
 }
 

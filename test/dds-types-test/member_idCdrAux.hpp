@@ -25,40 +25,40 @@
 #include "member_id.hpp"
 
 constexpr uint32_t AutoidHash_max_cdr_typesize {80UL};
-constexpr uint32_t AutoidHash_max_key_cdr_typesize {0UL};
+constexpr uint32_t AutoidHash_max_key_cdr_typesize {22UL};
 
 constexpr uint32_t DerivedAutoidDefault_max_cdr_typesize {160UL};
-constexpr uint32_t DerivedAutoidDefault_max_key_cdr_typesize {0UL};
+constexpr uint32_t DerivedAutoidDefault_max_key_cdr_typesize {40UL};
 
 constexpr uint32_t AutoidSequential_max_cdr_typesize {72UL};
-constexpr uint32_t AutoidSequential_max_key_cdr_typesize {0UL};
+constexpr uint32_t AutoidSequential_max_key_cdr_typesize {18UL};
 
 constexpr uint32_t DerivedEmptyAutoidSequential_max_cdr_typesize {72UL};
-constexpr uint32_t DerivedEmptyAutoidSequential_max_key_cdr_typesize {0UL};
+constexpr uint32_t DerivedEmptyAutoidSequential_max_key_cdr_typesize {18UL};
 
 constexpr uint32_t FixHashidDefault_max_cdr_typesize {72UL};
-constexpr uint32_t FixHashidDefault_max_key_cdr_typesize {0UL};
+constexpr uint32_t FixHashidDefault_max_key_cdr_typesize {16UL};
 
 constexpr uint32_t FixMix_max_cdr_typesize {72UL};
-constexpr uint32_t FixMix_max_key_cdr_typesize {0UL};
+constexpr uint32_t FixMix_max_key_cdr_typesize {18UL};
 
 constexpr uint32_t AutoidDefault_max_cdr_typesize {80UL};
-constexpr uint32_t AutoidDefault_max_key_cdr_typesize {0UL};
+constexpr uint32_t AutoidDefault_max_key_cdr_typesize {22UL};
 
 constexpr uint32_t DerivedAutoidHash_max_cdr_typesize {160UL};
-constexpr uint32_t DerivedAutoidHash_max_key_cdr_typesize {0UL};
+constexpr uint32_t DerivedAutoidHash_max_key_cdr_typesize {40UL};
 
 constexpr uint32_t FixHashid_max_cdr_typesize {72UL};
-constexpr uint32_t FixHashid_max_key_cdr_typesize {0UL};
+constexpr uint32_t FixHashid_max_key_cdr_typesize {18UL};
 
 constexpr uint32_t FixId_max_cdr_typesize {48UL};
-constexpr uint32_t FixId_max_key_cdr_typesize {0UL};
+constexpr uint32_t FixId_max_key_cdr_typesize {16UL};
 
 constexpr uint32_t DerivedAutoidSequential_max_cdr_typesize {152UL};
-constexpr uint32_t DerivedAutoidSequential_max_key_cdr_typesize {0UL};
+constexpr uint32_t DerivedAutoidSequential_max_key_cdr_typesize {36UL};
 
 constexpr uint32_t FixHexId_max_cdr_typesize {48UL};
-constexpr uint32_t FixHexId_max_key_cdr_typesize {0UL};
+constexpr uint32_t FixHexId_max_key_cdr_typesize {16UL};
 
 
 namespace eprosima {

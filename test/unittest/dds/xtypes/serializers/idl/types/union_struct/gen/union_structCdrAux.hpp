@@ -25,7 +25,7 @@
 #include "union_struct.hpp"
 
 constexpr uint32_t UnionStruct_max_cdr_typesize {280UL};
-constexpr uint32_t UnionStruct_max_key_cdr_typesize {0UL};
+constexpr uint32_t UnionStruct_max_key_cdr_typesize {276UL};
 
 
 namespace eprosima {

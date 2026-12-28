@@ -25,13 +25,13 @@
 #include "final_annotation.hpp"
 
 constexpr uint32_t final_ann_valid_struct_max_cdr_typesize {4UL};
-constexpr uint32_t final_ann_valid_struct_max_key_cdr_typesize {0UL};
+constexpr uint32_t final_ann_valid_struct_max_key_cdr_typesize {4UL};
 
 constexpr uint32_t final_ann_extra_parameter_struct_max_cdr_typesize {4UL};
-constexpr uint32_t final_ann_extra_parameter_struct_max_key_cdr_typesize {0UL};
+constexpr uint32_t final_ann_extra_parameter_struct_max_key_cdr_typesize {4UL};
 
 constexpr uint32_t final_ann_on_struct_member_max_cdr_typesize {8UL};
-constexpr uint32_t final_ann_on_struct_member_max_key_cdr_typesize {0UL};
+constexpr uint32_t final_ann_on_struct_member_max_key_cdr_typesize {4UL};
 
 
 namespace eprosima {

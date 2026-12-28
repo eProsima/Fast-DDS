@@ -25,7 +25,7 @@
 #include "enum_struct.hpp"
 
 constexpr uint32_t EnumStruct_max_cdr_typesize {8UL};
-constexpr uint32_t EnumStruct_max_key_cdr_typesize {0UL};
+constexpr uint32_t EnumStruct_max_key_cdr_typesize {4UL};
 
 
 

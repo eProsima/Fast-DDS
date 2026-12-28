@@ -25,7 +25,7 @@
 #include "string_struct.hpp"
 
 constexpr uint32_t StringStruct_max_cdr_typesize {84566UL};
-constexpr uint32_t StringStruct_max_key_cdr_typesize {0UL};
+constexpr uint32_t StringStruct_max_key_cdr_typesize {84562UL};
 
 
 namespace eprosima {

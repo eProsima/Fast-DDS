@@ -25,70 +25,70 @@
 #include "appendable.hpp"
 
 constexpr uint32_t AppendableWCharStruct_max_cdr_typesize {6UL};
-constexpr uint32_t AppendableWCharStruct_max_key_cdr_typesize {0UL};
+constexpr uint32_t AppendableWCharStruct_max_key_cdr_typesize {2UL};
 
 constexpr uint32_t AppendableEmptyStruct_max_cdr_typesize {4UL};
 constexpr uint32_t AppendableEmptyStruct_max_key_cdr_typesize {0UL};
 
 constexpr uint32_t AppendableULongLongStruct_max_cdr_typesize {16UL};
-constexpr uint32_t AppendableULongLongStruct_max_key_cdr_typesize {0UL};
+constexpr uint32_t AppendableULongLongStruct_max_key_cdr_typesize {8UL};
 
 constexpr uint32_t AppendableLongLongStruct_max_cdr_typesize {16UL};
-constexpr uint32_t AppendableLongLongStruct_max_key_cdr_typesize {0UL};
+constexpr uint32_t AppendableLongLongStruct_max_key_cdr_typesize {8UL};
 
 constexpr uint32_t AppendableInheritanceStruct_max_cdr_typesize {268UL};
-constexpr uint32_t AppendableInheritanceStruct_max_key_cdr_typesize {0UL};
+constexpr uint32_t AppendableInheritanceStruct_max_key_cdr_typesize {264UL};
 
 constexpr uint32_t AppendableLongDoubleStruct_max_cdr_typesize {24UL};
-constexpr uint32_t AppendableLongDoubleStruct_max_key_cdr_typesize {0UL};
+constexpr uint32_t AppendableLongDoubleStruct_max_key_cdr_typesize {16UL};
 
 constexpr uint32_t AppendableDoubleStruct_max_cdr_typesize {16UL};
-constexpr uint32_t AppendableDoubleStruct_max_key_cdr_typesize {0UL};
+constexpr uint32_t AppendableDoubleStruct_max_key_cdr_typesize {8UL};
 
 constexpr uint32_t AppendableUShortStruct_max_cdr_typesize {6UL};
-constexpr uint32_t AppendableUShortStruct_max_key_cdr_typesize {0UL};
+constexpr uint32_t AppendableUShortStruct_max_key_cdr_typesize {2UL};
 
 
 
 constexpr uint32_t AppendableUnionStruct_max_cdr_typesize {16UL};
-constexpr uint32_t AppendableUnionStruct_max_key_cdr_typesize {0UL};
+constexpr uint32_t AppendableUnionStruct_max_key_cdr_typesize {12UL};
 
 constexpr uint32_t AppendableExtensibilityInheritance_max_cdr_typesize {12UL};
-constexpr uint32_t AppendableExtensibilityInheritance_max_key_cdr_typesize {0UL};
+constexpr uint32_t AppendableExtensibilityInheritance_max_key_cdr_typesize {8UL};
 
 
 constexpr uint32_t AppendableShortStruct_max_cdr_typesize {6UL};
-constexpr uint32_t AppendableShortStruct_max_key_cdr_typesize {0UL};
+constexpr uint32_t AppendableShortStruct_max_key_cdr_typesize {2UL};
 
 constexpr uint32_t AppendableBooleanStruct_max_cdr_typesize {5UL};
-constexpr uint32_t AppendableBooleanStruct_max_key_cdr_typesize {0UL};
+constexpr uint32_t AppendableBooleanStruct_max_key_cdr_typesize {1UL};
 
 constexpr uint32_t AppendableEmptyInheritanceStruct_max_cdr_typesize {264UL};
-constexpr uint32_t AppendableEmptyInheritanceStruct_max_key_cdr_typesize {0UL};
+constexpr uint32_t AppendableEmptyInheritanceStruct_max_key_cdr_typesize {260UL};
 
 
 constexpr uint32_t AppendableOctetStruct_max_cdr_typesize {5UL};
-constexpr uint32_t AppendableOctetStruct_max_key_cdr_typesize {0UL};
+constexpr uint32_t AppendableOctetStruct_max_key_cdr_typesize {1UL};
 
 constexpr uint32_t AppendableCharStruct_max_cdr_typesize {5UL};
-constexpr uint32_t AppendableCharStruct_max_key_cdr_typesize {0UL};
+constexpr uint32_t AppendableCharStruct_max_key_cdr_typesize {1UL};
 
 
 constexpr uint32_t AppendableInheritanceEmptyStruct_max_cdr_typesize {6UL};
-constexpr uint32_t AppendableInheritanceEmptyStruct_max_key_cdr_typesize {0UL};
+constexpr uint32_t AppendableInheritanceEmptyStruct_max_key_cdr_typesize {2UL};
 
 
 constexpr uint32_t AppendableULongStruct_max_cdr_typesize {8UL};
-constexpr uint32_t AppendableULongStruct_max_key_cdr_typesize {0UL};
+constexpr uint32_t AppendableULongStruct_max_key_cdr_typesize {4UL};
 
 constexpr uint32_t AppendableFloatStruct_max_cdr_typesize {8UL};
-constexpr uint32_t AppendableFloatStruct_max_key_cdr_typesize {0UL};
+constexpr uint32_t AppendableFloatStruct_max_key_cdr_typesize {4UL};
 
 
 
 
 constexpr uint32_t AppendableLongStruct_max_cdr_typesize {8UL};
-constexpr uint32_t AppendableLongStruct_max_key_cdr_typesize {0UL};
+constexpr uint32_t AppendableLongStruct_max_key_cdr_typesize {4UL};
 
 
 

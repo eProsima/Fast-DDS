@@ -25,332 +25,332 @@
 #include "arrays.hpp"
 
 constexpr uint32_t ArrayMultiDimensionULongLong_max_cdr_typesize {8008UL};
-constexpr uint32_t ArrayMultiDimensionULongLong_max_key_cdr_typesize {0UL};
+constexpr uint32_t ArrayMultiDimensionULongLong_max_key_cdr_typesize {8000UL};
 
 constexpr uint32_t ArraySingleDimensionLiteralsBitMask_max_cdr_typesize {48UL};
-constexpr uint32_t ArraySingleDimensionLiteralsBitMask_max_key_cdr_typesize {0UL};
+constexpr uint32_t ArraySingleDimensionLiteralsBitMask_max_key_cdr_typesize {44UL};
 
 constexpr uint32_t ArrayMultiDimensionLiteralsEnum_max_cdr_typesize {2004UL};
-constexpr uint32_t ArrayMultiDimensionLiteralsEnum_max_key_cdr_typesize {0UL};
+constexpr uint32_t ArrayMultiDimensionLiteralsEnum_max_key_cdr_typesize {2000UL};
 
 constexpr uint32_t ArraySingleDimensionLiteralsStructure_max_cdr_typesize {68UL};
-constexpr uint32_t ArraySingleDimensionLiteralsStructure_max_key_cdr_typesize {0UL};
+constexpr uint32_t ArraySingleDimensionLiteralsStructure_max_key_cdr_typesize {64UL};
 
 constexpr uint32_t ArrayStructure_max_cdr_typesize {128UL};
-constexpr uint32_t ArrayStructure_max_key_cdr_typesize {0UL};
+constexpr uint32_t ArrayStructure_max_key_cdr_typesize {124UL};
 
 constexpr uint32_t ArrayMultiDimensionSequence_max_cdr_typesize {4008UL};
-constexpr uint32_t ArrayMultiDimensionSequence_max_key_cdr_typesize {0UL};
+constexpr uint32_t ArrayMultiDimensionSequence_max_key_cdr_typesize {4004UL};
 
 constexpr uint32_t ArrayMultiDimensionBoolean_max_cdr_typesize {1004UL};
-constexpr uint32_t ArrayMultiDimensionBoolean_max_key_cdr_typesize {0UL};
+constexpr uint32_t ArrayMultiDimensionBoolean_max_key_cdr_typesize {1000UL};
 
 constexpr uint32_t ArrayMultiDimensionBitset_max_cdr_typesize {8008UL};
-constexpr uint32_t ArrayMultiDimensionBitset_max_key_cdr_typesize {0UL};
+constexpr uint32_t ArrayMultiDimensionBitset_max_key_cdr_typesize {8008UL};
 
 constexpr uint32_t ArrayMultiDimensionLiteralsDouble_max_cdr_typesize {2008UL};
-constexpr uint32_t ArrayMultiDimensionLiteralsDouble_max_key_cdr_typesize {0UL};
+constexpr uint32_t ArrayMultiDimensionLiteralsDouble_max_key_cdr_typesize {2000UL};
 
 constexpr uint32_t ArrayMultiDimensionLiteralsAlias_max_cdr_typesize {4004UL};
-constexpr uint32_t ArrayMultiDimensionLiteralsAlias_max_key_cdr_typesize {0UL};
+constexpr uint32_t ArrayMultiDimensionLiteralsAlias_max_key_cdr_typesize {4000UL};
 
 constexpr uint32_t ArrayMultiDimensionLiteralsWChar_max_cdr_typesize {1004UL};
-constexpr uint32_t ArrayMultiDimensionLiteralsWChar_max_key_cdr_typesize {0UL};
+constexpr uint32_t ArrayMultiDimensionLiteralsWChar_max_key_cdr_typesize {1000UL};
 
 constexpr uint32_t ArrayMultiDimensionLiteralsBitSet_max_cdr_typesize {8008UL};
-constexpr uint32_t ArrayMultiDimensionLiteralsBitSet_max_key_cdr_typesize {0UL};
+constexpr uint32_t ArrayMultiDimensionLiteralsBitSet_max_key_cdr_typesize {8008UL};
 
 constexpr uint32_t ArrayMultiDimensionUnion_max_cdr_typesize {12008UL};
-constexpr uint32_t ArrayMultiDimensionUnion_max_key_cdr_typesize {0UL};
+constexpr uint32_t ArrayMultiDimensionUnion_max_key_cdr_typesize {12004UL};
 
 constexpr uint32_t ArrayMultiDimensionChar_max_cdr_typesize {1004UL};
-constexpr uint32_t ArrayMultiDimensionChar_max_key_cdr_typesize {0UL};
+constexpr uint32_t ArrayMultiDimensionChar_max_key_cdr_typesize {1000UL};
 
 constexpr uint32_t ArrayShort_max_cdr_typesize {24UL};
-constexpr uint32_t ArrayShort_max_key_cdr_typesize {0UL};
+constexpr uint32_t ArrayShort_max_key_cdr_typesize {20UL};
 
 constexpr uint32_t ArraySingleDimensionLiteralsUnsignedLongLong_max_cdr_typesize {88UL};
-constexpr uint32_t ArraySingleDimensionLiteralsUnsignedLongLong_max_key_cdr_typesize {0UL};
+constexpr uint32_t ArraySingleDimensionLiteralsUnsignedLongLong_max_key_cdr_typesize {80UL};
 
 
 constexpr uint32_t ArrayMultiDimensionLiteralsBoolean_max_cdr_typesize {254UL};
-constexpr uint32_t ArrayMultiDimensionLiteralsBoolean_max_key_cdr_typesize {0UL};
+constexpr uint32_t ArrayMultiDimensionLiteralsBoolean_max_key_cdr_typesize {250UL};
 
 constexpr uint32_t ArrayMultiDimensionLiteralsStructure_max_cdr_typesize {3008UL};
-constexpr uint32_t ArrayMultiDimensionLiteralsStructure_max_key_cdr_typesize {0UL};
+constexpr uint32_t ArrayMultiDimensionLiteralsStructure_max_key_cdr_typesize {3004UL};
 
 constexpr uint32_t ArrayLong_max_cdr_typesize {44UL};
-constexpr uint32_t ArrayLong_max_key_cdr_typesize {0UL};
+constexpr uint32_t ArrayLong_max_key_cdr_typesize {40UL};
 
 
 constexpr uint32_t ArraySingleDimensionLiteralsLongDouble_max_cdr_typesize {168UL};
-constexpr uint32_t ArraySingleDimensionLiteralsLongDouble_max_key_cdr_typesize {0UL};
+constexpr uint32_t ArraySingleDimensionLiteralsLongDouble_max_key_cdr_typesize {160UL};
 
 constexpr uint32_t ArraySingleDimensionLiteralsSequence_max_cdr_typesize {28UL};
-constexpr uint32_t ArraySingleDimensionLiteralsSequence_max_key_cdr_typesize {0UL};
+constexpr uint32_t ArraySingleDimensionLiteralsSequence_max_key_cdr_typesize {24UL};
 
 constexpr uint32_t ArrayBitMask_max_cdr_typesize {48UL};
-constexpr uint32_t ArrayBitMask_max_key_cdr_typesize {0UL};
+constexpr uint32_t ArrayBitMask_max_key_cdr_typesize {44UL};
 
 constexpr uint32_t ArrayMultiDimensionWString_max_cdr_typesize {516006UL};
-constexpr uint32_t ArrayMultiDimensionWString_max_key_cdr_typesize {0UL};
+constexpr uint32_t ArrayMultiDimensionWString_max_key_cdr_typesize {516002UL};
 
 constexpr uint32_t ArrayULong_max_cdr_typesize {44UL};
-constexpr uint32_t ArrayULong_max_key_cdr_typesize {0UL};
+constexpr uint32_t ArrayULong_max_key_cdr_typesize {40UL};
 
 
 constexpr uint32_t ArrayString_max_cdr_typesize {2608UL};
-constexpr uint32_t ArrayString_max_key_cdr_typesize {0UL};
+constexpr uint32_t ArrayString_max_key_cdr_typesize {2604UL};
 
 
 
 
 constexpr uint32_t ArraySingleDimensionLiteralsUnion_max_cdr_typesize {128UL};
-constexpr uint32_t ArraySingleDimensionLiteralsUnion_max_key_cdr_typesize {0UL};
+constexpr uint32_t ArraySingleDimensionLiteralsUnion_max_key_cdr_typesize {124UL};
 
 constexpr uint32_t ArrayMultiDimensionLiteralsBoundedWString_max_cdr_typesize {24008UL};
-constexpr uint32_t ArrayMultiDimensionLiteralsBoundedWString_max_key_cdr_typesize {0UL};
+constexpr uint32_t ArrayMultiDimensionLiteralsBoundedWString_max_key_cdr_typesize {24004UL};
 
 constexpr uint32_t ArrayMultiDimensionLong_max_cdr_typesize {4004UL};
-constexpr uint32_t ArrayMultiDimensionLong_max_key_cdr_typesize {0UL};
+constexpr uint32_t ArrayMultiDimensionLong_max_key_cdr_typesize {4000UL};
 
 constexpr uint32_t ArrayMultiDimensionLiteralsBoundedString_max_cdr_typesize {4007UL};
-constexpr uint32_t ArrayMultiDimensionLiteralsBoundedString_max_key_cdr_typesize {0UL};
+constexpr uint32_t ArrayMultiDimensionLiteralsBoundedString_max_key_cdr_typesize {4003UL};
 
 constexpr uint32_t ArrayMultiDimensionLiteralsSequence_max_cdr_typesize {2008UL};
-constexpr uint32_t ArrayMultiDimensionLiteralsSequence_max_key_cdr_typesize {0UL};
+constexpr uint32_t ArrayMultiDimensionLiteralsSequence_max_key_cdr_typesize {2004UL};
 
 constexpr uint32_t ArrayMultiDimensionString_max_cdr_typesize {260008UL};
-constexpr uint32_t ArrayMultiDimensionString_max_key_cdr_typesize {0UL};
+constexpr uint32_t ArrayMultiDimensionString_max_key_cdr_typesize {260004UL};
 
 constexpr uint32_t ArrayChar_max_cdr_typesize {14UL};
-constexpr uint32_t ArrayChar_max_key_cdr_typesize {0UL};
+constexpr uint32_t ArrayChar_max_key_cdr_typesize {10UL};
 
 
 constexpr uint32_t ArraySingleDimensionLiteralsString_max_cdr_typesize {1308UL};
-constexpr uint32_t ArraySingleDimensionLiteralsString_max_key_cdr_typesize {0UL};
+constexpr uint32_t ArraySingleDimensionLiteralsString_max_key_cdr_typesize {1304UL};
 
 constexpr uint32_t ArraySingleDimensionLiteralsShortArray_max_cdr_typesize {204UL};
-constexpr uint32_t ArraySingleDimensionLiteralsShortArray_max_key_cdr_typesize {0UL};
+constexpr uint32_t ArraySingleDimensionLiteralsShortArray_max_key_cdr_typesize {200UL};
 
 constexpr uint32_t ArrayUInt8_max_cdr_typesize {14UL};
-constexpr uint32_t ArrayUInt8_max_key_cdr_typesize {0UL};
+constexpr uint32_t ArrayUInt8_max_key_cdr_typesize {10UL};
 
 
 constexpr uint32_t ArrayMultiDimensionLiteralsUShort_max_cdr_typesize {504UL};
-constexpr uint32_t ArrayMultiDimensionLiteralsUShort_max_key_cdr_typesize {0UL};
+constexpr uint32_t ArrayMultiDimensionLiteralsUShort_max_key_cdr_typesize {500UL};
 
 constexpr uint32_t ArrayMultiDimensionLiteralsUnion_max_cdr_typesize {12008UL};
-constexpr uint32_t ArrayMultiDimensionLiteralsUnion_max_key_cdr_typesize {0UL};
+constexpr uint32_t ArrayMultiDimensionLiteralsUnion_max_key_cdr_typesize {12004UL};
 
 constexpr uint32_t ArrayBoundedString_max_cdr_typesize {167UL};
-constexpr uint32_t ArrayBoundedString_max_key_cdr_typesize {0UL};
+constexpr uint32_t ArrayBoundedString_max_key_cdr_typesize {163UL};
 
 constexpr uint32_t ArraySingleDimensionLiteralsEnum_max_cdr_typesize {24UL};
-constexpr uint32_t ArraySingleDimensionLiteralsEnum_max_key_cdr_typesize {0UL};
+constexpr uint32_t ArraySingleDimensionLiteralsEnum_max_key_cdr_typesize {20UL};
 
 constexpr uint32_t ArrayMultiDimensionLongLong_max_cdr_typesize {8008UL};
-constexpr uint32_t ArrayMultiDimensionLongLong_max_key_cdr_typesize {0UL};
+constexpr uint32_t ArrayMultiDimensionLongLong_max_key_cdr_typesize {8000UL};
 
 
 constexpr uint32_t ArrayMultiDimensionDouble_max_cdr_typesize {8008UL};
-constexpr uint32_t ArrayMultiDimensionDouble_max_key_cdr_typesize {0UL};
+constexpr uint32_t ArrayMultiDimensionDouble_max_key_cdr_typesize {8000UL};
 
 constexpr uint32_t ArrayAlias_max_cdr_typesize {44UL};
-constexpr uint32_t ArrayAlias_max_key_cdr_typesize {0UL};
+constexpr uint32_t ArrayAlias_max_key_cdr_typesize {40UL};
 
 constexpr uint32_t ArrayULongLong_max_cdr_typesize {88UL};
-constexpr uint32_t ArrayULongLong_max_key_cdr_typesize {0UL};
+constexpr uint32_t ArrayULongLong_max_key_cdr_typesize {80UL};
 
 constexpr uint32_t ArraySingleDimensionLiteralsDouble_max_cdr_typesize {88UL};
-constexpr uint32_t ArraySingleDimensionLiteralsDouble_max_key_cdr_typesize {0UL};
+constexpr uint32_t ArraySingleDimensionLiteralsDouble_max_key_cdr_typesize {80UL};
 
 constexpr uint32_t ArrayMultiDimensionBitMask_max_cdr_typesize {4008UL};
-constexpr uint32_t ArrayMultiDimensionBitMask_max_key_cdr_typesize {0UL};
+constexpr uint32_t ArrayMultiDimensionBitMask_max_key_cdr_typesize {4004UL};
 
 
 constexpr uint32_t ArraySingleDimensionLiteralsMap_max_cdr_typesize {16UL};
-constexpr uint32_t ArraySingleDimensionLiteralsMap_max_key_cdr_typesize {0UL};
+constexpr uint32_t ArraySingleDimensionLiteralsMap_max_key_cdr_typesize {12UL};
 
 constexpr uint32_t ArraySingleDimensionLiteralsLongLong_max_cdr_typesize {88UL};
-constexpr uint32_t ArraySingleDimensionLiteralsLongLong_max_key_cdr_typesize {0UL};
+constexpr uint32_t ArraySingleDimensionLiteralsLongLong_max_key_cdr_typesize {80UL};
 
 constexpr uint32_t ArraySingleDimensionLiteralsBoolean_max_cdr_typesize {9UL};
-constexpr uint32_t ArraySingleDimensionLiteralsBoolean_max_key_cdr_typesize {0UL};
+constexpr uint32_t ArraySingleDimensionLiteralsBoolean_max_key_cdr_typesize {5UL};
 
 constexpr uint32_t ArrayFloat_max_cdr_typesize {44UL};
-constexpr uint32_t ArrayFloat_max_key_cdr_typesize {0UL};
+constexpr uint32_t ArrayFloat_max_key_cdr_typesize {40UL};
 
 constexpr uint32_t ArrayMultiDimensionAlias_max_cdr_typesize {4004UL};
-constexpr uint32_t ArrayMultiDimensionAlias_max_key_cdr_typesize {0UL};
+constexpr uint32_t ArrayMultiDimensionAlias_max_key_cdr_typesize {4000UL};
 
 constexpr uint32_t ArrayMultiDimensionWChar_max_cdr_typesize {2004UL};
-constexpr uint32_t ArrayMultiDimensionWChar_max_key_cdr_typesize {0UL};
+constexpr uint32_t ArrayMultiDimensionWChar_max_key_cdr_typesize {2000UL};
 
 constexpr uint32_t ArrayUShort_max_cdr_typesize {24UL};
-constexpr uint32_t ArrayUShort_max_key_cdr_typesize {0UL};
+constexpr uint32_t ArrayUShort_max_key_cdr_typesize {20UL};
 
 constexpr uint32_t ArrayWString_max_cdr_typesize {5166UL};
-constexpr uint32_t ArrayWString_max_key_cdr_typesize {0UL};
+constexpr uint32_t ArrayWString_max_key_cdr_typesize {5162UL};
 
 constexpr uint32_t ArrayMultiDimensionMap_max_cdr_typesize {4008UL};
-constexpr uint32_t ArrayMultiDimensionMap_max_key_cdr_typesize {0UL};
+constexpr uint32_t ArrayMultiDimensionMap_max_key_cdr_typesize {4004UL};
 
 constexpr uint32_t ArrayMultiDimensionLiteralsLong_max_cdr_typesize {1004UL};
-constexpr uint32_t ArrayMultiDimensionLiteralsLong_max_key_cdr_typesize {0UL};
+constexpr uint32_t ArrayMultiDimensionLiteralsLong_max_key_cdr_typesize {1000UL};
 
 constexpr uint32_t ArraySingleDimensionLiteralsAlias_max_cdr_typesize {44UL};
-constexpr uint32_t ArraySingleDimensionLiteralsAlias_max_key_cdr_typesize {0UL};
+constexpr uint32_t ArraySingleDimensionLiteralsAlias_max_key_cdr_typesize {40UL};
 
 constexpr uint32_t ArraySingleDimensionLiteralsBitset_max_cdr_typesize {88UL};
-constexpr uint32_t ArraySingleDimensionLiteralsBitset_max_key_cdr_typesize {0UL};
+constexpr uint32_t ArraySingleDimensionLiteralsBitset_max_key_cdr_typesize {88UL};
 
 constexpr uint32_t BoundedBigArrays_max_cdr_typesize {83854UL};
-constexpr uint32_t BoundedBigArrays_max_key_cdr_typesize {0UL};
+constexpr uint32_t BoundedBigArrays_max_key_cdr_typesize {83850UL};
 
 constexpr uint32_t ArraySingleDimensionLiteralsWString_max_cdr_typesize {5166UL};
-constexpr uint32_t ArraySingleDimensionLiteralsWString_max_key_cdr_typesize {0UL};
+constexpr uint32_t ArraySingleDimensionLiteralsWString_max_key_cdr_typesize {5162UL};
 
 constexpr uint32_t ArrayEnum_max_cdr_typesize {44UL};
-constexpr uint32_t ArrayEnum_max_key_cdr_typesize {0UL};
+constexpr uint32_t ArrayEnum_max_key_cdr_typesize {40UL};
 
 constexpr uint32_t ArrayMap_max_cdr_typesize {48UL};
-constexpr uint32_t ArrayMap_max_key_cdr_typesize {0UL};
+constexpr uint32_t ArrayMap_max_key_cdr_typesize {44UL};
 
 constexpr uint32_t ArraySingleDimensionLiteralsShort_max_cdr_typesize {14UL};
-constexpr uint32_t ArraySingleDimensionLiteralsShort_max_key_cdr_typesize {0UL};
+constexpr uint32_t ArraySingleDimensionLiteralsShort_max_key_cdr_typesize {10UL};
 
 constexpr uint32_t BoundedSmallArrays_max_cdr_typesize {6UL};
-constexpr uint32_t BoundedSmallArrays_max_key_cdr_typesize {0UL};
+constexpr uint32_t BoundedSmallArrays_max_key_cdr_typesize {2UL};
 
 
 constexpr uint32_t ArrayMultiDimensionBoundedString_max_cdr_typesize {16007UL};
-constexpr uint32_t ArrayMultiDimensionBoundedString_max_key_cdr_typesize {0UL};
+constexpr uint32_t ArrayMultiDimensionBoundedString_max_key_cdr_typesize {16003UL};
 
 constexpr uint32_t ArrayMultiDimensionLiteralsChar_max_cdr_typesize {504UL};
-constexpr uint32_t ArrayMultiDimensionLiteralsChar_max_key_cdr_typesize {0UL};
+constexpr uint32_t ArrayMultiDimensionLiteralsChar_max_key_cdr_typesize {500UL};
 
 constexpr uint32_t ArrayMultiDimensionLiteralsMap_max_cdr_typesize {1008UL};
-constexpr uint32_t ArrayMultiDimensionLiteralsMap_max_key_cdr_typesize {0UL};
+constexpr uint32_t ArrayMultiDimensionLiteralsMap_max_key_cdr_typesize {1004UL};
 
 constexpr uint32_t ArrayWChar_max_cdr_typesize {24UL};
-constexpr uint32_t ArrayWChar_max_key_cdr_typesize {0UL};
+constexpr uint32_t ArrayWChar_max_key_cdr_typesize {20UL};
 
 constexpr uint32_t ArrayMultiDimensionBoundedWString_max_cdr_typesize {24008UL};
-constexpr uint32_t ArrayMultiDimensionBoundedWString_max_key_cdr_typesize {0UL};
+constexpr uint32_t ArrayMultiDimensionBoundedWString_max_key_cdr_typesize {24004UL};
 
 constexpr uint32_t ArrayOctet_max_cdr_typesize {14UL};
-constexpr uint32_t ArrayOctet_max_key_cdr_typesize {0UL};
+constexpr uint32_t ArrayOctet_max_key_cdr_typesize {10UL};
 
 constexpr uint32_t ArraySequence_max_cdr_typesize {48UL};
-constexpr uint32_t ArraySequence_max_key_cdr_typesize {0UL};
+constexpr uint32_t ArraySequence_max_key_cdr_typesize {44UL};
 
 constexpr uint32_t ArrayBoolean_max_cdr_typesize {14UL};
-constexpr uint32_t ArrayBoolean_max_key_cdr_typesize {0UL};
+constexpr uint32_t ArrayBoolean_max_key_cdr_typesize {10UL};
 
 constexpr uint32_t ArrayMultiDimensionLiteralsULongLong_max_cdr_typesize {8008UL};
-constexpr uint32_t ArrayMultiDimensionLiteralsULongLong_max_key_cdr_typesize {0UL};
+constexpr uint32_t ArrayMultiDimensionLiteralsULongLong_max_key_cdr_typesize {8000UL};
 
 constexpr uint32_t ArrayMultiDimensionLiteralsBitMask_max_cdr_typesize {1008UL};
-constexpr uint32_t ArrayMultiDimensionLiteralsBitMask_max_key_cdr_typesize {0UL};
+constexpr uint32_t ArrayMultiDimensionLiteralsBitMask_max_key_cdr_typesize {1004UL};
 
 constexpr uint32_t ArraySingleDimensionLiteralsChar_max_cdr_typesize {9UL};
-constexpr uint32_t ArraySingleDimensionLiteralsChar_max_key_cdr_typesize {0UL};
+constexpr uint32_t ArraySingleDimensionLiteralsChar_max_key_cdr_typesize {5UL};
 
 constexpr uint32_t ArraySingleDimensionLiteralsBoundedWString_max_cdr_typesize {248UL};
-constexpr uint32_t ArraySingleDimensionLiteralsBoundedWString_max_key_cdr_typesize {0UL};
+constexpr uint32_t ArraySingleDimensionLiteralsBoundedWString_max_key_cdr_typesize {244UL};
 
 constexpr uint32_t ArrayMultiDimensionLiteralsFloat_max_cdr_typesize {2004UL};
-constexpr uint32_t ArrayMultiDimensionLiteralsFloat_max_key_cdr_typesize {0UL};
+constexpr uint32_t ArrayMultiDimensionLiteralsFloat_max_key_cdr_typesize {2000UL};
 
 constexpr uint32_t ArrayBoundedWString_max_cdr_typesize {248UL};
-constexpr uint32_t ArrayBoundedWString_max_key_cdr_typesize {0UL};
+constexpr uint32_t ArrayBoundedWString_max_key_cdr_typesize {244UL};
 
 constexpr uint32_t ArrayBitset_max_cdr_typesize {88UL};
-constexpr uint32_t ArrayBitset_max_key_cdr_typesize {0UL};
+constexpr uint32_t ArrayBitset_max_key_cdr_typesize {88UL};
 
 constexpr uint32_t ArrayMultiDimensionOctet_max_cdr_typesize {1004UL};
-constexpr uint32_t ArrayMultiDimensionOctet_max_key_cdr_typesize {0UL};
+constexpr uint32_t ArrayMultiDimensionOctet_max_key_cdr_typesize {1000UL};
 
 constexpr uint32_t ArrayMultiDimensionEnum_max_cdr_typesize {4004UL};
-constexpr uint32_t ArrayMultiDimensionEnum_max_key_cdr_typesize {0UL};
+constexpr uint32_t ArrayMultiDimensionEnum_max_key_cdr_typesize {4000UL};
 
 constexpr uint32_t ArrayMultiDimensionLiteralsOctet_max_cdr_typesize {254UL};
-constexpr uint32_t ArrayMultiDimensionLiteralsOctet_max_key_cdr_typesize {0UL};
+constexpr uint32_t ArrayMultiDimensionLiteralsOctet_max_key_cdr_typesize {250UL};
 
 constexpr uint32_t ArraySingleDimensionLiteralsUnsignedLong_max_cdr_typesize {44UL};
-constexpr uint32_t ArraySingleDimensionLiteralsUnsignedLong_max_key_cdr_typesize {0UL};
+constexpr uint32_t ArraySingleDimensionLiteralsUnsignedLong_max_key_cdr_typesize {40UL};
 
 constexpr uint32_t ArrayMultiDimensionUShort_max_cdr_typesize {2004UL};
-constexpr uint32_t ArrayMultiDimensionUShort_max_key_cdr_typesize {0UL};
+constexpr uint32_t ArrayMultiDimensionUShort_max_key_cdr_typesize {2000UL};
 
 constexpr uint32_t ArrayDouble_max_cdr_typesize {88UL};
-constexpr uint32_t ArrayDouble_max_key_cdr_typesize {0UL};
+constexpr uint32_t ArrayDouble_max_key_cdr_typesize {80UL};
 
 constexpr uint32_t ArrayMultiDimensionLongDouble_max_cdr_typesize {16008UL};
-constexpr uint32_t ArrayMultiDimensionLongDouble_max_key_cdr_typesize {0UL};
+constexpr uint32_t ArrayMultiDimensionLongDouble_max_key_cdr_typesize {16000UL};
 
 constexpr uint32_t ArrayMultiDimensionLiteralsULong_max_cdr_typesize {2004UL};
-constexpr uint32_t ArrayMultiDimensionLiteralsULong_max_key_cdr_typesize {0UL};
+constexpr uint32_t ArrayMultiDimensionLiteralsULong_max_key_cdr_typesize {2000UL};
 
 constexpr uint32_t ArraySingleDimensionLiteralsOctet_max_cdr_typesize {14UL};
-constexpr uint32_t ArraySingleDimensionLiteralsOctet_max_key_cdr_typesize {0UL};
+constexpr uint32_t ArraySingleDimensionLiteralsOctet_max_key_cdr_typesize {10UL};
 
 constexpr uint32_t ArrayMultiDimensionULong_max_cdr_typesize {4004UL};
-constexpr uint32_t ArrayMultiDimensionULong_max_key_cdr_typesize {0UL};
+constexpr uint32_t ArrayMultiDimensionULong_max_key_cdr_typesize {4000UL};
 
 constexpr uint32_t ArrayMultiDimensionFloat_max_cdr_typesize {4004UL};
-constexpr uint32_t ArrayMultiDimensionFloat_max_key_cdr_typesize {0UL};
+constexpr uint32_t ArrayMultiDimensionFloat_max_key_cdr_typesize {4000UL};
 
 constexpr uint32_t ArrayMultiDimensionLiteralsLongDouble_max_cdr_typesize {4008UL};
-constexpr uint32_t ArrayMultiDimensionLiteralsLongDouble_max_key_cdr_typesize {0UL};
+constexpr uint32_t ArrayMultiDimensionLiteralsLongDouble_max_key_cdr_typesize {4000UL};
 
 constexpr uint32_t ArrayMultiDimensionLiteralsShort_max_cdr_typesize {204UL};
-constexpr uint32_t ArrayMultiDimensionLiteralsShort_max_key_cdr_typesize {0UL};
+constexpr uint32_t ArrayMultiDimensionLiteralsShort_max_key_cdr_typesize {200UL};
 
 constexpr uint32_t ArrayMultiDimensionLiteralsLongLong_max_cdr_typesize {2008UL};
-constexpr uint32_t ArrayMultiDimensionLiteralsLongLong_max_key_cdr_typesize {0UL};
+constexpr uint32_t ArrayMultiDimensionLiteralsLongLong_max_key_cdr_typesize {2000UL};
 
 constexpr uint32_t ArraySingleDimensionLiteralsWChar_max_cdr_typesize {24UL};
-constexpr uint32_t ArraySingleDimensionLiteralsWChar_max_key_cdr_typesize {0UL};
+constexpr uint32_t ArraySingleDimensionLiteralsWChar_max_key_cdr_typesize {20UL};
 
 constexpr uint32_t ArrayLongLong_max_cdr_typesize {88UL};
-constexpr uint32_t ArrayLongLong_max_key_cdr_typesize {0UL};
+constexpr uint32_t ArrayLongLong_max_key_cdr_typesize {80UL};
 
 constexpr uint32_t ArrayMultiDimensionStructure_max_cdr_typesize {12008UL};
-constexpr uint32_t ArrayMultiDimensionStructure_max_key_cdr_typesize {0UL};
+constexpr uint32_t ArrayMultiDimensionStructure_max_key_cdr_typesize {12004UL};
 
 constexpr uint32_t ArraySingleDimensionLiteralsBoundedString_max_cdr_typesize {87UL};
-constexpr uint32_t ArraySingleDimensionLiteralsBoundedString_max_key_cdr_typesize {0UL};
+constexpr uint32_t ArraySingleDimensionLiteralsBoundedString_max_key_cdr_typesize {83UL};
 
 constexpr uint32_t ArrayShortArray_max_cdr_typesize {204UL};
-constexpr uint32_t ArrayShortArray_max_key_cdr_typesize {0UL};
+constexpr uint32_t ArrayShortArray_max_key_cdr_typesize {200UL};
 
 constexpr uint32_t ArrayUnion_max_cdr_typesize {128UL};
-constexpr uint32_t ArrayUnion_max_key_cdr_typesize {0UL};
+constexpr uint32_t ArrayUnion_max_key_cdr_typesize {124UL};
 
 constexpr uint32_t ArraySingleDimensionLiteralsLong_max_cdr_typesize {44UL};
-constexpr uint32_t ArraySingleDimensionLiteralsLong_max_key_cdr_typesize {0UL};
+constexpr uint32_t ArraySingleDimensionLiteralsLong_max_key_cdr_typesize {40UL};
 
 constexpr uint32_t ArrayLongDouble_max_cdr_typesize {168UL};
-constexpr uint32_t ArrayLongDouble_max_key_cdr_typesize {0UL};
+constexpr uint32_t ArrayLongDouble_max_key_cdr_typesize {160UL};
 
 
 
 constexpr uint32_t ArrayMultiDimensionShort_max_cdr_typesize {2004UL};
-constexpr uint32_t ArrayMultiDimensionShort_max_key_cdr_typesize {0UL};
+constexpr uint32_t ArrayMultiDimensionShort_max_key_cdr_typesize {2000UL};
 
 constexpr uint32_t ArraySingleDimensionLiteralsUnsignedShort_max_cdr_typesize {24UL};
-constexpr uint32_t ArraySingleDimensionLiteralsUnsignedShort_max_key_cdr_typesize {0UL};
+constexpr uint32_t ArraySingleDimensionLiteralsUnsignedShort_max_key_cdr_typesize {20UL};
 
 constexpr uint32_t ArraySingleDimensionLiteralsFloat_max_cdr_typesize {24UL};
-constexpr uint32_t ArraySingleDimensionLiteralsFloat_max_key_cdr_typesize {0UL};
+constexpr uint32_t ArraySingleDimensionLiteralsFloat_max_key_cdr_typesize {20UL};
 
 constexpr uint32_t ArrayMultiDimensionLiteralsString_max_cdr_typesize {65008UL};
-constexpr uint32_t ArrayMultiDimensionLiteralsString_max_key_cdr_typesize {0UL};
+constexpr uint32_t ArrayMultiDimensionLiteralsString_max_key_cdr_typesize {65004UL};
 
 constexpr uint32_t ArrayMultiDimensionLiteralsWString_max_cdr_typesize {516006UL};
-constexpr uint32_t ArrayMultiDimensionLiteralsWString_max_key_cdr_typesize {0UL};
+constexpr uint32_t ArrayMultiDimensionLiteralsWString_max_key_cdr_typesize {516002UL};
 
 
 

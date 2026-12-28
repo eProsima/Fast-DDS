@@ -111,7 +111,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.value();
+    scdr << data.value();
+
 
 }
 
@@ -193,7 +194,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.value();
+    scdr << data.value();
+
 
 }
 
@@ -275,7 +277,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.value();
+    scdr << data.value();
+
 
 }
 
@@ -357,7 +360,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.value();
+    scdr << data.value();
+
 
 }
 
@@ -439,7 +443,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.value();
+    scdr << data.value();
+
 
 }
 
@@ -521,7 +526,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.value();
+    scdr << data.value();
+
 
 }
 
@@ -603,7 +609,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.value();
+    scdr << data.value();
+
 
 }
 
@@ -685,7 +692,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.value();
+    scdr << data.value();
+
 
 }
 
@@ -767,7 +775,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.value();
+    scdr << data.value();
+
 
 }
 
@@ -849,7 +858,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.value();
+    scdr << data.value();
+
 
 }
 
@@ -931,7 +941,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.value();
+    scdr << data.value();
+
 
 }
 
@@ -1013,7 +1024,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.value();
+    scdr << data.value();
+
 
 }
 
@@ -1095,7 +1107,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.value();
+    scdr << data.value();
+
 
 }
 
@@ -1177,7 +1190,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.value();
+    scdr << data.value();
+
 
 }
 
@@ -1259,7 +1273,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.value();
+    scdr << data.value();
+
 
 }
 
@@ -1341,7 +1356,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.value();
+    scdr << data.value();
+
 
 }
 
@@ -1423,7 +1439,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.value();
+    scdr << data.value();
+
 
 }
 
@@ -1505,7 +1522,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.value();
+    scdr << data.value();
+
 
 }
 
@@ -1587,7 +1605,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.value();
+    scdr << data.value();
+
 
 }
 
@@ -1669,7 +1688,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.value();
+    scdr << data.value();
+
 
 }
 
@@ -1749,7 +1769,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.value();
+    scdr << data.value();
+
 
 }
 
@@ -1829,8 +1850,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.value();
-
 }
 
 
@@ -1909,7 +1928,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.value();
+    scdr << data.value();
+
 
 }
 
@@ -1986,10 +2006,15 @@ void serialize_key(
         eprosima::fastcdr::Cdr& scdr,
         const AliasStruct& data)
 {
+            extern void serialize_key(
+                    Cdr& scdr,
+                    const InnerStructureHelper& data);
+
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.value();
+    serialize_key(scdr, data.value());
+
 
 }
 
@@ -2069,7 +2094,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.value();
+    scdr << data.value();
+
 
 }
 

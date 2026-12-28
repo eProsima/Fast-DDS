@@ -25,7 +25,7 @@
 #include "StringTest.hpp"
 
 constexpr uint32_t StringTest_max_cdr_typesize {10009UL};
-constexpr uint32_t StringTest_max_key_cdr_typesize {0UL};
+constexpr uint32_t StringTest_max_key_cdr_typesize {10005UL};
 
 
 namespace eprosima {

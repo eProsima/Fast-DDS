@@ -121,9 +121,11 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.index();
+    scdr << data.index();
 
-                        scdr << data.message();
+
+    scdr << data.message();
+
 
 }
 

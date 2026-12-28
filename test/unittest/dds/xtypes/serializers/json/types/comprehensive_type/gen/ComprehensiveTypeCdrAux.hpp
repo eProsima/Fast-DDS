@@ -25,16 +25,16 @@
 #include "ComprehensiveType.hpp"
 
 constexpr uint32_t PrimitivesStruct_max_cdr_typesize {80UL};
-constexpr uint32_t PrimitivesStruct_max_key_cdr_typesize {0UL};
+constexpr uint32_t PrimitivesStruct_max_key_cdr_typesize {72UL};
 
 constexpr uint32_t ComprehensiveType_max_cdr_typesize {255588UL};
-constexpr uint32_t ComprehensiveType_max_key_cdr_typesize {0UL};
+constexpr uint32_t ComprehensiveType_max_key_cdr_typesize {255540UL};
 
 
 
 
 constexpr uint32_t AllStruct_max_cdr_typesize {85188UL};
-constexpr uint32_t AllStruct_max_key_cdr_typesize {0UL};
+constexpr uint32_t AllStruct_max_key_cdr_typesize {85148UL};
 
 
 

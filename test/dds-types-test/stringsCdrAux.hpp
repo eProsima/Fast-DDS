@@ -25,22 +25,22 @@
 #include "strings.hpp"
 
 constexpr uint32_t LargeStringStruct_max_cdr_typesize {41934UL};
-constexpr uint32_t LargeStringStruct_max_key_cdr_typesize {0UL};
+constexpr uint32_t LargeStringStruct_max_key_cdr_typesize {41930UL};
 
 constexpr uint32_t WStringStruct_max_cdr_typesize {518UL};
-constexpr uint32_t WStringStruct_max_key_cdr_typesize {0UL};
+constexpr uint32_t WStringStruct_max_key_cdr_typesize {514UL};
 
 constexpr uint32_t StringStruct_max_cdr_typesize {264UL};
-constexpr uint32_t StringStruct_max_key_cdr_typesize {0UL};
+constexpr uint32_t StringStruct_max_key_cdr_typesize {260UL};
 
 constexpr uint32_t SmallStringStruct_max_cdr_typesize {10UL};
-constexpr uint32_t SmallStringStruct_max_key_cdr_typesize {0UL};
+constexpr uint32_t SmallStringStruct_max_key_cdr_typesize {6UL};
 
 constexpr uint32_t SmallWStringStruct_max_cdr_typesize {10UL};
-constexpr uint32_t SmallWStringStruct_max_key_cdr_typesize {0UL};
+constexpr uint32_t SmallWStringStruct_max_key_cdr_typesize {6UL};
 
 constexpr uint32_t LargeWStringStruct_max_cdr_typesize {83858UL};
-constexpr uint32_t LargeWStringStruct_max_key_cdr_typesize {0UL};
+constexpr uint32_t LargeWStringStruct_max_key_cdr_typesize {83854UL};
 
 
 namespace eprosima {

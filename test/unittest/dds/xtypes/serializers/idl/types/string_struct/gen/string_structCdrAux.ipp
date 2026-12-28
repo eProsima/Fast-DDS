@@ -141,13 +141,17 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.my_string();
+    scdr << data.my_string();
 
-                        scdr << data.my_wstring();
 
-                        scdr << data.my_bounded_string();
+    scdr << data.my_wstring();
 
-                        scdr << data.my_bounded_wstring();
+
+    scdr << data.my_bounded_string();
+
+
+    scdr << data.my_bounded_wstring();
+
 
 }
 

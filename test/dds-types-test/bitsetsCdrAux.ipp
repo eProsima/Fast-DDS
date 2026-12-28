@@ -321,15 +321,20 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_InnerBitsetHelper();
+    scdr << data.var_InnerBitsetHelper();
 
-                        scdr << data.var_InnerTypedBitsetHelper();
 
-                        scdr << data.var_InnerTypedBitsetHelper2();
+    scdr << data.var_InnerTypedBitsetHelper();
 
-                        scdr << data.var_InnerTypedBitsetHelper3();
 
-                        scdr << data.var_InnerTypedBitsetHelper4();
+    scdr << data.var_InnerTypedBitsetHelper2();
+
+
+    scdr << data.var_InnerTypedBitsetHelper3();
+
+
+    scdr << data.var_InnerTypedBitsetHelper4();
+
 
 }
 

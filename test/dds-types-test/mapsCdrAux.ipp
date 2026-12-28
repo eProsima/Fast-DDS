@@ -109,8 +109,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_short_short();
-
 }
 
 
@@ -189,8 +187,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_short_ushort();
-
 }
 
 
@@ -269,8 +265,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_short_long();
-
 }
 
 
@@ -349,8 +343,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_short_ulong();
-
 }
 
 
@@ -429,8 +421,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_short_longlong();
-
 }
 
 
@@ -509,8 +499,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_short_ulonglong();
-
 }
 
 
@@ -589,8 +577,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_short_float();
-
 }
 
 
@@ -669,8 +655,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_short_double();
-
 }
 
 
@@ -749,8 +733,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_short_longdouble();
-
 }
 
 
@@ -829,8 +811,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_short_boolean();
-
 }
 
 
@@ -909,8 +889,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_short_octet();
-
 }
 
 
@@ -989,8 +967,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_short_char();
-
 }
 
 
@@ -1069,8 +1045,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_short_wchar();
-
 }
 
 
@@ -1149,8 +1123,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_short_string();
-
 }
 
 
@@ -1229,8 +1201,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_short_wstring();
-
 }
 
 
@@ -1309,8 +1279,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_short_inneraliasboundedstringhelper();
-
 }
 
 
@@ -1389,8 +1357,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_short_inneraliasboundedwstringhelper();
-
 }
 
 
@@ -1469,8 +1435,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_short_innerenumhelper();
-
 }
 
 
@@ -1549,8 +1513,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_short_innerbitmaskhelper();
-
 }
 
 
@@ -1629,8 +1591,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_short_inneraliashelper();
-
 }
 
 
@@ -1709,8 +1669,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_short_inneraliasarrayhelper();
-
 }
 
 
@@ -1789,8 +1747,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_short_inneraliassequencehelper();
-
 }
 
 
@@ -1869,8 +1825,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_short_inneraliasmaphelper();
-
 }
 
 
@@ -1949,8 +1903,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_short_innerunionhelper();
-
 }
 
 
@@ -2029,8 +1981,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_short_innerstructurehelper();
-
 }
 
 
@@ -2109,8 +2059,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_short_innerbitsethelper();
-
 }
 
 
@@ -2189,8 +2137,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_ushort_short();
-
 }
 
 
@@ -2269,8 +2215,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_ushort_ushort();
-
 }
 
 
@@ -2349,8 +2293,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_ushort_long();
-
 }
 
 
@@ -2429,8 +2371,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_ushort_ulong();
-
 }
 
 
@@ -2509,8 +2449,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_ushort_longlong();
-
 }
 
 
@@ -2589,8 +2527,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_ushort_ulonglong();
-
 }
 
 
@@ -2669,8 +2605,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_ushort_float();
-
 }
 
 
@@ -2749,8 +2683,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_ushort_double();
-
 }
 
 
@@ -2829,8 +2761,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_ushort_longdouble();
-
 }
 
 
@@ -2909,8 +2839,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_ushort_boolean();
-
 }
 
 
@@ -2989,8 +2917,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_ushort_octet();
-
 }
 
 
@@ -3069,8 +2995,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_ushort_char();
-
 }
 
 
@@ -3149,8 +3073,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_ushort_wchar();
-
 }
 
 
@@ -3229,8 +3151,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_ushort_string();
-
 }
 
 
@@ -3309,8 +3229,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_ushort_wstring();
-
 }
 
 
@@ -3389,8 +3307,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_ushort_inneraliasboundedstringhelper();
-
 }
 
 
@@ -3469,8 +3385,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_ushort_inneraliasboundedwstringhelper();
-
 }
 
 
@@ -3549,8 +3463,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_ushort_innerenumhelper();
-
 }
 
 
@@ -3629,8 +3541,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_ushort_innerbitmaskhelper();
-
 }
 
 
@@ -3709,8 +3619,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_ushort_inneraliashelper();
-
 }
 
 
@@ -3789,8 +3697,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_ushort_inneraliasarrayhelper();
-
 }
 
 
@@ -3869,8 +3775,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_ushort_inneraliassequencehelper();
-
 }
 
 
@@ -3949,8 +3853,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_ushort_inneraliasmaphelper();
-
 }
 
 
@@ -4029,8 +3931,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_ushort_innerunionhelper();
-
 }
 
 
@@ -4109,8 +4009,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_ushort_innerstructurehelper();
-
 }
 
 
@@ -4189,8 +4087,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_ushort_innerbitsethelper();
-
 }
 
 
@@ -4269,8 +4165,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_long_short();
-
 }
 
 
@@ -4349,8 +4243,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_long_ushort();
-
 }
 
 
@@ -4429,8 +4321,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_long_long();
-
 }
 
 
@@ -4509,8 +4399,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_long_ulong();
-
 }
 
 
@@ -4589,8 +4477,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_long_longlong();
-
 }
 
 
@@ -4669,8 +4555,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_long_ulonglong();
-
 }
 
 
@@ -4749,8 +4633,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_long_float();
-
 }
 
 
@@ -4829,8 +4711,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_long_double();
-
 }
 
 
@@ -4909,8 +4789,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_long_longdouble();
-
 }
 
 
@@ -4989,8 +4867,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_long_boolean();
-
 }
 
 
@@ -5069,8 +4945,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_long_octet();
-
 }
 
 
@@ -5149,8 +5023,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_long_char();
-
 }
 
 
@@ -5229,8 +5101,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_long_wchar();
-
 }
 
 
@@ -5309,8 +5179,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_long_string();
-
 }
 
 
@@ -5389,8 +5257,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_long_wstring();
-
 }
 
 
@@ -5469,8 +5335,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_long_inneraliasboundedstringhelper();
-
 }
 
 
@@ -5549,8 +5413,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_long_inneraliasboundedwstringhelper();
-
 }
 
 
@@ -5629,8 +5491,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_long_innerenumhelper();
-
 }
 
 
@@ -5709,8 +5569,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_long_innerbitmaskhelper();
-
 }
 
 
@@ -5789,8 +5647,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_long_inneraliashelper();
-
 }
 
 
@@ -5869,8 +5725,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_long_inneraliasarrayhelper();
-
 }
 
 
@@ -5949,8 +5803,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_long_inneraliassequencehelper();
-
 }
 
 
@@ -6029,8 +5881,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_long_inneraliasmaphelper();
-
 }
 
 
@@ -6109,8 +5959,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_long_innerunionhelper();
-
 }
 
 
@@ -6189,8 +6037,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_long_innerstructurehelper();
-
 }
 
 
@@ -6269,8 +6115,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_long_innerbitsethelper();
-
 }
 
 
@@ -6349,8 +6193,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_ulong_short();
-
 }
 
 
@@ -6429,8 +6271,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_ulong_ushort();
-
 }
 
 
@@ -6509,8 +6349,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_ulong_long();
-
 }
 
 
@@ -6589,8 +6427,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_ulong_ulong();
-
 }
 
 
@@ -6669,8 +6505,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_ulong_longlong();
-
 }
 
 
@@ -6749,8 +6583,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_ulong_ulonglong();
-
 }
 
 
@@ -6829,8 +6661,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_ulong_float();
-
 }
 
 
@@ -6909,8 +6739,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_ulong_double();
-
 }
 
 
@@ -6989,8 +6817,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_ulong_longdouble();
-
 }
 
 
@@ -7069,8 +6895,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_ulong_boolean();
-
 }
 
 
@@ -7149,8 +6973,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_ulong_octet();
-
 }
 
 
@@ -7229,8 +7051,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_ulong_char();
-
 }
 
 
@@ -7309,8 +7129,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_ulong_wchar();
-
 }
 
 
@@ -7389,8 +7207,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_ulong_string();
-
 }
 
 
@@ -7469,8 +7285,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_ulong_wstring();
-
 }
 
 
@@ -7549,8 +7363,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_ulong_inneraliasboundedstringhelper();
-
 }
 
 
@@ -7629,8 +7441,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_ulong_inneraliasboundedwstringhelper();
-
 }
 
 
@@ -7709,8 +7519,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_ulong_innerenumhelper();
-
 }
 
 
@@ -7789,8 +7597,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_ulong_innerbitmaskhelper();
-
 }
 
 
@@ -7869,8 +7675,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_ulong_inneraliashelper();
-
 }
 
 
@@ -7949,8 +7753,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_ulong_inneraliasarrayhelper();
-
 }
 
 
@@ -8029,8 +7831,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_ulong_inneraliassequencehelper();
-
 }
 
 
@@ -8109,8 +7909,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_ulong_inneraliasmaphelper();
-
 }
 
 
@@ -8189,8 +7987,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_ulong_innerunionhelper();
-
 }
 
 
@@ -8269,8 +8065,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_ulong_innerstructurehelper();
-
 }
 
 
@@ -8349,8 +8143,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_ulong_innerbitsethelper();
-
 }
 
 
@@ -8429,8 +8221,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_longlong_short();
-
 }
 
 
@@ -8509,8 +8299,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_longlong_ushort();
-
 }
 
 
@@ -8589,8 +8377,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_longlong_long();
-
 }
 
 
@@ -8669,8 +8455,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_longlong_ulong();
-
 }
 
 
@@ -8749,8 +8533,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_longlong_longlong();
-
 }
 
 
@@ -8829,8 +8611,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_longlong_ulonglong();
-
 }
 
 
@@ -8909,8 +8689,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_longlong_float();
-
 }
 
 
@@ -8989,8 +8767,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_longlong_double();
-
 }
 
 
@@ -9069,8 +8845,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_longlong_longdouble();
-
 }
 
 
@@ -9149,8 +8923,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_longlong_boolean();
-
 }
 
 
@@ -9229,8 +9001,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_longlong_octet();
-
 }
 
 
@@ -9309,8 +9079,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_longlong_char();
-
 }
 
 
@@ -9389,8 +9157,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_longlong_wchar();
-
 }
 
 
@@ -9469,8 +9235,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_longlong_string();
-
 }
 
 
@@ -9549,8 +9313,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_longlong_wstring();
-
 }
 
 
@@ -9629,8 +9391,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_longlong_inneraliasboundedstringhelper();
-
 }
 
 
@@ -9709,8 +9469,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_longlong_inneraliasboundedwstringhelper();
-
 }
 
 
@@ -9789,8 +9547,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_longlong_innerenumhelper();
-
 }
 
 
@@ -9869,8 +9625,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_longlong_innerbitmaskhelper();
-
 }
 
 
@@ -9949,8 +9703,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_longlong_inneraliashelper();
-
 }
 
 
@@ -10029,8 +9781,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_longlong_inneraliasarrayhelper();
-
 }
 
 
@@ -10109,8 +9859,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_longlong_inneraliassequencehelper();
-
 }
 
 
@@ -10189,8 +9937,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_longlong_inneraliasmaphelper();
-
 }
 
 
@@ -10269,8 +10015,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_longlong_innerunionhelper();
-
 }
 
 
@@ -10349,8 +10093,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_longlong_innerstructurehelper();
-
 }
 
 
@@ -10429,8 +10171,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_longlong_innerbitsethelper();
-
 }
 
 
@@ -10509,8 +10249,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_u_long_long_short();
-
 }
 
 
@@ -10589,8 +10327,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_u_long_long_u_short();
-
 }
 
 
@@ -10669,8 +10405,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_u_long_long_long();
-
 }
 
 
@@ -10749,8 +10483,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_u_long_long_u_long();
-
 }
 
 
@@ -10829,8 +10561,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_u_long_long_long_long();
-
 }
 
 
@@ -10909,8 +10639,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_u_long_long_u_long_long();
-
 }
 
 
@@ -10989,8 +10717,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_u_long_long_float();
-
 }
 
 
@@ -11069,8 +10795,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_u_long_long_double();
-
 }
 
 
@@ -11149,8 +10873,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_u_long_long_long_double();
-
 }
 
 
@@ -11229,8 +10951,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_u_long_long_boolean();
-
 }
 
 
@@ -11309,8 +11029,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_u_long_long_octet();
-
 }
 
 
@@ -11389,8 +11107,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_u_long_long_char();
-
 }
 
 
@@ -11469,8 +11185,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_u_long_long_wchar();
-
 }
 
 
@@ -11549,8 +11263,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_u_long_long_string();
-
 }
 
 
@@ -11629,8 +11341,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_u_long_long_wstring();
-
 }
 
 
@@ -11709,8 +11419,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_u_long_long_inner_alias_bounded_string_helper();
-
 }
 
 
@@ -11789,8 +11497,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_u_long_long_inner_alias_bounded_wstring_helper();
-
 }
 
 
@@ -11869,8 +11575,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_u_long_long_inner_enum_helper();
-
 }
 
 
@@ -11949,8 +11653,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_u_long_long_inner_bit_mask_helper();
-
 }
 
 
@@ -12029,8 +11731,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_u_long_long_inner_alias_helper();
-
 }
 
 
@@ -12109,8 +11809,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_u_long_long_inner_alias_array_helper();
-
 }
 
 
@@ -12189,8 +11887,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_u_long_long_inner_alias_sequence_helper();
-
 }
 
 
@@ -12269,8 +11965,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_u_long_long_inner_alias_map_helper();
-
 }
 
 
@@ -12349,8 +12043,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_u_long_long_inner_union_helper();
-
 }
 
 
@@ -12429,8 +12121,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_u_long_long_inner_structure_helper();
-
 }
 
 
@@ -12509,8 +12199,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_u_long_long_inner_bitset_helper();
-
 }
 
 
@@ -12589,8 +12277,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_string_short();
-
 }
 
 
@@ -12669,8 +12355,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_string_ushort();
-
 }
 
 
@@ -12749,8 +12433,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_string_long();
-
 }
 
 
@@ -12829,8 +12511,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_string_ulong();
-
 }
 
 
@@ -12909,8 +12589,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_string_longlong();
-
 }
 
 
@@ -12989,8 +12667,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_string_ulonglong();
-
 }
 
 
@@ -13069,8 +12745,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_string_float();
-
 }
 
 
@@ -13149,8 +12823,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_string_double();
-
 }
 
 
@@ -13229,8 +12901,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_string_longdouble();
-
 }
 
 
@@ -13309,8 +12979,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_string_boolean();
-
 }
 
 
@@ -13389,8 +13057,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_string_octet();
-
 }
 
 
@@ -13469,8 +13135,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_string_char();
-
 }
 
 
@@ -13549,8 +13213,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_string_wchar();
-
 }
 
 
@@ -13629,8 +13291,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_string_string();
-
 }
 
 
@@ -13709,8 +13369,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_string_wstring();
-
 }
 
 
@@ -13789,8 +13447,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_string_inneraliasboundedstringhelper();
-
 }
 
 
@@ -13869,8 +13525,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_string_inneraliasboundedwstringhelper();
-
 }
 
 
@@ -13949,8 +13603,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_string_innerenumhelper();
-
 }
 
 
@@ -14029,8 +13681,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_string_innerbitmaskhelper();
-
 }
 
 
@@ -14109,8 +13759,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_string_inneraliashelper();
-
 }
 
 
@@ -14189,8 +13837,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_string_inneraliasarrayhelper();
-
 }
 
 
@@ -14269,8 +13915,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_string_inneraliassequencehelper();
-
 }
 
 
@@ -14349,8 +13993,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_string_inneraliasmaphelper();
-
 }
 
 
@@ -14429,8 +14071,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_string_innerunionhelper();
-
 }
 
 
@@ -14509,8 +14149,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_string_innerstructurehelper();
-
 }
 
 
@@ -14589,8 +14227,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_string_innerbitsethelper();
-
 }
 
 
@@ -14669,8 +14305,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_wstring_short();
-
 }
 
 
@@ -14749,8 +14383,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_wstring_ushort();
-
 }
 
 
@@ -14829,8 +14461,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_wstring_long();
-
 }
 
 
@@ -14909,8 +14539,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_wstring_ulong();
-
 }
 
 
@@ -14989,8 +14617,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_wstring_longlong();
-
 }
 
 
@@ -15069,8 +14695,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_wstring_ulonglong();
-
 }
 
 
@@ -15149,8 +14773,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_wstring_float();
-
 }
 
 
@@ -15229,8 +14851,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_wstring_double();
-
 }
 
 
@@ -15309,8 +14929,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_wstring_longdouble();
-
 }
 
 
@@ -15389,8 +15007,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_wstring_boolean();
-
 }
 
 
@@ -15469,8 +15085,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_wstring_octet();
-
 }
 
 
@@ -15549,8 +15163,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_wstring_char();
-
 }
 
 
@@ -15629,8 +15241,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_wstring_wchar();
-
 }
 
 
@@ -15709,8 +15319,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_wstring_string();
-
 }
 
 
@@ -15789,8 +15397,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_wstring_wstring();
-
 }
 
 
@@ -15869,8 +15475,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_wstring_inneraliasboundedstringhelper();
-
 }
 
 
@@ -15949,8 +15553,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_wstring_inneraliasboundedwstringhelper();
-
 }
 
 
@@ -16029,8 +15631,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_wstring_innerenumhelper();
-
 }
 
 
@@ -16109,8 +15709,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_wstring_innerbitmaskhelper();
-
 }
 
 
@@ -16189,8 +15787,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_wstring_inneraliashelper();
-
 }
 
 
@@ -16269,8 +15865,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_wstring_inneraliasarrayhelper();
-
 }
 
 
@@ -16349,8 +15943,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_wstring_inneraliassequencehelper();
-
 }
 
 
@@ -16429,8 +16021,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_wstring_inneraliasmaphelper();
-
 }
 
 
@@ -16509,8 +16099,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_wstring_innerunionhelper();
-
 }
 
 
@@ -16589,8 +16177,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_wstring_innerstructurehelper();
-
 }
 
 
@@ -16669,8 +16255,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_wstring_innerbitsethelper();
-
 }
 
 
@@ -16749,8 +16333,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_inneraliasboundedstringhelper_short();
-
 }
 
 
@@ -16829,8 +16411,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_inneraliasboundedstringhelper_ushort();
-
 }
 
 
@@ -16909,8 +16489,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_inneraliasboundedstringhelper_long();
-
 }
 
 
@@ -16989,8 +16567,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_inneraliasboundedstringhelper_ulong();
-
 }
 
 
@@ -17069,8 +16645,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_inneraliasboundedstringhelper_longlong();
-
 }
 
 
@@ -17149,8 +16723,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_inneraliasboundedstringhelper_ulonglong();
-
 }
 
 
@@ -17229,8 +16801,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_inneraliasboundedstringhelper_float();
-
 }
 
 
@@ -17309,8 +16879,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_inneraliasboundedstringhelper_double();
-
 }
 
 
@@ -17389,8 +16957,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_inneraliasboundedstringhelper_longdouble();
-
 }
 
 
@@ -17469,8 +17035,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_inneraliasboundedstringhelper_boolean();
-
 }
 
 
@@ -17549,8 +17113,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_inneraliasboundedstringhelper_octet();
-
 }
 
 
@@ -17629,8 +17191,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_inneraliasboundedstringhelper_char();
-
 }
 
 
@@ -17709,8 +17269,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_inneraliasboundedstringhelper_wchar();
-
 }
 
 
@@ -17789,8 +17347,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_inneraliasboundedstringhelper_string();
-
 }
 
 
@@ -17869,8 +17425,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_inneraliasboundedstringhelper_wstring();
-
 }
 
 
@@ -17949,8 +17503,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_inneraliasboundedstringhelper_inneraliasboundedstringhelper();
-
 }
 
 
@@ -18029,8 +17581,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_inneraliasboundedstringhelper_inneraliasboundedwstringhelper();
-
 }
 
 
@@ -18109,8 +17659,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_inneraliasboundedstringhelper_innerenumhelper();
-
 }
 
 
@@ -18189,8 +17737,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_inneraliasboundedstringhelper_innerbitmaskhelper();
-
 }
 
 
@@ -18269,8 +17815,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_inneraliasboundedstringhelper_inneraliashelper();
-
 }
 
 
@@ -18349,8 +17893,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_inneraliasboundedstringhelper_inneraliasarrayhelper();
-
 }
 
 
@@ -18429,8 +17971,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_inneraliasboundedstringhelper_inneraliassequencehelper();
-
 }
 
 
@@ -18509,8 +18049,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_inneraliasboundedstringhelper_inneraliasmaphelper();
-
 }
 
 
@@ -18589,8 +18127,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_inneraliasboundedstringhelper_innerunionhelper();
-
 }
 
 
@@ -18669,8 +18205,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_inneraliasboundedstringhelper_innerstructurehelper();
-
 }
 
 
@@ -18749,8 +18283,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_inneraliasboundedstringhelper_innerbitsethelper();
-
 }
 
 
@@ -18829,8 +18361,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_inneraliasboundedwstringhelper_short();
-
 }
 
 
@@ -18909,8 +18439,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_inneraliasboundedwstringhelper_ushort();
-
 }
 
 
@@ -18989,8 +18517,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_inneraliasboundedwstringhelper_long();
-
 }
 
 
@@ -19069,8 +18595,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_inneraliasboundedwstringhelper_ulong();
-
 }
 
 
@@ -19149,8 +18673,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_inneraliasboundedwstringhelper_longlong();
-
 }
 
 
@@ -19229,8 +18751,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_inneraliasboundedwstringhelper_ulonglong();
-
 }
 
 
@@ -19309,8 +18829,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_inneraliasboundedwstringhelper_float();
-
 }
 
 
@@ -19389,8 +18907,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_inneraliasboundedwstringhelper_double();
-
 }
 
 
@@ -19469,8 +18985,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_inneraliasboundedwstringhelper_longdouble();
-
 }
 
 
@@ -19549,8 +19063,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_inneraliasboundedwstringhelper_boolean();
-
 }
 
 
@@ -19629,8 +19141,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_inneraliasboundedwstringhelper_octet();
-
 }
 
 
@@ -19709,8 +19219,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_inneraliasboundedwstringhelper_char();
-
 }
 
 
@@ -19789,8 +19297,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_inneraliasboundedwstringhelper_wchar();
-
 }
 
 
@@ -19869,8 +19375,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_inneraliasboundedwstringhelper_string();
-
 }
 
 
@@ -19949,8 +19453,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_inneraliasboundedwstringhelper_wstring();
-
 }
 
 
@@ -20029,8 +19531,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_inneraliasboundedwstringhelper_inneraliasboundedstringhelper();
-
 }
 
 
@@ -20109,8 +19609,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_inneraliasboundedwstringhelper_inneraliasboundedwstringhelper();
-
 }
 
 
@@ -20189,8 +19687,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_inneraliasboundedwstringhelper_innerenumhelper();
-
 }
 
 
@@ -20269,8 +19765,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_inneraliasboundedwstringhelper_innerbitmaskhelper();
-
 }
 
 
@@ -20349,8 +19843,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_inneraliasboundedwstringhelper_inneraliashelper();
-
 }
 
 
@@ -20429,8 +19921,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_inneraliasboundedwstringhelper_inneraliasarrayhelper();
-
 }
 
 
@@ -20509,8 +19999,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_inneraliasboundedwstringhelper_inneraliassequencehelper();
-
 }
 
 
@@ -20589,8 +20077,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_inneraliasboundedwstringhelper_inneraliasmaphelper();
-
 }
 
 
@@ -20669,8 +20155,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_inneraliasboundedwstringhelper_innerunionhelper();
-
 }
 
 
@@ -20749,8 +20233,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_inneraliasboundedwstringhelper_innerstructurehelper();
-
 }
 
 
@@ -20829,8 +20311,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_map_inneraliasboundedwstringhelper_innerbitsethelper();
-
 }
 
 
@@ -20925,12 +20405,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_small_map();
-
-                        scdr << data.var_unbounded_string_long_bounded_small_map();
-
-                        scdr << data.var_long_unbounded_string_bounded_small_map();
-
 }
 
 
@@ -21025,12 +20499,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_large_map();
-
-                        scdr << data.var_unbounded_string_long_bounded_large_map();
-
-                        scdr << data.var_long_unbounded_string_bounded_large_map();
-
 }
 
 

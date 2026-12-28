@@ -22,9 +22,12 @@
 #include "externalPubSubTypes.hpp"
 
 #include <algorithm>
+#include <cstdint>
 #include <cstring>
 #include <mutex>
+#include <vector>
 
+#include <fastcdr/exceptions/NotEnoughMemoryException.h>
 #include <fastdds/dds/log/Log.hpp>
 #include <fastdds/rtps/common/CdrSerialization.hpp>
 

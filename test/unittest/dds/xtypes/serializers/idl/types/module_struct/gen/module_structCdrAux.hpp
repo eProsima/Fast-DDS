@@ -25,13 +25,13 @@
 #include "module_struct.hpp"
 
 constexpr uint32_t TrialModule_StructModule_StructType_max_cdr_typesize {264UL};
-constexpr uint32_t TrialModule_StructModule_StructType_max_key_cdr_typesize {0UL};
+constexpr uint32_t TrialModule_StructModule_StructType_max_key_cdr_typesize {260UL};
 
 
 
 
 constexpr uint32_t ModuleStruct_max_cdr_typesize {552UL};
-constexpr uint32_t ModuleStruct_max_key_cdr_typesize {0UL};
+constexpr uint32_t ModuleStruct_max_key_cdr_typesize {544UL};
 
 
 

@@ -25,7 +25,7 @@
 #include "bitsets.hpp"
 
 constexpr uint32_t BitsetStruct_max_cdr_typesize {48UL};
-constexpr uint32_t BitsetStruct_max_key_cdr_typesize {0UL};
+constexpr uint32_t BitsetStruct_max_key_cdr_typesize {40UL};
 
 
 

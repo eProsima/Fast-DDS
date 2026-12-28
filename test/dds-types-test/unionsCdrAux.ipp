@@ -5147,7 +5147,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_union_short();
+    scdr << data.var_union_short();
+
 
 }
 
@@ -5227,7 +5228,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_union_ushort();
+    scdr << data.var_union_ushort();
+
 
 }
 
@@ -5307,7 +5309,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_union_long();
+    scdr << data.var_union_long();
+
 
 }
 
@@ -5387,7 +5390,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_union_ulong();
+    scdr << data.var_union_ulong();
+
 
 }
 
@@ -5467,7 +5471,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_union_long_long();
+    scdr << data.var_union_long_long();
+
 
 }
 
@@ -5547,7 +5552,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_union_ulong_long();
+    scdr << data.var_union_ulong_long();
+
 
 }
 
@@ -5627,7 +5633,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_union_float();
+    scdr << data.var_union_float();
+
 
 }
 
@@ -5707,7 +5714,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_union_double();
+    scdr << data.var_union_double();
+
 
 }
 
@@ -5787,7 +5795,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_union_long_double();
+    scdr << data.var_union_long_double();
+
 
 }
 
@@ -5867,7 +5876,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_union_boolean();
+    scdr << data.var_union_boolean();
+
 
 }
 
@@ -5947,7 +5957,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_union_octet();
+    scdr << data.var_union_octet();
+
 
 }
 
@@ -6027,7 +6038,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_union_char();
+    scdr << data.var_union_char();
+
 
 }
 
@@ -6107,7 +6119,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_union_wchar();
+    scdr << data.var_union_wchar();
+
 
 }
 
@@ -6187,7 +6200,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_union_string();
+    scdr << data.var_union_string();
+
 
 }
 
@@ -6267,7 +6281,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_union_wstring();
+    scdr << data.var_union_wstring();
+
 
 }
 
@@ -6347,7 +6362,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_union_bounded_string();
+    scdr << data.var_union_bounded_string();
+
 
 }
 
@@ -6427,7 +6443,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_union_bounded_wstring();
+    scdr << data.var_union_bounded_wstring();
+
 
 }
 
@@ -6507,7 +6524,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_union_my_enum();
+    scdr << data.var_union_my_enum();
+
 
 }
 
@@ -6587,7 +6605,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_union_my_bit_mask();
+    scdr << data.var_union_my_bit_mask();
+
 
 }
 
@@ -6667,7 +6686,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_union_my_alias();
+    scdr << data.var_union_my_alias();
+
 
 }
 
@@ -6747,7 +6767,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_union_array();
+    scdr << data.var_union_array();
+
 
 }
 
@@ -6827,7 +6848,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_union_sequence();
+    scdr << data.var_union_sequence();
+
 
 }
 
@@ -6907,7 +6929,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_union_map();
+    scdr << data.var_union_map();
+
 
 }
 
@@ -6987,7 +7010,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_union_my_union();
+    scdr << data.var_union_my_union();
+
 
 }
 
@@ -7067,7 +7091,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_union_my_structure();
+    scdr << data.var_union_my_structure();
+
 
 }
 
@@ -7147,7 +7172,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_union_my_bitset();
+    scdr << data.var_union_my_bitset();
+
 
 }
 
@@ -7227,7 +7253,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_union_discriminator_short();
+    scdr << data.var_union_discriminator_short();
+
 
 }
 
@@ -7307,7 +7334,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_union_discriminator_ushort();
+    scdr << data.var_union_discriminator_ushort();
+
 
 }
 
@@ -7387,7 +7415,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_union_discriminator_long();
+    scdr << data.var_union_discriminator_long();
+
 
 }
 
@@ -7467,7 +7496,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_union_discriminator_ulong();
+    scdr << data.var_union_discriminator_ulong();
+
 
 }
 
@@ -7547,7 +7577,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_union_discriminator_long_long();
+    scdr << data.var_union_discriminator_long_long();
+
 
 }
 
@@ -7627,7 +7658,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_union_discriminator_ulong_long();
+    scdr << data.var_union_discriminator_ulong_long();
+
 
 }
 
@@ -7707,7 +7739,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_union_discriminator_boolean();
+    scdr << data.var_union_discriminator_boolean();
+
 
 }
 
@@ -7787,7 +7820,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_union_discriminator_octet();
+    scdr << data.var_union_discriminator_octet();
+
 
 }
 
@@ -7867,7 +7901,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_union_discriminator_char();
+    scdr << data.var_union_discriminator_char();
+
 
 }
 
@@ -7947,7 +7982,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_union_discriminator_wchar();
+    scdr << data.var_union_discriminator_wchar();
+
 
 }
 
@@ -8027,7 +8063,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_union_discriminator_enum();
+    scdr << data.var_union_discriminator_enum();
+
 
 }
 
@@ -8107,7 +8144,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_union_discriminator_enum();
+    scdr << data.var_union_discriminator_enum();
+
 
 }
 
@@ -8187,7 +8225,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_union_discriminator_alias();
+    scdr << data.var_union_discriminator_alias();
+
 
 }
 
@@ -8267,7 +8306,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_union_several_fields();
+    scdr << data.var_union_several_fields();
+
 
 }
 
@@ -8347,7 +8387,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_union_several_fields_with_default();
+    scdr << data.var_union_several_fields_with_default();
+
 
 }
 
@@ -8709,9 +8750,11 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_union_short();
+    scdr << data.var_union_short();
 
-                        scdr << data.var_long();
+
+    scdr << data.var_long();
+
 
 }
 
@@ -8791,7 +8834,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_union_fixed_string_in_module_alias();
+    scdr << data.var_union_fixed_string_in_module_alias();
+
 
 }
 

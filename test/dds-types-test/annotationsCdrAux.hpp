@@ -41,7 +41,7 @@ constexpr uint32_t EmptyAnnotatedStruct_max_key_cdr_typesize {0UL};
 
 
 constexpr uint32_t BasicAnnotationsStruct_max_cdr_typesize {6UL};
-constexpr uint32_t BasicAnnotationsStruct_max_key_cdr_typesize {0UL};
+constexpr uint32_t BasicAnnotationsStruct_max_key_cdr_typesize {2UL};
 
 
 

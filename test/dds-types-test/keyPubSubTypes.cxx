@@ -22,9 +22,12 @@
 #include "keyPubSubTypes.hpp"
 
 #include <algorithm>
+#include <cstdint>
 #include <cstring>
 #include <mutex>
+#include <vector>
 
+#include <fastcdr/exceptions/NotEnoughMemoryException.h>
 #include <fastdds/dds/log/Log.hpp>
 #include <fastdds/rtps/common/CdrSerialization.hpp>
 
@@ -196,40 +199,77 @@ bool KeyedShortStructPubSubType::compute_key(
         return false;
     }
 
-    // The key buffer is reused between calls, so clear it before serializing the key.
-    // Fast CDR skips alignment padding without writing it, and the non-MD5 path copies 16 bytes even when the
-    // serialized key is shorter. Without this, bytes from previously serialized keys would leak into the
-    // instance handle, and the same key could get different handles.
-    std::memset(key_buffer, 0, (std::max)(KeyedShortStruct_max_key_cdr_typesize, 16u));
-
-    // Object that manages the raw buffer.
-    eprosima::fastcdr::FastBuffer fastbuffer(reinterpret_cast<char*>(key_buffer),
-            KeyedShortStruct_max_key_cdr_typesize);
-
-    // Object that serializes the data.
-    eprosima::fastcdr::Cdr ser(
-        fastbuffer,
-        eprosima::fastcdr::Cdr::BIG_ENDIANNESS,
-        eprosima::fastcdr::CdrVersion::XCDRv2);
-    ser.set_encoding_flag(eprosima::fastcdr::EncodingAlgorithmFlag::PLAIN_CDR2);
-    eprosima::fastcdr::serialize_key(ser, *p_type);
-    if (force_md5 || KeyedShortStruct_max_key_cdr_typesize > 16)
+    try
     {
-        eprosima::fastdds::MD5 md5;
-        md5.init();
-        md5.update(key_buffer, static_cast<unsigned int>(ser.get_serialized_data_length()));
-        md5.finalize();
-        for (uint8_t i = 0; i < 16; ++i)
+        // The key buffer is reused between calls, so clear it before serializing the key.
+        // Fast CDR skips alignment padding without writing it, and the non-MD5 path copies 16 bytes even when the
+        // serialized key is shorter. Without this, bytes from previously serialized keys would leak into the
+        // instance handle, and the same key could get different handles.
+        std::size_t buffer_size = (std::max)(KeyedShortStruct_max_key_cdr_typesize, 16u);
+        std::memset(key_buffer, 0, buffer_size);
+
+        // A key with unbounded members can be longer than KeyedShortStruct_max_key_cdr_typesize, which counts
+        // an unbounded string as 255 characters and an unbounded sequence or map as empty (or with the elements set
+        // by -default-container-prealloc-size). Such a key is serialized again into a larger buffer, zero-filled for
+        // the same reason as above.
+        unsigned char* serialized_key = key_buffer;
+        std::vector<unsigned char> large_key_buffer;
+        std::size_t key_length = 0;
+        for (;;)
         {
-            handle.value[i] = md5.digest[i];
+            // Object that manages the raw buffer.
+            eprosima::fastcdr::FastBuffer fastbuffer(reinterpret_cast<char*>(serialized_key), buffer_size);
+
+            // Object that serializes the data.
+            eprosima::fastcdr::Cdr ser(
+                fastbuffer,
+                eprosima::fastcdr::Cdr::BIG_ENDIANNESS,
+                eprosima::fastcdr::CdrVersion::XCDRv2);
+            ser.set_encoding_flag(eprosima::fastcdr::EncodingAlgorithmFlag::PLAIN_CDR2);
+            try
+            {
+                eprosima::fastcdr::serialize_key(ser, *p_type);
+                key_length = ser.get_serialized_data_length();
+                break;
+            }
+            catch (const eprosima::fastcdr::exception::NotEnoughMemoryException& /*exception*/)
+            {
+                buffer_size = (std::max)(buffer_size * 2, static_cast<std::size_t>(64u));
+                large_key_buffer.assign(buffer_size, 0);
+                serialized_key = large_key_buffer.data();
+            }
+        }
+
+        // DDS-XTypes 1.3, 7.6.8: the key hash is the serialized key if its maximum size is at most 16 bytes, and its
+        // MD5 otherwise. A key with an unbounded sequence or map has no maximum size. A serialized key longer than 16
+        // bytes is never truncated, even if the maximum size says it fits.
+        constexpr bool key_is_unbounded {false};
+        if (force_md5 || key_is_unbounded || KeyedShortStruct_max_key_cdr_typesize > 16 || key_length > 16)
+        {
+            eprosima::fastdds::MD5 md5;
+            md5.init();
+            md5.update(serialized_key, static_cast<unsigned int>(key_length));
+            md5.finalize();
+            for (std::uint8_t i = 0; i < 16; ++i)
+            {
+                handle.value[i] = md5.digest[i];
+            }
+        }
+        else
+        {
+            for (std::uint8_t i = 0; i < 16; ++i)
+            {
+                handle.value[i] = serialized_key[i];
+            }
         }
     }
-    else
+    catch (eprosima::fastcdr::exception::Exception& /*exception*/)
     {
-        for (uint8_t i = 0; i < 16; ++i)
-        {
-            handle.value[i] = key_buffer[i];
-        }
+        return false;
+    }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
     }
     return true;
 }
@@ -414,40 +454,77 @@ bool KeyedUShortStructPubSubType::compute_key(
         return false;
     }
 
-    // The key buffer is reused between calls, so clear it before serializing the key.
-    // Fast CDR skips alignment padding without writing it, and the non-MD5 path copies 16 bytes even when the
-    // serialized key is shorter. Without this, bytes from previously serialized keys would leak into the
-    // instance handle, and the same key could get different handles.
-    std::memset(key_buffer, 0, (std::max)(KeyedUShortStruct_max_key_cdr_typesize, 16u));
-
-    // Object that manages the raw buffer.
-    eprosima::fastcdr::FastBuffer fastbuffer(reinterpret_cast<char*>(key_buffer),
-            KeyedUShortStruct_max_key_cdr_typesize);
-
-    // Object that serializes the data.
-    eprosima::fastcdr::Cdr ser(
-        fastbuffer,
-        eprosima::fastcdr::Cdr::BIG_ENDIANNESS,
-        eprosima::fastcdr::CdrVersion::XCDRv2);
-    ser.set_encoding_flag(eprosima::fastcdr::EncodingAlgorithmFlag::PLAIN_CDR2);
-    eprosima::fastcdr::serialize_key(ser, *p_type);
-    if (force_md5 || KeyedUShortStruct_max_key_cdr_typesize > 16)
+    try
     {
-        eprosima::fastdds::MD5 md5;
-        md5.init();
-        md5.update(key_buffer, static_cast<unsigned int>(ser.get_serialized_data_length()));
-        md5.finalize();
-        for (uint8_t i = 0; i < 16; ++i)
+        // The key buffer is reused between calls, so clear it before serializing the key.
+        // Fast CDR skips alignment padding without writing it, and the non-MD5 path copies 16 bytes even when the
+        // serialized key is shorter. Without this, bytes from previously serialized keys would leak into the
+        // instance handle, and the same key could get different handles.
+        std::size_t buffer_size = (std::max)(KeyedUShortStruct_max_key_cdr_typesize, 16u);
+        std::memset(key_buffer, 0, buffer_size);
+
+        // A key with unbounded members can be longer than KeyedUShortStruct_max_key_cdr_typesize, which counts
+        // an unbounded string as 255 characters and an unbounded sequence or map as empty (or with the elements set
+        // by -default-container-prealloc-size). Such a key is serialized again into a larger buffer, zero-filled for
+        // the same reason as above.
+        unsigned char* serialized_key = key_buffer;
+        std::vector<unsigned char> large_key_buffer;
+        std::size_t key_length = 0;
+        for (;;)
         {
-            handle.value[i] = md5.digest[i];
+            // Object that manages the raw buffer.
+            eprosima::fastcdr::FastBuffer fastbuffer(reinterpret_cast<char*>(serialized_key), buffer_size);
+
+            // Object that serializes the data.
+            eprosima::fastcdr::Cdr ser(
+                fastbuffer,
+                eprosima::fastcdr::Cdr::BIG_ENDIANNESS,
+                eprosima::fastcdr::CdrVersion::XCDRv2);
+            ser.set_encoding_flag(eprosima::fastcdr::EncodingAlgorithmFlag::PLAIN_CDR2);
+            try
+            {
+                eprosima::fastcdr::serialize_key(ser, *p_type);
+                key_length = ser.get_serialized_data_length();
+                break;
+            }
+            catch (const eprosima::fastcdr::exception::NotEnoughMemoryException& /*exception*/)
+            {
+                buffer_size = (std::max)(buffer_size * 2, static_cast<std::size_t>(64u));
+                large_key_buffer.assign(buffer_size, 0);
+                serialized_key = large_key_buffer.data();
+            }
+        }
+
+        // DDS-XTypes 1.3, 7.6.8: the key hash is the serialized key if its maximum size is at most 16 bytes, and its
+        // MD5 otherwise. A key with an unbounded sequence or map has no maximum size. A serialized key longer than 16
+        // bytes is never truncated, even if the maximum size says it fits.
+        constexpr bool key_is_unbounded {false};
+        if (force_md5 || key_is_unbounded || KeyedUShortStruct_max_key_cdr_typesize > 16 || key_length > 16)
+        {
+            eprosima::fastdds::MD5 md5;
+            md5.init();
+            md5.update(serialized_key, static_cast<unsigned int>(key_length));
+            md5.finalize();
+            for (std::uint8_t i = 0; i < 16; ++i)
+            {
+                handle.value[i] = md5.digest[i];
+            }
+        }
+        else
+        {
+            for (std::uint8_t i = 0; i < 16; ++i)
+            {
+                handle.value[i] = serialized_key[i];
+            }
         }
     }
-    else
+    catch (eprosima::fastcdr::exception::Exception& /*exception*/)
     {
-        for (uint8_t i = 0; i < 16; ++i)
-        {
-            handle.value[i] = key_buffer[i];
-        }
+        return false;
+    }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
     }
     return true;
 }
@@ -632,40 +709,77 @@ bool KeyedLongStructPubSubType::compute_key(
         return false;
     }
 
-    // The key buffer is reused between calls, so clear it before serializing the key.
-    // Fast CDR skips alignment padding without writing it, and the non-MD5 path copies 16 bytes even when the
-    // serialized key is shorter. Without this, bytes from previously serialized keys would leak into the
-    // instance handle, and the same key could get different handles.
-    std::memset(key_buffer, 0, (std::max)(KeyedLongStruct_max_key_cdr_typesize, 16u));
-
-    // Object that manages the raw buffer.
-    eprosima::fastcdr::FastBuffer fastbuffer(reinterpret_cast<char*>(key_buffer),
-            KeyedLongStruct_max_key_cdr_typesize);
-
-    // Object that serializes the data.
-    eprosima::fastcdr::Cdr ser(
-        fastbuffer,
-        eprosima::fastcdr::Cdr::BIG_ENDIANNESS,
-        eprosima::fastcdr::CdrVersion::XCDRv2);
-    ser.set_encoding_flag(eprosima::fastcdr::EncodingAlgorithmFlag::PLAIN_CDR2);
-    eprosima::fastcdr::serialize_key(ser, *p_type);
-    if (force_md5 || KeyedLongStruct_max_key_cdr_typesize > 16)
+    try
     {
-        eprosima::fastdds::MD5 md5;
-        md5.init();
-        md5.update(key_buffer, static_cast<unsigned int>(ser.get_serialized_data_length()));
-        md5.finalize();
-        for (uint8_t i = 0; i < 16; ++i)
+        // The key buffer is reused between calls, so clear it before serializing the key.
+        // Fast CDR skips alignment padding without writing it, and the non-MD5 path copies 16 bytes even when the
+        // serialized key is shorter. Without this, bytes from previously serialized keys would leak into the
+        // instance handle, and the same key could get different handles.
+        std::size_t buffer_size = (std::max)(KeyedLongStruct_max_key_cdr_typesize, 16u);
+        std::memset(key_buffer, 0, buffer_size);
+
+        // A key with unbounded members can be longer than KeyedLongStruct_max_key_cdr_typesize, which counts
+        // an unbounded string as 255 characters and an unbounded sequence or map as empty (or with the elements set
+        // by -default-container-prealloc-size). Such a key is serialized again into a larger buffer, zero-filled for
+        // the same reason as above.
+        unsigned char* serialized_key = key_buffer;
+        std::vector<unsigned char> large_key_buffer;
+        std::size_t key_length = 0;
+        for (;;)
         {
-            handle.value[i] = md5.digest[i];
+            // Object that manages the raw buffer.
+            eprosima::fastcdr::FastBuffer fastbuffer(reinterpret_cast<char*>(serialized_key), buffer_size);
+
+            // Object that serializes the data.
+            eprosima::fastcdr::Cdr ser(
+                fastbuffer,
+                eprosima::fastcdr::Cdr::BIG_ENDIANNESS,
+                eprosima::fastcdr::CdrVersion::XCDRv2);
+            ser.set_encoding_flag(eprosima::fastcdr::EncodingAlgorithmFlag::PLAIN_CDR2);
+            try
+            {
+                eprosima::fastcdr::serialize_key(ser, *p_type);
+                key_length = ser.get_serialized_data_length();
+                break;
+            }
+            catch (const eprosima::fastcdr::exception::NotEnoughMemoryException& /*exception*/)
+            {
+                buffer_size = (std::max)(buffer_size * 2, static_cast<std::size_t>(64u));
+                large_key_buffer.assign(buffer_size, 0);
+                serialized_key = large_key_buffer.data();
+            }
+        }
+
+        // DDS-XTypes 1.3, 7.6.8: the key hash is the serialized key if its maximum size is at most 16 bytes, and its
+        // MD5 otherwise. A key with an unbounded sequence or map has no maximum size. A serialized key longer than 16
+        // bytes is never truncated, even if the maximum size says it fits.
+        constexpr bool key_is_unbounded {false};
+        if (force_md5 || key_is_unbounded || KeyedLongStruct_max_key_cdr_typesize > 16 || key_length > 16)
+        {
+            eprosima::fastdds::MD5 md5;
+            md5.init();
+            md5.update(serialized_key, static_cast<unsigned int>(key_length));
+            md5.finalize();
+            for (std::uint8_t i = 0; i < 16; ++i)
+            {
+                handle.value[i] = md5.digest[i];
+            }
+        }
+        else
+        {
+            for (std::uint8_t i = 0; i < 16; ++i)
+            {
+                handle.value[i] = serialized_key[i];
+            }
         }
     }
-    else
+    catch (eprosima::fastcdr::exception::Exception& /*exception*/)
     {
-        for (uint8_t i = 0; i < 16; ++i)
-        {
-            handle.value[i] = key_buffer[i];
-        }
+        return false;
+    }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
     }
     return true;
 }
@@ -850,40 +964,77 @@ bool KeyedULongStructPubSubType::compute_key(
         return false;
     }
 
-    // The key buffer is reused between calls, so clear it before serializing the key.
-    // Fast CDR skips alignment padding without writing it, and the non-MD5 path copies 16 bytes even when the
-    // serialized key is shorter. Without this, bytes from previously serialized keys would leak into the
-    // instance handle, and the same key could get different handles.
-    std::memset(key_buffer, 0, (std::max)(KeyedULongStruct_max_key_cdr_typesize, 16u));
-
-    // Object that manages the raw buffer.
-    eprosima::fastcdr::FastBuffer fastbuffer(reinterpret_cast<char*>(key_buffer),
-            KeyedULongStruct_max_key_cdr_typesize);
-
-    // Object that serializes the data.
-    eprosima::fastcdr::Cdr ser(
-        fastbuffer,
-        eprosima::fastcdr::Cdr::BIG_ENDIANNESS,
-        eprosima::fastcdr::CdrVersion::XCDRv2);
-    ser.set_encoding_flag(eprosima::fastcdr::EncodingAlgorithmFlag::PLAIN_CDR2);
-    eprosima::fastcdr::serialize_key(ser, *p_type);
-    if (force_md5 || KeyedULongStruct_max_key_cdr_typesize > 16)
+    try
     {
-        eprosima::fastdds::MD5 md5;
-        md5.init();
-        md5.update(key_buffer, static_cast<unsigned int>(ser.get_serialized_data_length()));
-        md5.finalize();
-        for (uint8_t i = 0; i < 16; ++i)
+        // The key buffer is reused between calls, so clear it before serializing the key.
+        // Fast CDR skips alignment padding without writing it, and the non-MD5 path copies 16 bytes even when the
+        // serialized key is shorter. Without this, bytes from previously serialized keys would leak into the
+        // instance handle, and the same key could get different handles.
+        std::size_t buffer_size = (std::max)(KeyedULongStruct_max_key_cdr_typesize, 16u);
+        std::memset(key_buffer, 0, buffer_size);
+
+        // A key with unbounded members can be longer than KeyedULongStruct_max_key_cdr_typesize, which counts
+        // an unbounded string as 255 characters and an unbounded sequence or map as empty (or with the elements set
+        // by -default-container-prealloc-size). Such a key is serialized again into a larger buffer, zero-filled for
+        // the same reason as above.
+        unsigned char* serialized_key = key_buffer;
+        std::vector<unsigned char> large_key_buffer;
+        std::size_t key_length = 0;
+        for (;;)
         {
-            handle.value[i] = md5.digest[i];
+            // Object that manages the raw buffer.
+            eprosima::fastcdr::FastBuffer fastbuffer(reinterpret_cast<char*>(serialized_key), buffer_size);
+
+            // Object that serializes the data.
+            eprosima::fastcdr::Cdr ser(
+                fastbuffer,
+                eprosima::fastcdr::Cdr::BIG_ENDIANNESS,
+                eprosima::fastcdr::CdrVersion::XCDRv2);
+            ser.set_encoding_flag(eprosima::fastcdr::EncodingAlgorithmFlag::PLAIN_CDR2);
+            try
+            {
+                eprosima::fastcdr::serialize_key(ser, *p_type);
+                key_length = ser.get_serialized_data_length();
+                break;
+            }
+            catch (const eprosima::fastcdr::exception::NotEnoughMemoryException& /*exception*/)
+            {
+                buffer_size = (std::max)(buffer_size * 2, static_cast<std::size_t>(64u));
+                large_key_buffer.assign(buffer_size, 0);
+                serialized_key = large_key_buffer.data();
+            }
+        }
+
+        // DDS-XTypes 1.3, 7.6.8: the key hash is the serialized key if its maximum size is at most 16 bytes, and its
+        // MD5 otherwise. A key with an unbounded sequence or map has no maximum size. A serialized key longer than 16
+        // bytes is never truncated, even if the maximum size says it fits.
+        constexpr bool key_is_unbounded {false};
+        if (force_md5 || key_is_unbounded || KeyedULongStruct_max_key_cdr_typesize > 16 || key_length > 16)
+        {
+            eprosima::fastdds::MD5 md5;
+            md5.init();
+            md5.update(serialized_key, static_cast<unsigned int>(key_length));
+            md5.finalize();
+            for (std::uint8_t i = 0; i < 16; ++i)
+            {
+                handle.value[i] = md5.digest[i];
+            }
+        }
+        else
+        {
+            for (std::uint8_t i = 0; i < 16; ++i)
+            {
+                handle.value[i] = serialized_key[i];
+            }
         }
     }
-    else
+    catch (eprosima::fastcdr::exception::Exception& /*exception*/)
     {
-        for (uint8_t i = 0; i < 16; ++i)
-        {
-            handle.value[i] = key_buffer[i];
-        }
+        return false;
+    }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
     }
     return true;
 }
@@ -1068,40 +1219,77 @@ bool KeyedLongLongStructPubSubType::compute_key(
         return false;
     }
 
-    // The key buffer is reused between calls, so clear it before serializing the key.
-    // Fast CDR skips alignment padding without writing it, and the non-MD5 path copies 16 bytes even when the
-    // serialized key is shorter. Without this, bytes from previously serialized keys would leak into the
-    // instance handle, and the same key could get different handles.
-    std::memset(key_buffer, 0, (std::max)(KeyedLongLongStruct_max_key_cdr_typesize, 16u));
-
-    // Object that manages the raw buffer.
-    eprosima::fastcdr::FastBuffer fastbuffer(reinterpret_cast<char*>(key_buffer),
-            KeyedLongLongStruct_max_key_cdr_typesize);
-
-    // Object that serializes the data.
-    eprosima::fastcdr::Cdr ser(
-        fastbuffer,
-        eprosima::fastcdr::Cdr::BIG_ENDIANNESS,
-        eprosima::fastcdr::CdrVersion::XCDRv2);
-    ser.set_encoding_flag(eprosima::fastcdr::EncodingAlgorithmFlag::PLAIN_CDR2);
-    eprosima::fastcdr::serialize_key(ser, *p_type);
-    if (force_md5 || KeyedLongLongStruct_max_key_cdr_typesize > 16)
+    try
     {
-        eprosima::fastdds::MD5 md5;
-        md5.init();
-        md5.update(key_buffer, static_cast<unsigned int>(ser.get_serialized_data_length()));
-        md5.finalize();
-        for (uint8_t i = 0; i < 16; ++i)
+        // The key buffer is reused between calls, so clear it before serializing the key.
+        // Fast CDR skips alignment padding without writing it, and the non-MD5 path copies 16 bytes even when the
+        // serialized key is shorter. Without this, bytes from previously serialized keys would leak into the
+        // instance handle, and the same key could get different handles.
+        std::size_t buffer_size = (std::max)(KeyedLongLongStruct_max_key_cdr_typesize, 16u);
+        std::memset(key_buffer, 0, buffer_size);
+
+        // A key with unbounded members can be longer than KeyedLongLongStruct_max_key_cdr_typesize, which counts
+        // an unbounded string as 255 characters and an unbounded sequence or map as empty (or with the elements set
+        // by -default-container-prealloc-size). Such a key is serialized again into a larger buffer, zero-filled for
+        // the same reason as above.
+        unsigned char* serialized_key = key_buffer;
+        std::vector<unsigned char> large_key_buffer;
+        std::size_t key_length = 0;
+        for (;;)
         {
-            handle.value[i] = md5.digest[i];
+            // Object that manages the raw buffer.
+            eprosima::fastcdr::FastBuffer fastbuffer(reinterpret_cast<char*>(serialized_key), buffer_size);
+
+            // Object that serializes the data.
+            eprosima::fastcdr::Cdr ser(
+                fastbuffer,
+                eprosima::fastcdr::Cdr::BIG_ENDIANNESS,
+                eprosima::fastcdr::CdrVersion::XCDRv2);
+            ser.set_encoding_flag(eprosima::fastcdr::EncodingAlgorithmFlag::PLAIN_CDR2);
+            try
+            {
+                eprosima::fastcdr::serialize_key(ser, *p_type);
+                key_length = ser.get_serialized_data_length();
+                break;
+            }
+            catch (const eprosima::fastcdr::exception::NotEnoughMemoryException& /*exception*/)
+            {
+                buffer_size = (std::max)(buffer_size * 2, static_cast<std::size_t>(64u));
+                large_key_buffer.assign(buffer_size, 0);
+                serialized_key = large_key_buffer.data();
+            }
+        }
+
+        // DDS-XTypes 1.3, 7.6.8: the key hash is the serialized key if its maximum size is at most 16 bytes, and its
+        // MD5 otherwise. A key with an unbounded sequence or map has no maximum size. A serialized key longer than 16
+        // bytes is never truncated, even if the maximum size says it fits.
+        constexpr bool key_is_unbounded {false};
+        if (force_md5 || key_is_unbounded || KeyedLongLongStruct_max_key_cdr_typesize > 16 || key_length > 16)
+        {
+            eprosima::fastdds::MD5 md5;
+            md5.init();
+            md5.update(serialized_key, static_cast<unsigned int>(key_length));
+            md5.finalize();
+            for (std::uint8_t i = 0; i < 16; ++i)
+            {
+                handle.value[i] = md5.digest[i];
+            }
+        }
+        else
+        {
+            for (std::uint8_t i = 0; i < 16; ++i)
+            {
+                handle.value[i] = serialized_key[i];
+            }
         }
     }
-    else
+    catch (eprosima::fastcdr::exception::Exception& /*exception*/)
     {
-        for (uint8_t i = 0; i < 16; ++i)
-        {
-            handle.value[i] = key_buffer[i];
-        }
+        return false;
+    }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
     }
     return true;
 }
@@ -1286,40 +1474,77 @@ bool KeyedULongLongStructPubSubType::compute_key(
         return false;
     }
 
-    // The key buffer is reused between calls, so clear it before serializing the key.
-    // Fast CDR skips alignment padding without writing it, and the non-MD5 path copies 16 bytes even when the
-    // serialized key is shorter. Without this, bytes from previously serialized keys would leak into the
-    // instance handle, and the same key could get different handles.
-    std::memset(key_buffer, 0, (std::max)(KeyedULongLongStruct_max_key_cdr_typesize, 16u));
-
-    // Object that manages the raw buffer.
-    eprosima::fastcdr::FastBuffer fastbuffer(reinterpret_cast<char*>(key_buffer),
-            KeyedULongLongStruct_max_key_cdr_typesize);
-
-    // Object that serializes the data.
-    eprosima::fastcdr::Cdr ser(
-        fastbuffer,
-        eprosima::fastcdr::Cdr::BIG_ENDIANNESS,
-        eprosima::fastcdr::CdrVersion::XCDRv2);
-    ser.set_encoding_flag(eprosima::fastcdr::EncodingAlgorithmFlag::PLAIN_CDR2);
-    eprosima::fastcdr::serialize_key(ser, *p_type);
-    if (force_md5 || KeyedULongLongStruct_max_key_cdr_typesize > 16)
+    try
     {
-        eprosima::fastdds::MD5 md5;
-        md5.init();
-        md5.update(key_buffer, static_cast<unsigned int>(ser.get_serialized_data_length()));
-        md5.finalize();
-        for (uint8_t i = 0; i < 16; ++i)
+        // The key buffer is reused between calls, so clear it before serializing the key.
+        // Fast CDR skips alignment padding without writing it, and the non-MD5 path copies 16 bytes even when the
+        // serialized key is shorter. Without this, bytes from previously serialized keys would leak into the
+        // instance handle, and the same key could get different handles.
+        std::size_t buffer_size = (std::max)(KeyedULongLongStruct_max_key_cdr_typesize, 16u);
+        std::memset(key_buffer, 0, buffer_size);
+
+        // A key with unbounded members can be longer than KeyedULongLongStruct_max_key_cdr_typesize, which counts
+        // an unbounded string as 255 characters and an unbounded sequence or map as empty (or with the elements set
+        // by -default-container-prealloc-size). Such a key is serialized again into a larger buffer, zero-filled for
+        // the same reason as above.
+        unsigned char* serialized_key = key_buffer;
+        std::vector<unsigned char> large_key_buffer;
+        std::size_t key_length = 0;
+        for (;;)
         {
-            handle.value[i] = md5.digest[i];
+            // Object that manages the raw buffer.
+            eprosima::fastcdr::FastBuffer fastbuffer(reinterpret_cast<char*>(serialized_key), buffer_size);
+
+            // Object that serializes the data.
+            eprosima::fastcdr::Cdr ser(
+                fastbuffer,
+                eprosima::fastcdr::Cdr::BIG_ENDIANNESS,
+                eprosima::fastcdr::CdrVersion::XCDRv2);
+            ser.set_encoding_flag(eprosima::fastcdr::EncodingAlgorithmFlag::PLAIN_CDR2);
+            try
+            {
+                eprosima::fastcdr::serialize_key(ser, *p_type);
+                key_length = ser.get_serialized_data_length();
+                break;
+            }
+            catch (const eprosima::fastcdr::exception::NotEnoughMemoryException& /*exception*/)
+            {
+                buffer_size = (std::max)(buffer_size * 2, static_cast<std::size_t>(64u));
+                large_key_buffer.assign(buffer_size, 0);
+                serialized_key = large_key_buffer.data();
+            }
+        }
+
+        // DDS-XTypes 1.3, 7.6.8: the key hash is the serialized key if its maximum size is at most 16 bytes, and its
+        // MD5 otherwise. A key with an unbounded sequence or map has no maximum size. A serialized key longer than 16
+        // bytes is never truncated, even if the maximum size says it fits.
+        constexpr bool key_is_unbounded {false};
+        if (force_md5 || key_is_unbounded || KeyedULongLongStruct_max_key_cdr_typesize > 16 || key_length > 16)
+        {
+            eprosima::fastdds::MD5 md5;
+            md5.init();
+            md5.update(serialized_key, static_cast<unsigned int>(key_length));
+            md5.finalize();
+            for (std::uint8_t i = 0; i < 16; ++i)
+            {
+                handle.value[i] = md5.digest[i];
+            }
+        }
+        else
+        {
+            for (std::uint8_t i = 0; i < 16; ++i)
+            {
+                handle.value[i] = serialized_key[i];
+            }
         }
     }
-    else
+    catch (eprosima::fastcdr::exception::Exception& /*exception*/)
     {
-        for (uint8_t i = 0; i < 16; ++i)
-        {
-            handle.value[i] = key_buffer[i];
-        }
+        return false;
+    }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
     }
     return true;
 }
@@ -1504,40 +1729,77 @@ bool KeyedFloatStructPubSubType::compute_key(
         return false;
     }
 
-    // The key buffer is reused between calls, so clear it before serializing the key.
-    // Fast CDR skips alignment padding without writing it, and the non-MD5 path copies 16 bytes even when the
-    // serialized key is shorter. Without this, bytes from previously serialized keys would leak into the
-    // instance handle, and the same key could get different handles.
-    std::memset(key_buffer, 0, (std::max)(KeyedFloatStruct_max_key_cdr_typesize, 16u));
-
-    // Object that manages the raw buffer.
-    eprosima::fastcdr::FastBuffer fastbuffer(reinterpret_cast<char*>(key_buffer),
-            KeyedFloatStruct_max_key_cdr_typesize);
-
-    // Object that serializes the data.
-    eprosima::fastcdr::Cdr ser(
-        fastbuffer,
-        eprosima::fastcdr::Cdr::BIG_ENDIANNESS,
-        eprosima::fastcdr::CdrVersion::XCDRv2);
-    ser.set_encoding_flag(eprosima::fastcdr::EncodingAlgorithmFlag::PLAIN_CDR2);
-    eprosima::fastcdr::serialize_key(ser, *p_type);
-    if (force_md5 || KeyedFloatStruct_max_key_cdr_typesize > 16)
+    try
     {
-        eprosima::fastdds::MD5 md5;
-        md5.init();
-        md5.update(key_buffer, static_cast<unsigned int>(ser.get_serialized_data_length()));
-        md5.finalize();
-        for (uint8_t i = 0; i < 16; ++i)
+        // The key buffer is reused between calls, so clear it before serializing the key.
+        // Fast CDR skips alignment padding without writing it, and the non-MD5 path copies 16 bytes even when the
+        // serialized key is shorter. Without this, bytes from previously serialized keys would leak into the
+        // instance handle, and the same key could get different handles.
+        std::size_t buffer_size = (std::max)(KeyedFloatStruct_max_key_cdr_typesize, 16u);
+        std::memset(key_buffer, 0, buffer_size);
+
+        // A key with unbounded members can be longer than KeyedFloatStruct_max_key_cdr_typesize, which counts
+        // an unbounded string as 255 characters and an unbounded sequence or map as empty (or with the elements set
+        // by -default-container-prealloc-size). Such a key is serialized again into a larger buffer, zero-filled for
+        // the same reason as above.
+        unsigned char* serialized_key = key_buffer;
+        std::vector<unsigned char> large_key_buffer;
+        std::size_t key_length = 0;
+        for (;;)
         {
-            handle.value[i] = md5.digest[i];
+            // Object that manages the raw buffer.
+            eprosima::fastcdr::FastBuffer fastbuffer(reinterpret_cast<char*>(serialized_key), buffer_size);
+
+            // Object that serializes the data.
+            eprosima::fastcdr::Cdr ser(
+                fastbuffer,
+                eprosima::fastcdr::Cdr::BIG_ENDIANNESS,
+                eprosima::fastcdr::CdrVersion::XCDRv2);
+            ser.set_encoding_flag(eprosima::fastcdr::EncodingAlgorithmFlag::PLAIN_CDR2);
+            try
+            {
+                eprosima::fastcdr::serialize_key(ser, *p_type);
+                key_length = ser.get_serialized_data_length();
+                break;
+            }
+            catch (const eprosima::fastcdr::exception::NotEnoughMemoryException& /*exception*/)
+            {
+                buffer_size = (std::max)(buffer_size * 2, static_cast<std::size_t>(64u));
+                large_key_buffer.assign(buffer_size, 0);
+                serialized_key = large_key_buffer.data();
+            }
+        }
+
+        // DDS-XTypes 1.3, 7.6.8: the key hash is the serialized key if its maximum size is at most 16 bytes, and its
+        // MD5 otherwise. A key with an unbounded sequence or map has no maximum size. A serialized key longer than 16
+        // bytes is never truncated, even if the maximum size says it fits.
+        constexpr bool key_is_unbounded {false};
+        if (force_md5 || key_is_unbounded || KeyedFloatStruct_max_key_cdr_typesize > 16 || key_length > 16)
+        {
+            eprosima::fastdds::MD5 md5;
+            md5.init();
+            md5.update(serialized_key, static_cast<unsigned int>(key_length));
+            md5.finalize();
+            for (std::uint8_t i = 0; i < 16; ++i)
+            {
+                handle.value[i] = md5.digest[i];
+            }
+        }
+        else
+        {
+            for (std::uint8_t i = 0; i < 16; ++i)
+            {
+                handle.value[i] = serialized_key[i];
+            }
         }
     }
-    else
+    catch (eprosima::fastcdr::exception::Exception& /*exception*/)
     {
-        for (uint8_t i = 0; i < 16; ++i)
-        {
-            handle.value[i] = key_buffer[i];
-        }
+        return false;
+    }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
     }
     return true;
 }
@@ -1722,40 +1984,77 @@ bool KeyedDoubleStructPubSubType::compute_key(
         return false;
     }
 
-    // The key buffer is reused between calls, so clear it before serializing the key.
-    // Fast CDR skips alignment padding without writing it, and the non-MD5 path copies 16 bytes even when the
-    // serialized key is shorter. Without this, bytes from previously serialized keys would leak into the
-    // instance handle, and the same key could get different handles.
-    std::memset(key_buffer, 0, (std::max)(KeyedDoubleStruct_max_key_cdr_typesize, 16u));
-
-    // Object that manages the raw buffer.
-    eprosima::fastcdr::FastBuffer fastbuffer(reinterpret_cast<char*>(key_buffer),
-            KeyedDoubleStruct_max_key_cdr_typesize);
-
-    // Object that serializes the data.
-    eprosima::fastcdr::Cdr ser(
-        fastbuffer,
-        eprosima::fastcdr::Cdr::BIG_ENDIANNESS,
-        eprosima::fastcdr::CdrVersion::XCDRv2);
-    ser.set_encoding_flag(eprosima::fastcdr::EncodingAlgorithmFlag::PLAIN_CDR2);
-    eprosima::fastcdr::serialize_key(ser, *p_type);
-    if (force_md5 || KeyedDoubleStruct_max_key_cdr_typesize > 16)
+    try
     {
-        eprosima::fastdds::MD5 md5;
-        md5.init();
-        md5.update(key_buffer, static_cast<unsigned int>(ser.get_serialized_data_length()));
-        md5.finalize();
-        for (uint8_t i = 0; i < 16; ++i)
+        // The key buffer is reused between calls, so clear it before serializing the key.
+        // Fast CDR skips alignment padding without writing it, and the non-MD5 path copies 16 bytes even when the
+        // serialized key is shorter. Without this, bytes from previously serialized keys would leak into the
+        // instance handle, and the same key could get different handles.
+        std::size_t buffer_size = (std::max)(KeyedDoubleStruct_max_key_cdr_typesize, 16u);
+        std::memset(key_buffer, 0, buffer_size);
+
+        // A key with unbounded members can be longer than KeyedDoubleStruct_max_key_cdr_typesize, which counts
+        // an unbounded string as 255 characters and an unbounded sequence or map as empty (or with the elements set
+        // by -default-container-prealloc-size). Such a key is serialized again into a larger buffer, zero-filled for
+        // the same reason as above.
+        unsigned char* serialized_key = key_buffer;
+        std::vector<unsigned char> large_key_buffer;
+        std::size_t key_length = 0;
+        for (;;)
         {
-            handle.value[i] = md5.digest[i];
+            // Object that manages the raw buffer.
+            eprosima::fastcdr::FastBuffer fastbuffer(reinterpret_cast<char*>(serialized_key), buffer_size);
+
+            // Object that serializes the data.
+            eprosima::fastcdr::Cdr ser(
+                fastbuffer,
+                eprosima::fastcdr::Cdr::BIG_ENDIANNESS,
+                eprosima::fastcdr::CdrVersion::XCDRv2);
+            ser.set_encoding_flag(eprosima::fastcdr::EncodingAlgorithmFlag::PLAIN_CDR2);
+            try
+            {
+                eprosima::fastcdr::serialize_key(ser, *p_type);
+                key_length = ser.get_serialized_data_length();
+                break;
+            }
+            catch (const eprosima::fastcdr::exception::NotEnoughMemoryException& /*exception*/)
+            {
+                buffer_size = (std::max)(buffer_size * 2, static_cast<std::size_t>(64u));
+                large_key_buffer.assign(buffer_size, 0);
+                serialized_key = large_key_buffer.data();
+            }
+        }
+
+        // DDS-XTypes 1.3, 7.6.8: the key hash is the serialized key if its maximum size is at most 16 bytes, and its
+        // MD5 otherwise. A key with an unbounded sequence or map has no maximum size. A serialized key longer than 16
+        // bytes is never truncated, even if the maximum size says it fits.
+        constexpr bool key_is_unbounded {false};
+        if (force_md5 || key_is_unbounded || KeyedDoubleStruct_max_key_cdr_typesize > 16 || key_length > 16)
+        {
+            eprosima::fastdds::MD5 md5;
+            md5.init();
+            md5.update(serialized_key, static_cast<unsigned int>(key_length));
+            md5.finalize();
+            for (std::uint8_t i = 0; i < 16; ++i)
+            {
+                handle.value[i] = md5.digest[i];
+            }
+        }
+        else
+        {
+            for (std::uint8_t i = 0; i < 16; ++i)
+            {
+                handle.value[i] = serialized_key[i];
+            }
         }
     }
-    else
+    catch (eprosima::fastcdr::exception::Exception& /*exception*/)
     {
-        for (uint8_t i = 0; i < 16; ++i)
-        {
-            handle.value[i] = key_buffer[i];
-        }
+        return false;
+    }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
     }
     return true;
 }
@@ -1940,40 +2239,77 @@ bool KeyedLongDoubleStructPubSubType::compute_key(
         return false;
     }
 
-    // The key buffer is reused between calls, so clear it before serializing the key.
-    // Fast CDR skips alignment padding without writing it, and the non-MD5 path copies 16 bytes even when the
-    // serialized key is shorter. Without this, bytes from previously serialized keys would leak into the
-    // instance handle, and the same key could get different handles.
-    std::memset(key_buffer, 0, (std::max)(KeyedLongDoubleStruct_max_key_cdr_typesize, 16u));
-
-    // Object that manages the raw buffer.
-    eprosima::fastcdr::FastBuffer fastbuffer(reinterpret_cast<char*>(key_buffer),
-            KeyedLongDoubleStruct_max_key_cdr_typesize);
-
-    // Object that serializes the data.
-    eprosima::fastcdr::Cdr ser(
-        fastbuffer,
-        eprosima::fastcdr::Cdr::BIG_ENDIANNESS,
-        eprosima::fastcdr::CdrVersion::XCDRv2);
-    ser.set_encoding_flag(eprosima::fastcdr::EncodingAlgorithmFlag::PLAIN_CDR2);
-    eprosima::fastcdr::serialize_key(ser, *p_type);
-    if (force_md5 || KeyedLongDoubleStruct_max_key_cdr_typesize > 16)
+    try
     {
-        eprosima::fastdds::MD5 md5;
-        md5.init();
-        md5.update(key_buffer, static_cast<unsigned int>(ser.get_serialized_data_length()));
-        md5.finalize();
-        for (uint8_t i = 0; i < 16; ++i)
+        // The key buffer is reused between calls, so clear it before serializing the key.
+        // Fast CDR skips alignment padding without writing it, and the non-MD5 path copies 16 bytes even when the
+        // serialized key is shorter. Without this, bytes from previously serialized keys would leak into the
+        // instance handle, and the same key could get different handles.
+        std::size_t buffer_size = (std::max)(KeyedLongDoubleStruct_max_key_cdr_typesize, 16u);
+        std::memset(key_buffer, 0, buffer_size);
+
+        // A key with unbounded members can be longer than KeyedLongDoubleStruct_max_key_cdr_typesize, which counts
+        // an unbounded string as 255 characters and an unbounded sequence or map as empty (or with the elements set
+        // by -default-container-prealloc-size). Such a key is serialized again into a larger buffer, zero-filled for
+        // the same reason as above.
+        unsigned char* serialized_key = key_buffer;
+        std::vector<unsigned char> large_key_buffer;
+        std::size_t key_length = 0;
+        for (;;)
         {
-            handle.value[i] = md5.digest[i];
+            // Object that manages the raw buffer.
+            eprosima::fastcdr::FastBuffer fastbuffer(reinterpret_cast<char*>(serialized_key), buffer_size);
+
+            // Object that serializes the data.
+            eprosima::fastcdr::Cdr ser(
+                fastbuffer,
+                eprosima::fastcdr::Cdr::BIG_ENDIANNESS,
+                eprosima::fastcdr::CdrVersion::XCDRv2);
+            ser.set_encoding_flag(eprosima::fastcdr::EncodingAlgorithmFlag::PLAIN_CDR2);
+            try
+            {
+                eprosima::fastcdr::serialize_key(ser, *p_type);
+                key_length = ser.get_serialized_data_length();
+                break;
+            }
+            catch (const eprosima::fastcdr::exception::NotEnoughMemoryException& /*exception*/)
+            {
+                buffer_size = (std::max)(buffer_size * 2, static_cast<std::size_t>(64u));
+                large_key_buffer.assign(buffer_size, 0);
+                serialized_key = large_key_buffer.data();
+            }
+        }
+
+        // DDS-XTypes 1.3, 7.6.8: the key hash is the serialized key if its maximum size is at most 16 bytes, and its
+        // MD5 otherwise. A key with an unbounded sequence or map has no maximum size. A serialized key longer than 16
+        // bytes is never truncated, even if the maximum size says it fits.
+        constexpr bool key_is_unbounded {false};
+        if (force_md5 || key_is_unbounded || KeyedLongDoubleStruct_max_key_cdr_typesize > 16 || key_length > 16)
+        {
+            eprosima::fastdds::MD5 md5;
+            md5.init();
+            md5.update(serialized_key, static_cast<unsigned int>(key_length));
+            md5.finalize();
+            for (std::uint8_t i = 0; i < 16; ++i)
+            {
+                handle.value[i] = md5.digest[i];
+            }
+        }
+        else
+        {
+            for (std::uint8_t i = 0; i < 16; ++i)
+            {
+                handle.value[i] = serialized_key[i];
+            }
         }
     }
-    else
+    catch (eprosima::fastcdr::exception::Exception& /*exception*/)
     {
-        for (uint8_t i = 0; i < 16; ++i)
-        {
-            handle.value[i] = key_buffer[i];
-        }
+        return false;
+    }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
     }
     return true;
 }
@@ -2158,40 +2494,77 @@ bool KeyedBooleanStructPubSubType::compute_key(
         return false;
     }
 
-    // The key buffer is reused between calls, so clear it before serializing the key.
-    // Fast CDR skips alignment padding without writing it, and the non-MD5 path copies 16 bytes even when the
-    // serialized key is shorter. Without this, bytes from previously serialized keys would leak into the
-    // instance handle, and the same key could get different handles.
-    std::memset(key_buffer, 0, (std::max)(KeyedBooleanStruct_max_key_cdr_typesize, 16u));
-
-    // Object that manages the raw buffer.
-    eprosima::fastcdr::FastBuffer fastbuffer(reinterpret_cast<char*>(key_buffer),
-            KeyedBooleanStruct_max_key_cdr_typesize);
-
-    // Object that serializes the data.
-    eprosima::fastcdr::Cdr ser(
-        fastbuffer,
-        eprosima::fastcdr::Cdr::BIG_ENDIANNESS,
-        eprosima::fastcdr::CdrVersion::XCDRv2);
-    ser.set_encoding_flag(eprosima::fastcdr::EncodingAlgorithmFlag::PLAIN_CDR2);
-    eprosima::fastcdr::serialize_key(ser, *p_type);
-    if (force_md5 || KeyedBooleanStruct_max_key_cdr_typesize > 16)
+    try
     {
-        eprosima::fastdds::MD5 md5;
-        md5.init();
-        md5.update(key_buffer, static_cast<unsigned int>(ser.get_serialized_data_length()));
-        md5.finalize();
-        for (uint8_t i = 0; i < 16; ++i)
+        // The key buffer is reused between calls, so clear it before serializing the key.
+        // Fast CDR skips alignment padding without writing it, and the non-MD5 path copies 16 bytes even when the
+        // serialized key is shorter. Without this, bytes from previously serialized keys would leak into the
+        // instance handle, and the same key could get different handles.
+        std::size_t buffer_size = (std::max)(KeyedBooleanStruct_max_key_cdr_typesize, 16u);
+        std::memset(key_buffer, 0, buffer_size);
+
+        // A key with unbounded members can be longer than KeyedBooleanStruct_max_key_cdr_typesize, which counts
+        // an unbounded string as 255 characters and an unbounded sequence or map as empty (or with the elements set
+        // by -default-container-prealloc-size). Such a key is serialized again into a larger buffer, zero-filled for
+        // the same reason as above.
+        unsigned char* serialized_key = key_buffer;
+        std::vector<unsigned char> large_key_buffer;
+        std::size_t key_length = 0;
+        for (;;)
         {
-            handle.value[i] = md5.digest[i];
+            // Object that manages the raw buffer.
+            eprosima::fastcdr::FastBuffer fastbuffer(reinterpret_cast<char*>(serialized_key), buffer_size);
+
+            // Object that serializes the data.
+            eprosima::fastcdr::Cdr ser(
+                fastbuffer,
+                eprosima::fastcdr::Cdr::BIG_ENDIANNESS,
+                eprosima::fastcdr::CdrVersion::XCDRv2);
+            ser.set_encoding_flag(eprosima::fastcdr::EncodingAlgorithmFlag::PLAIN_CDR2);
+            try
+            {
+                eprosima::fastcdr::serialize_key(ser, *p_type);
+                key_length = ser.get_serialized_data_length();
+                break;
+            }
+            catch (const eprosima::fastcdr::exception::NotEnoughMemoryException& /*exception*/)
+            {
+                buffer_size = (std::max)(buffer_size * 2, static_cast<std::size_t>(64u));
+                large_key_buffer.assign(buffer_size, 0);
+                serialized_key = large_key_buffer.data();
+            }
+        }
+
+        // DDS-XTypes 1.3, 7.6.8: the key hash is the serialized key if its maximum size is at most 16 bytes, and its
+        // MD5 otherwise. A key with an unbounded sequence or map has no maximum size. A serialized key longer than 16
+        // bytes is never truncated, even if the maximum size says it fits.
+        constexpr bool key_is_unbounded {false};
+        if (force_md5 || key_is_unbounded || KeyedBooleanStruct_max_key_cdr_typesize > 16 || key_length > 16)
+        {
+            eprosima::fastdds::MD5 md5;
+            md5.init();
+            md5.update(serialized_key, static_cast<unsigned int>(key_length));
+            md5.finalize();
+            for (std::uint8_t i = 0; i < 16; ++i)
+            {
+                handle.value[i] = md5.digest[i];
+            }
+        }
+        else
+        {
+            for (std::uint8_t i = 0; i < 16; ++i)
+            {
+                handle.value[i] = serialized_key[i];
+            }
         }
     }
-    else
+    catch (eprosima::fastcdr::exception::Exception& /*exception*/)
     {
-        for (uint8_t i = 0; i < 16; ++i)
-        {
-            handle.value[i] = key_buffer[i];
-        }
+        return false;
+    }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
     }
     return true;
 }
@@ -2376,40 +2749,77 @@ bool KeyedOctetStructPubSubType::compute_key(
         return false;
     }
 
-    // The key buffer is reused between calls, so clear it before serializing the key.
-    // Fast CDR skips alignment padding without writing it, and the non-MD5 path copies 16 bytes even when the
-    // serialized key is shorter. Without this, bytes from previously serialized keys would leak into the
-    // instance handle, and the same key could get different handles.
-    std::memset(key_buffer, 0, (std::max)(KeyedOctetStruct_max_key_cdr_typesize, 16u));
-
-    // Object that manages the raw buffer.
-    eprosima::fastcdr::FastBuffer fastbuffer(reinterpret_cast<char*>(key_buffer),
-            KeyedOctetStruct_max_key_cdr_typesize);
-
-    // Object that serializes the data.
-    eprosima::fastcdr::Cdr ser(
-        fastbuffer,
-        eprosima::fastcdr::Cdr::BIG_ENDIANNESS,
-        eprosima::fastcdr::CdrVersion::XCDRv2);
-    ser.set_encoding_flag(eprosima::fastcdr::EncodingAlgorithmFlag::PLAIN_CDR2);
-    eprosima::fastcdr::serialize_key(ser, *p_type);
-    if (force_md5 || KeyedOctetStruct_max_key_cdr_typesize > 16)
+    try
     {
-        eprosima::fastdds::MD5 md5;
-        md5.init();
-        md5.update(key_buffer, static_cast<unsigned int>(ser.get_serialized_data_length()));
-        md5.finalize();
-        for (uint8_t i = 0; i < 16; ++i)
+        // The key buffer is reused between calls, so clear it before serializing the key.
+        // Fast CDR skips alignment padding without writing it, and the non-MD5 path copies 16 bytes even when the
+        // serialized key is shorter. Without this, bytes from previously serialized keys would leak into the
+        // instance handle, and the same key could get different handles.
+        std::size_t buffer_size = (std::max)(KeyedOctetStruct_max_key_cdr_typesize, 16u);
+        std::memset(key_buffer, 0, buffer_size);
+
+        // A key with unbounded members can be longer than KeyedOctetStruct_max_key_cdr_typesize, which counts
+        // an unbounded string as 255 characters and an unbounded sequence or map as empty (or with the elements set
+        // by -default-container-prealloc-size). Such a key is serialized again into a larger buffer, zero-filled for
+        // the same reason as above.
+        unsigned char* serialized_key = key_buffer;
+        std::vector<unsigned char> large_key_buffer;
+        std::size_t key_length = 0;
+        for (;;)
         {
-            handle.value[i] = md5.digest[i];
+            // Object that manages the raw buffer.
+            eprosima::fastcdr::FastBuffer fastbuffer(reinterpret_cast<char*>(serialized_key), buffer_size);
+
+            // Object that serializes the data.
+            eprosima::fastcdr::Cdr ser(
+                fastbuffer,
+                eprosima::fastcdr::Cdr::BIG_ENDIANNESS,
+                eprosima::fastcdr::CdrVersion::XCDRv2);
+            ser.set_encoding_flag(eprosima::fastcdr::EncodingAlgorithmFlag::PLAIN_CDR2);
+            try
+            {
+                eprosima::fastcdr::serialize_key(ser, *p_type);
+                key_length = ser.get_serialized_data_length();
+                break;
+            }
+            catch (const eprosima::fastcdr::exception::NotEnoughMemoryException& /*exception*/)
+            {
+                buffer_size = (std::max)(buffer_size * 2, static_cast<std::size_t>(64u));
+                large_key_buffer.assign(buffer_size, 0);
+                serialized_key = large_key_buffer.data();
+            }
+        }
+
+        // DDS-XTypes 1.3, 7.6.8: the key hash is the serialized key if its maximum size is at most 16 bytes, and its
+        // MD5 otherwise. A key with an unbounded sequence or map has no maximum size. A serialized key longer than 16
+        // bytes is never truncated, even if the maximum size says it fits.
+        constexpr bool key_is_unbounded {false};
+        if (force_md5 || key_is_unbounded || KeyedOctetStruct_max_key_cdr_typesize > 16 || key_length > 16)
+        {
+            eprosima::fastdds::MD5 md5;
+            md5.init();
+            md5.update(serialized_key, static_cast<unsigned int>(key_length));
+            md5.finalize();
+            for (std::uint8_t i = 0; i < 16; ++i)
+            {
+                handle.value[i] = md5.digest[i];
+            }
+        }
+        else
+        {
+            for (std::uint8_t i = 0; i < 16; ++i)
+            {
+                handle.value[i] = serialized_key[i];
+            }
         }
     }
-    else
+    catch (eprosima::fastcdr::exception::Exception& /*exception*/)
     {
-        for (uint8_t i = 0; i < 16; ++i)
-        {
-            handle.value[i] = key_buffer[i];
-        }
+        return false;
+    }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
     }
     return true;
 }
@@ -2594,40 +3004,77 @@ bool KeyedCharStructPubSubType::compute_key(
         return false;
     }
 
-    // The key buffer is reused between calls, so clear it before serializing the key.
-    // Fast CDR skips alignment padding without writing it, and the non-MD5 path copies 16 bytes even when the
-    // serialized key is shorter. Without this, bytes from previously serialized keys would leak into the
-    // instance handle, and the same key could get different handles.
-    std::memset(key_buffer, 0, (std::max)(KeyedCharStruct_max_key_cdr_typesize, 16u));
-
-    // Object that manages the raw buffer.
-    eprosima::fastcdr::FastBuffer fastbuffer(reinterpret_cast<char*>(key_buffer),
-            KeyedCharStruct_max_key_cdr_typesize);
-
-    // Object that serializes the data.
-    eprosima::fastcdr::Cdr ser(
-        fastbuffer,
-        eprosima::fastcdr::Cdr::BIG_ENDIANNESS,
-        eprosima::fastcdr::CdrVersion::XCDRv2);
-    ser.set_encoding_flag(eprosima::fastcdr::EncodingAlgorithmFlag::PLAIN_CDR2);
-    eprosima::fastcdr::serialize_key(ser, *p_type);
-    if (force_md5 || KeyedCharStruct_max_key_cdr_typesize > 16)
+    try
     {
-        eprosima::fastdds::MD5 md5;
-        md5.init();
-        md5.update(key_buffer, static_cast<unsigned int>(ser.get_serialized_data_length()));
-        md5.finalize();
-        for (uint8_t i = 0; i < 16; ++i)
+        // The key buffer is reused between calls, so clear it before serializing the key.
+        // Fast CDR skips alignment padding without writing it, and the non-MD5 path copies 16 bytes even when the
+        // serialized key is shorter. Without this, bytes from previously serialized keys would leak into the
+        // instance handle, and the same key could get different handles.
+        std::size_t buffer_size = (std::max)(KeyedCharStruct_max_key_cdr_typesize, 16u);
+        std::memset(key_buffer, 0, buffer_size);
+
+        // A key with unbounded members can be longer than KeyedCharStruct_max_key_cdr_typesize, which counts
+        // an unbounded string as 255 characters and an unbounded sequence or map as empty (or with the elements set
+        // by -default-container-prealloc-size). Such a key is serialized again into a larger buffer, zero-filled for
+        // the same reason as above.
+        unsigned char* serialized_key = key_buffer;
+        std::vector<unsigned char> large_key_buffer;
+        std::size_t key_length = 0;
+        for (;;)
         {
-            handle.value[i] = md5.digest[i];
+            // Object that manages the raw buffer.
+            eprosima::fastcdr::FastBuffer fastbuffer(reinterpret_cast<char*>(serialized_key), buffer_size);
+
+            // Object that serializes the data.
+            eprosima::fastcdr::Cdr ser(
+                fastbuffer,
+                eprosima::fastcdr::Cdr::BIG_ENDIANNESS,
+                eprosima::fastcdr::CdrVersion::XCDRv2);
+            ser.set_encoding_flag(eprosima::fastcdr::EncodingAlgorithmFlag::PLAIN_CDR2);
+            try
+            {
+                eprosima::fastcdr::serialize_key(ser, *p_type);
+                key_length = ser.get_serialized_data_length();
+                break;
+            }
+            catch (const eprosima::fastcdr::exception::NotEnoughMemoryException& /*exception*/)
+            {
+                buffer_size = (std::max)(buffer_size * 2, static_cast<std::size_t>(64u));
+                large_key_buffer.assign(buffer_size, 0);
+                serialized_key = large_key_buffer.data();
+            }
+        }
+
+        // DDS-XTypes 1.3, 7.6.8: the key hash is the serialized key if its maximum size is at most 16 bytes, and its
+        // MD5 otherwise. A key with an unbounded sequence or map has no maximum size. A serialized key longer than 16
+        // bytes is never truncated, even if the maximum size says it fits.
+        constexpr bool key_is_unbounded {false};
+        if (force_md5 || key_is_unbounded || KeyedCharStruct_max_key_cdr_typesize > 16 || key_length > 16)
+        {
+            eprosima::fastdds::MD5 md5;
+            md5.init();
+            md5.update(serialized_key, static_cast<unsigned int>(key_length));
+            md5.finalize();
+            for (std::uint8_t i = 0; i < 16; ++i)
+            {
+                handle.value[i] = md5.digest[i];
+            }
+        }
+        else
+        {
+            for (std::uint8_t i = 0; i < 16; ++i)
+            {
+                handle.value[i] = serialized_key[i];
+            }
         }
     }
-    else
+    catch (eprosima::fastcdr::exception::Exception& /*exception*/)
     {
-        for (uint8_t i = 0; i < 16; ++i)
-        {
-            handle.value[i] = key_buffer[i];
-        }
+        return false;
+    }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
     }
     return true;
 }
@@ -2812,40 +3259,77 @@ bool KeyedWCharStructPubSubType::compute_key(
         return false;
     }
 
-    // The key buffer is reused between calls, so clear it before serializing the key.
-    // Fast CDR skips alignment padding without writing it, and the non-MD5 path copies 16 bytes even when the
-    // serialized key is shorter. Without this, bytes from previously serialized keys would leak into the
-    // instance handle, and the same key could get different handles.
-    std::memset(key_buffer, 0, (std::max)(KeyedWCharStruct_max_key_cdr_typesize, 16u));
-
-    // Object that manages the raw buffer.
-    eprosima::fastcdr::FastBuffer fastbuffer(reinterpret_cast<char*>(key_buffer),
-            KeyedWCharStruct_max_key_cdr_typesize);
-
-    // Object that serializes the data.
-    eprosima::fastcdr::Cdr ser(
-        fastbuffer,
-        eprosima::fastcdr::Cdr::BIG_ENDIANNESS,
-        eprosima::fastcdr::CdrVersion::XCDRv2);
-    ser.set_encoding_flag(eprosima::fastcdr::EncodingAlgorithmFlag::PLAIN_CDR2);
-    eprosima::fastcdr::serialize_key(ser, *p_type);
-    if (force_md5 || KeyedWCharStruct_max_key_cdr_typesize > 16)
+    try
     {
-        eprosima::fastdds::MD5 md5;
-        md5.init();
-        md5.update(key_buffer, static_cast<unsigned int>(ser.get_serialized_data_length()));
-        md5.finalize();
-        for (uint8_t i = 0; i < 16; ++i)
+        // The key buffer is reused between calls, so clear it before serializing the key.
+        // Fast CDR skips alignment padding without writing it, and the non-MD5 path copies 16 bytes even when the
+        // serialized key is shorter. Without this, bytes from previously serialized keys would leak into the
+        // instance handle, and the same key could get different handles.
+        std::size_t buffer_size = (std::max)(KeyedWCharStruct_max_key_cdr_typesize, 16u);
+        std::memset(key_buffer, 0, buffer_size);
+
+        // A key with unbounded members can be longer than KeyedWCharStruct_max_key_cdr_typesize, which counts
+        // an unbounded string as 255 characters and an unbounded sequence or map as empty (or with the elements set
+        // by -default-container-prealloc-size). Such a key is serialized again into a larger buffer, zero-filled for
+        // the same reason as above.
+        unsigned char* serialized_key = key_buffer;
+        std::vector<unsigned char> large_key_buffer;
+        std::size_t key_length = 0;
+        for (;;)
         {
-            handle.value[i] = md5.digest[i];
+            // Object that manages the raw buffer.
+            eprosima::fastcdr::FastBuffer fastbuffer(reinterpret_cast<char*>(serialized_key), buffer_size);
+
+            // Object that serializes the data.
+            eprosima::fastcdr::Cdr ser(
+                fastbuffer,
+                eprosima::fastcdr::Cdr::BIG_ENDIANNESS,
+                eprosima::fastcdr::CdrVersion::XCDRv2);
+            ser.set_encoding_flag(eprosima::fastcdr::EncodingAlgorithmFlag::PLAIN_CDR2);
+            try
+            {
+                eprosima::fastcdr::serialize_key(ser, *p_type);
+                key_length = ser.get_serialized_data_length();
+                break;
+            }
+            catch (const eprosima::fastcdr::exception::NotEnoughMemoryException& /*exception*/)
+            {
+                buffer_size = (std::max)(buffer_size * 2, static_cast<std::size_t>(64u));
+                large_key_buffer.assign(buffer_size, 0);
+                serialized_key = large_key_buffer.data();
+            }
+        }
+
+        // DDS-XTypes 1.3, 7.6.8: the key hash is the serialized key if its maximum size is at most 16 bytes, and its
+        // MD5 otherwise. A key with an unbounded sequence or map has no maximum size. A serialized key longer than 16
+        // bytes is never truncated, even if the maximum size says it fits.
+        constexpr bool key_is_unbounded {false};
+        if (force_md5 || key_is_unbounded || KeyedWCharStruct_max_key_cdr_typesize > 16 || key_length > 16)
+        {
+            eprosima::fastdds::MD5 md5;
+            md5.init();
+            md5.update(serialized_key, static_cast<unsigned int>(key_length));
+            md5.finalize();
+            for (std::uint8_t i = 0; i < 16; ++i)
+            {
+                handle.value[i] = md5.digest[i];
+            }
+        }
+        else
+        {
+            for (std::uint8_t i = 0; i < 16; ++i)
+            {
+                handle.value[i] = serialized_key[i];
+            }
         }
     }
-    else
+    catch (eprosima::fastcdr::exception::Exception& /*exception*/)
     {
-        for (uint8_t i = 0; i < 16; ++i)
-        {
-            handle.value[i] = key_buffer[i];
-        }
+        return false;
+    }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
     }
     return true;
 }
@@ -3030,40 +3514,77 @@ bool KeyedEmptyStructPubSubType::compute_key(
         return false;
     }
 
-    // The key buffer is reused between calls, so clear it before serializing the key.
-    // Fast CDR skips alignment padding without writing it, and the non-MD5 path copies 16 bytes even when the
-    // serialized key is shorter. Without this, bytes from previously serialized keys would leak into the
-    // instance handle, and the same key could get different handles.
-    std::memset(key_buffer, 0, (std::max)(KeyedEmptyStruct_max_key_cdr_typesize, 16u));
-
-    // Object that manages the raw buffer.
-    eprosima::fastcdr::FastBuffer fastbuffer(reinterpret_cast<char*>(key_buffer),
-            KeyedEmptyStruct_max_key_cdr_typesize);
-
-    // Object that serializes the data.
-    eprosima::fastcdr::Cdr ser(
-        fastbuffer,
-        eprosima::fastcdr::Cdr::BIG_ENDIANNESS,
-        eprosima::fastcdr::CdrVersion::XCDRv2);
-    ser.set_encoding_flag(eprosima::fastcdr::EncodingAlgorithmFlag::PLAIN_CDR2);
-    eprosima::fastcdr::serialize_key(ser, *p_type);
-    if (force_md5 || KeyedEmptyStruct_max_key_cdr_typesize > 16)
+    try
     {
-        eprosima::fastdds::MD5 md5;
-        md5.init();
-        md5.update(key_buffer, static_cast<unsigned int>(ser.get_serialized_data_length()));
-        md5.finalize();
-        for (uint8_t i = 0; i < 16; ++i)
+        // The key buffer is reused between calls, so clear it before serializing the key.
+        // Fast CDR skips alignment padding without writing it, and the non-MD5 path copies 16 bytes even when the
+        // serialized key is shorter. Without this, bytes from previously serialized keys would leak into the
+        // instance handle, and the same key could get different handles.
+        std::size_t buffer_size = (std::max)(KeyedEmptyStruct_max_key_cdr_typesize, 16u);
+        std::memset(key_buffer, 0, buffer_size);
+
+        // A key with unbounded members can be longer than KeyedEmptyStruct_max_key_cdr_typesize, which counts
+        // an unbounded string as 255 characters and an unbounded sequence or map as empty (or with the elements set
+        // by -default-container-prealloc-size). Such a key is serialized again into a larger buffer, zero-filled for
+        // the same reason as above.
+        unsigned char* serialized_key = key_buffer;
+        std::vector<unsigned char> large_key_buffer;
+        std::size_t key_length = 0;
+        for (;;)
         {
-            handle.value[i] = md5.digest[i];
+            // Object that manages the raw buffer.
+            eprosima::fastcdr::FastBuffer fastbuffer(reinterpret_cast<char*>(serialized_key), buffer_size);
+
+            // Object that serializes the data.
+            eprosima::fastcdr::Cdr ser(
+                fastbuffer,
+                eprosima::fastcdr::Cdr::BIG_ENDIANNESS,
+                eprosima::fastcdr::CdrVersion::XCDRv2);
+            ser.set_encoding_flag(eprosima::fastcdr::EncodingAlgorithmFlag::PLAIN_CDR2);
+            try
+            {
+                eprosima::fastcdr::serialize_key(ser, *p_type);
+                key_length = ser.get_serialized_data_length();
+                break;
+            }
+            catch (const eprosima::fastcdr::exception::NotEnoughMemoryException& /*exception*/)
+            {
+                buffer_size = (std::max)(buffer_size * 2, static_cast<std::size_t>(64u));
+                large_key_buffer.assign(buffer_size, 0);
+                serialized_key = large_key_buffer.data();
+            }
+        }
+
+        // DDS-XTypes 1.3, 7.6.8: the key hash is the serialized key if its maximum size is at most 16 bytes, and its
+        // MD5 otherwise. A key with an unbounded sequence or map has no maximum size. A serialized key longer than 16
+        // bytes is never truncated, even if the maximum size says it fits.
+        constexpr bool key_is_unbounded {false};
+        if (force_md5 || key_is_unbounded || KeyedEmptyStruct_max_key_cdr_typesize > 16 || key_length > 16)
+        {
+            eprosima::fastdds::MD5 md5;
+            md5.init();
+            md5.update(serialized_key, static_cast<unsigned int>(key_length));
+            md5.finalize();
+            for (std::uint8_t i = 0; i < 16; ++i)
+            {
+                handle.value[i] = md5.digest[i];
+            }
+        }
+        else
+        {
+            for (std::uint8_t i = 0; i < 16; ++i)
+            {
+                handle.value[i] = serialized_key[i];
+            }
         }
     }
-    else
+    catch (eprosima::fastcdr::exception::Exception& /*exception*/)
     {
-        for (uint8_t i = 0; i < 16; ++i)
-        {
-            handle.value[i] = key_buffer[i];
-        }
+        return false;
+    }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
     }
     return true;
 }
@@ -3248,40 +3769,77 @@ bool KeyedEmptyInheritanceStructPubSubType::compute_key(
         return false;
     }
 
-    // The key buffer is reused between calls, so clear it before serializing the key.
-    // Fast CDR skips alignment padding without writing it, and the non-MD5 path copies 16 bytes even when the
-    // serialized key is shorter. Without this, bytes from previously serialized keys would leak into the
-    // instance handle, and the same key could get different handles.
-    std::memset(key_buffer, 0, (std::max)(KeyedEmptyInheritanceStruct_max_key_cdr_typesize, 16u));
-
-    // Object that manages the raw buffer.
-    eprosima::fastcdr::FastBuffer fastbuffer(reinterpret_cast<char*>(key_buffer),
-            KeyedEmptyInheritanceStruct_max_key_cdr_typesize);
-
-    // Object that serializes the data.
-    eprosima::fastcdr::Cdr ser(
-        fastbuffer,
-        eprosima::fastcdr::Cdr::BIG_ENDIANNESS,
-        eprosima::fastcdr::CdrVersion::XCDRv2);
-    ser.set_encoding_flag(eprosima::fastcdr::EncodingAlgorithmFlag::PLAIN_CDR2);
-    eprosima::fastcdr::serialize_key(ser, *p_type);
-    if (force_md5 || KeyedEmptyInheritanceStruct_max_key_cdr_typesize > 16)
+    try
     {
-        eprosima::fastdds::MD5 md5;
-        md5.init();
-        md5.update(key_buffer, static_cast<unsigned int>(ser.get_serialized_data_length()));
-        md5.finalize();
-        for (uint8_t i = 0; i < 16; ++i)
+        // The key buffer is reused between calls, so clear it before serializing the key.
+        // Fast CDR skips alignment padding without writing it, and the non-MD5 path copies 16 bytes even when the
+        // serialized key is shorter. Without this, bytes from previously serialized keys would leak into the
+        // instance handle, and the same key could get different handles.
+        std::size_t buffer_size = (std::max)(KeyedEmptyInheritanceStruct_max_key_cdr_typesize, 16u);
+        std::memset(key_buffer, 0, buffer_size);
+
+        // A key with unbounded members can be longer than KeyedEmptyInheritanceStruct_max_key_cdr_typesize, which counts
+        // an unbounded string as 255 characters and an unbounded sequence or map as empty (or with the elements set
+        // by -default-container-prealloc-size). Such a key is serialized again into a larger buffer, zero-filled for
+        // the same reason as above.
+        unsigned char* serialized_key = key_buffer;
+        std::vector<unsigned char> large_key_buffer;
+        std::size_t key_length = 0;
+        for (;;)
         {
-            handle.value[i] = md5.digest[i];
+            // Object that manages the raw buffer.
+            eprosima::fastcdr::FastBuffer fastbuffer(reinterpret_cast<char*>(serialized_key), buffer_size);
+
+            // Object that serializes the data.
+            eprosima::fastcdr::Cdr ser(
+                fastbuffer,
+                eprosima::fastcdr::Cdr::BIG_ENDIANNESS,
+                eprosima::fastcdr::CdrVersion::XCDRv2);
+            ser.set_encoding_flag(eprosima::fastcdr::EncodingAlgorithmFlag::PLAIN_CDR2);
+            try
+            {
+                eprosima::fastcdr::serialize_key(ser, *p_type);
+                key_length = ser.get_serialized_data_length();
+                break;
+            }
+            catch (const eprosima::fastcdr::exception::NotEnoughMemoryException& /*exception*/)
+            {
+                buffer_size = (std::max)(buffer_size * 2, static_cast<std::size_t>(64u));
+                large_key_buffer.assign(buffer_size, 0);
+                serialized_key = large_key_buffer.data();
+            }
+        }
+
+        // DDS-XTypes 1.3, 7.6.8: the key hash is the serialized key if its maximum size is at most 16 bytes, and its
+        // MD5 otherwise. A key with an unbounded sequence or map has no maximum size. A serialized key longer than 16
+        // bytes is never truncated, even if the maximum size says it fits.
+        constexpr bool key_is_unbounded {false};
+        if (force_md5 || key_is_unbounded || KeyedEmptyInheritanceStruct_max_key_cdr_typesize > 16 || key_length > 16)
+        {
+            eprosima::fastdds::MD5 md5;
+            md5.init();
+            md5.update(serialized_key, static_cast<unsigned int>(key_length));
+            md5.finalize();
+            for (std::uint8_t i = 0; i < 16; ++i)
+            {
+                handle.value[i] = md5.digest[i];
+            }
+        }
+        else
+        {
+            for (std::uint8_t i = 0; i < 16; ++i)
+            {
+                handle.value[i] = serialized_key[i];
+            }
         }
     }
-    else
+    catch (eprosima::fastcdr::exception::Exception& /*exception*/)
     {
-        for (uint8_t i = 0; i < 16; ++i)
-        {
-            handle.value[i] = key_buffer[i];
-        }
+        return false;
+    }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
     }
     return true;
 }
@@ -3466,40 +4024,77 @@ bool KeyedInheritanceStructPubSubType::compute_key(
         return false;
     }
 
-    // The key buffer is reused between calls, so clear it before serializing the key.
-    // Fast CDR skips alignment padding without writing it, and the non-MD5 path copies 16 bytes even when the
-    // serialized key is shorter. Without this, bytes from previously serialized keys would leak into the
-    // instance handle, and the same key could get different handles.
-    std::memset(key_buffer, 0, (std::max)(KeyedInheritanceStruct_max_key_cdr_typesize, 16u));
-
-    // Object that manages the raw buffer.
-    eprosima::fastcdr::FastBuffer fastbuffer(reinterpret_cast<char*>(key_buffer),
-            KeyedInheritanceStruct_max_key_cdr_typesize);
-
-    // Object that serializes the data.
-    eprosima::fastcdr::Cdr ser(
-        fastbuffer,
-        eprosima::fastcdr::Cdr::BIG_ENDIANNESS,
-        eprosima::fastcdr::CdrVersion::XCDRv2);
-    ser.set_encoding_flag(eprosima::fastcdr::EncodingAlgorithmFlag::PLAIN_CDR2);
-    eprosima::fastcdr::serialize_key(ser, *p_type);
-    if (force_md5 || KeyedInheritanceStruct_max_key_cdr_typesize > 16)
+    try
     {
-        eprosima::fastdds::MD5 md5;
-        md5.init();
-        md5.update(key_buffer, static_cast<unsigned int>(ser.get_serialized_data_length()));
-        md5.finalize();
-        for (uint8_t i = 0; i < 16; ++i)
+        // The key buffer is reused between calls, so clear it before serializing the key.
+        // Fast CDR skips alignment padding without writing it, and the non-MD5 path copies 16 bytes even when the
+        // serialized key is shorter. Without this, bytes from previously serialized keys would leak into the
+        // instance handle, and the same key could get different handles.
+        std::size_t buffer_size = (std::max)(KeyedInheritanceStruct_max_key_cdr_typesize, 16u);
+        std::memset(key_buffer, 0, buffer_size);
+
+        // A key with unbounded members can be longer than KeyedInheritanceStruct_max_key_cdr_typesize, which counts
+        // an unbounded string as 255 characters and an unbounded sequence or map as empty (or with the elements set
+        // by -default-container-prealloc-size). Such a key is serialized again into a larger buffer, zero-filled for
+        // the same reason as above.
+        unsigned char* serialized_key = key_buffer;
+        std::vector<unsigned char> large_key_buffer;
+        std::size_t key_length = 0;
+        for (;;)
         {
-            handle.value[i] = md5.digest[i];
+            // Object that manages the raw buffer.
+            eprosima::fastcdr::FastBuffer fastbuffer(reinterpret_cast<char*>(serialized_key), buffer_size);
+
+            // Object that serializes the data.
+            eprosima::fastcdr::Cdr ser(
+                fastbuffer,
+                eprosima::fastcdr::Cdr::BIG_ENDIANNESS,
+                eprosima::fastcdr::CdrVersion::XCDRv2);
+            ser.set_encoding_flag(eprosima::fastcdr::EncodingAlgorithmFlag::PLAIN_CDR2);
+            try
+            {
+                eprosima::fastcdr::serialize_key(ser, *p_type);
+                key_length = ser.get_serialized_data_length();
+                break;
+            }
+            catch (const eprosima::fastcdr::exception::NotEnoughMemoryException& /*exception*/)
+            {
+                buffer_size = (std::max)(buffer_size * 2, static_cast<std::size_t>(64u));
+                large_key_buffer.assign(buffer_size, 0);
+                serialized_key = large_key_buffer.data();
+            }
+        }
+
+        // DDS-XTypes 1.3, 7.6.8: the key hash is the serialized key if its maximum size is at most 16 bytes, and its
+        // MD5 otherwise. A key with an unbounded sequence or map has no maximum size. A serialized key longer than 16
+        // bytes is never truncated, even if the maximum size says it fits.
+        constexpr bool key_is_unbounded {false};
+        if (force_md5 || key_is_unbounded || KeyedInheritanceStruct_max_key_cdr_typesize > 16 || key_length > 16)
+        {
+            eprosima::fastdds::MD5 md5;
+            md5.init();
+            md5.update(serialized_key, static_cast<unsigned int>(key_length));
+            md5.finalize();
+            for (std::uint8_t i = 0; i < 16; ++i)
+            {
+                handle.value[i] = md5.digest[i];
+            }
+        }
+        else
+        {
+            for (std::uint8_t i = 0; i < 16; ++i)
+            {
+                handle.value[i] = serialized_key[i];
+            }
         }
     }
-    else
+    catch (eprosima::fastcdr::exception::Exception& /*exception*/)
     {
-        for (uint8_t i = 0; i < 16; ++i)
-        {
-            handle.value[i] = key_buffer[i];
-        }
+        return false;
+    }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
     }
     return true;
 }
@@ -3684,40 +4279,77 @@ bool InheritanceKeyedEmptyStructPubSubType::compute_key(
         return false;
     }
 
-    // The key buffer is reused between calls, so clear it before serializing the key.
-    // Fast CDR skips alignment padding without writing it, and the non-MD5 path copies 16 bytes even when the
-    // serialized key is shorter. Without this, bytes from previously serialized keys would leak into the
-    // instance handle, and the same key could get different handles.
-    std::memset(key_buffer, 0, (std::max)(InheritanceKeyedEmptyStruct_max_key_cdr_typesize, 16u));
-
-    // Object that manages the raw buffer.
-    eprosima::fastcdr::FastBuffer fastbuffer(reinterpret_cast<char*>(key_buffer),
-            InheritanceKeyedEmptyStruct_max_key_cdr_typesize);
-
-    // Object that serializes the data.
-    eprosima::fastcdr::Cdr ser(
-        fastbuffer,
-        eprosima::fastcdr::Cdr::BIG_ENDIANNESS,
-        eprosima::fastcdr::CdrVersion::XCDRv2);
-    ser.set_encoding_flag(eprosima::fastcdr::EncodingAlgorithmFlag::PLAIN_CDR2);
-    eprosima::fastcdr::serialize_key(ser, *p_type);
-    if (force_md5 || InheritanceKeyedEmptyStruct_max_key_cdr_typesize > 16)
+    try
     {
-        eprosima::fastdds::MD5 md5;
-        md5.init();
-        md5.update(key_buffer, static_cast<unsigned int>(ser.get_serialized_data_length()));
-        md5.finalize();
-        for (uint8_t i = 0; i < 16; ++i)
+        // The key buffer is reused between calls, so clear it before serializing the key.
+        // Fast CDR skips alignment padding without writing it, and the non-MD5 path copies 16 bytes even when the
+        // serialized key is shorter. Without this, bytes from previously serialized keys would leak into the
+        // instance handle, and the same key could get different handles.
+        std::size_t buffer_size = (std::max)(InheritanceKeyedEmptyStruct_max_key_cdr_typesize, 16u);
+        std::memset(key_buffer, 0, buffer_size);
+
+        // A key with unbounded members can be longer than InheritanceKeyedEmptyStruct_max_key_cdr_typesize, which counts
+        // an unbounded string as 255 characters and an unbounded sequence or map as empty (or with the elements set
+        // by -default-container-prealloc-size). Such a key is serialized again into a larger buffer, zero-filled for
+        // the same reason as above.
+        unsigned char* serialized_key = key_buffer;
+        std::vector<unsigned char> large_key_buffer;
+        std::size_t key_length = 0;
+        for (;;)
         {
-            handle.value[i] = md5.digest[i];
+            // Object that manages the raw buffer.
+            eprosima::fastcdr::FastBuffer fastbuffer(reinterpret_cast<char*>(serialized_key), buffer_size);
+
+            // Object that serializes the data.
+            eprosima::fastcdr::Cdr ser(
+                fastbuffer,
+                eprosima::fastcdr::Cdr::BIG_ENDIANNESS,
+                eprosima::fastcdr::CdrVersion::XCDRv2);
+            ser.set_encoding_flag(eprosima::fastcdr::EncodingAlgorithmFlag::PLAIN_CDR2);
+            try
+            {
+                eprosima::fastcdr::serialize_key(ser, *p_type);
+                key_length = ser.get_serialized_data_length();
+                break;
+            }
+            catch (const eprosima::fastcdr::exception::NotEnoughMemoryException& /*exception*/)
+            {
+                buffer_size = (std::max)(buffer_size * 2, static_cast<std::size_t>(64u));
+                large_key_buffer.assign(buffer_size, 0);
+                serialized_key = large_key_buffer.data();
+            }
+        }
+
+        // DDS-XTypes 1.3, 7.6.8: the key hash is the serialized key if its maximum size is at most 16 bytes, and its
+        // MD5 otherwise. A key with an unbounded sequence or map has no maximum size. A serialized key longer than 16
+        // bytes is never truncated, even if the maximum size says it fits.
+        constexpr bool key_is_unbounded {false};
+        if (force_md5 || key_is_unbounded || InheritanceKeyedEmptyStruct_max_key_cdr_typesize > 16 || key_length > 16)
+        {
+            eprosima::fastdds::MD5 md5;
+            md5.init();
+            md5.update(serialized_key, static_cast<unsigned int>(key_length));
+            md5.finalize();
+            for (std::uint8_t i = 0; i < 16; ++i)
+            {
+                handle.value[i] = md5.digest[i];
+            }
+        }
+        else
+        {
+            for (std::uint8_t i = 0; i < 16; ++i)
+            {
+                handle.value[i] = serialized_key[i];
+            }
         }
     }
-    else
+    catch (eprosima::fastcdr::exception::Exception& /*exception*/)
     {
-        for (uint8_t i = 0; i < 16; ++i)
-        {
-            handle.value[i] = key_buffer[i];
-        }
+        return false;
+    }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
     }
     return true;
 }
@@ -3902,40 +4534,77 @@ bool KeyedFinalPubSubType::compute_key(
         return false;
     }
 
-    // The key buffer is reused between calls, so clear it before serializing the key.
-    // Fast CDR skips alignment padding without writing it, and the non-MD5 path copies 16 bytes even when the
-    // serialized key is shorter. Without this, bytes from previously serialized keys would leak into the
-    // instance handle, and the same key could get different handles.
-    std::memset(key_buffer, 0, (std::max)(KeyedFinal_max_key_cdr_typesize, 16u));
-
-    // Object that manages the raw buffer.
-    eprosima::fastcdr::FastBuffer fastbuffer(reinterpret_cast<char*>(key_buffer),
-            KeyedFinal_max_key_cdr_typesize);
-
-    // Object that serializes the data.
-    eprosima::fastcdr::Cdr ser(
-        fastbuffer,
-        eprosima::fastcdr::Cdr::BIG_ENDIANNESS,
-        eprosima::fastcdr::CdrVersion::XCDRv2);
-    ser.set_encoding_flag(eprosima::fastcdr::EncodingAlgorithmFlag::PLAIN_CDR2);
-    eprosima::fastcdr::serialize_key(ser, *p_type);
-    if (force_md5 || KeyedFinal_max_key_cdr_typesize > 16)
+    try
     {
-        eprosima::fastdds::MD5 md5;
-        md5.init();
-        md5.update(key_buffer, static_cast<unsigned int>(ser.get_serialized_data_length()));
-        md5.finalize();
-        for (uint8_t i = 0; i < 16; ++i)
+        // The key buffer is reused between calls, so clear it before serializing the key.
+        // Fast CDR skips alignment padding without writing it, and the non-MD5 path copies 16 bytes even when the
+        // serialized key is shorter. Without this, bytes from previously serialized keys would leak into the
+        // instance handle, and the same key could get different handles.
+        std::size_t buffer_size = (std::max)(KeyedFinal_max_key_cdr_typesize, 16u);
+        std::memset(key_buffer, 0, buffer_size);
+
+        // A key with unbounded members can be longer than KeyedFinal_max_key_cdr_typesize, which counts
+        // an unbounded string as 255 characters and an unbounded sequence or map as empty (or with the elements set
+        // by -default-container-prealloc-size). Such a key is serialized again into a larger buffer, zero-filled for
+        // the same reason as above.
+        unsigned char* serialized_key = key_buffer;
+        std::vector<unsigned char> large_key_buffer;
+        std::size_t key_length = 0;
+        for (;;)
         {
-            handle.value[i] = md5.digest[i];
+            // Object that manages the raw buffer.
+            eprosima::fastcdr::FastBuffer fastbuffer(reinterpret_cast<char*>(serialized_key), buffer_size);
+
+            // Object that serializes the data.
+            eprosima::fastcdr::Cdr ser(
+                fastbuffer,
+                eprosima::fastcdr::Cdr::BIG_ENDIANNESS,
+                eprosima::fastcdr::CdrVersion::XCDRv2);
+            ser.set_encoding_flag(eprosima::fastcdr::EncodingAlgorithmFlag::PLAIN_CDR2);
+            try
+            {
+                eprosima::fastcdr::serialize_key(ser, *p_type);
+                key_length = ser.get_serialized_data_length();
+                break;
+            }
+            catch (const eprosima::fastcdr::exception::NotEnoughMemoryException& /*exception*/)
+            {
+                buffer_size = (std::max)(buffer_size * 2, static_cast<std::size_t>(64u));
+                large_key_buffer.assign(buffer_size, 0);
+                serialized_key = large_key_buffer.data();
+            }
+        }
+
+        // DDS-XTypes 1.3, 7.6.8: the key hash is the serialized key if its maximum size is at most 16 bytes, and its
+        // MD5 otherwise. A key with an unbounded sequence or map has no maximum size. A serialized key longer than 16
+        // bytes is never truncated, even if the maximum size says it fits.
+        constexpr bool key_is_unbounded {false};
+        if (force_md5 || key_is_unbounded || KeyedFinal_max_key_cdr_typesize > 16 || key_length > 16)
+        {
+            eprosima::fastdds::MD5 md5;
+            md5.init();
+            md5.update(serialized_key, static_cast<unsigned int>(key_length));
+            md5.finalize();
+            for (std::uint8_t i = 0; i < 16; ++i)
+            {
+                handle.value[i] = md5.digest[i];
+            }
+        }
+        else
+        {
+            for (std::uint8_t i = 0; i < 16; ++i)
+            {
+                handle.value[i] = serialized_key[i];
+            }
         }
     }
-    else
+    catch (eprosima::fastcdr::exception::Exception& /*exception*/)
     {
-        for (uint8_t i = 0; i < 16; ++i)
-        {
-            handle.value[i] = key_buffer[i];
-        }
+        return false;
+    }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
     }
     return true;
 }
@@ -4120,40 +4789,77 @@ bool KeyedAppendablePubSubType::compute_key(
         return false;
     }
 
-    // The key buffer is reused between calls, so clear it before serializing the key.
-    // Fast CDR skips alignment padding without writing it, and the non-MD5 path copies 16 bytes even when the
-    // serialized key is shorter. Without this, bytes from previously serialized keys would leak into the
-    // instance handle, and the same key could get different handles.
-    std::memset(key_buffer, 0, (std::max)(KeyedAppendable_max_key_cdr_typesize, 16u));
-
-    // Object that manages the raw buffer.
-    eprosima::fastcdr::FastBuffer fastbuffer(reinterpret_cast<char*>(key_buffer),
-            KeyedAppendable_max_key_cdr_typesize);
-
-    // Object that serializes the data.
-    eprosima::fastcdr::Cdr ser(
-        fastbuffer,
-        eprosima::fastcdr::Cdr::BIG_ENDIANNESS,
-        eprosima::fastcdr::CdrVersion::XCDRv2);
-    ser.set_encoding_flag(eprosima::fastcdr::EncodingAlgorithmFlag::PLAIN_CDR2);
-    eprosima::fastcdr::serialize_key(ser, *p_type);
-    if (force_md5 || KeyedAppendable_max_key_cdr_typesize > 16)
+    try
     {
-        eprosima::fastdds::MD5 md5;
-        md5.init();
-        md5.update(key_buffer, static_cast<unsigned int>(ser.get_serialized_data_length()));
-        md5.finalize();
-        for (uint8_t i = 0; i < 16; ++i)
+        // The key buffer is reused between calls, so clear it before serializing the key.
+        // Fast CDR skips alignment padding without writing it, and the non-MD5 path copies 16 bytes even when the
+        // serialized key is shorter. Without this, bytes from previously serialized keys would leak into the
+        // instance handle, and the same key could get different handles.
+        std::size_t buffer_size = (std::max)(KeyedAppendable_max_key_cdr_typesize, 16u);
+        std::memset(key_buffer, 0, buffer_size);
+
+        // A key with unbounded members can be longer than KeyedAppendable_max_key_cdr_typesize, which counts
+        // an unbounded string as 255 characters and an unbounded sequence or map as empty (or with the elements set
+        // by -default-container-prealloc-size). Such a key is serialized again into a larger buffer, zero-filled for
+        // the same reason as above.
+        unsigned char* serialized_key = key_buffer;
+        std::vector<unsigned char> large_key_buffer;
+        std::size_t key_length = 0;
+        for (;;)
         {
-            handle.value[i] = md5.digest[i];
+            // Object that manages the raw buffer.
+            eprosima::fastcdr::FastBuffer fastbuffer(reinterpret_cast<char*>(serialized_key), buffer_size);
+
+            // Object that serializes the data.
+            eprosima::fastcdr::Cdr ser(
+                fastbuffer,
+                eprosima::fastcdr::Cdr::BIG_ENDIANNESS,
+                eprosima::fastcdr::CdrVersion::XCDRv2);
+            ser.set_encoding_flag(eprosima::fastcdr::EncodingAlgorithmFlag::PLAIN_CDR2);
+            try
+            {
+                eprosima::fastcdr::serialize_key(ser, *p_type);
+                key_length = ser.get_serialized_data_length();
+                break;
+            }
+            catch (const eprosima::fastcdr::exception::NotEnoughMemoryException& /*exception*/)
+            {
+                buffer_size = (std::max)(buffer_size * 2, static_cast<std::size_t>(64u));
+                large_key_buffer.assign(buffer_size, 0);
+                serialized_key = large_key_buffer.data();
+            }
+        }
+
+        // DDS-XTypes 1.3, 7.6.8: the key hash is the serialized key if its maximum size is at most 16 bytes, and its
+        // MD5 otherwise. A key with an unbounded sequence or map has no maximum size. A serialized key longer than 16
+        // bytes is never truncated, even if the maximum size says it fits.
+        constexpr bool key_is_unbounded {false};
+        if (force_md5 || key_is_unbounded || KeyedAppendable_max_key_cdr_typesize > 16 || key_length > 16)
+        {
+            eprosima::fastdds::MD5 md5;
+            md5.init();
+            md5.update(serialized_key, static_cast<unsigned int>(key_length));
+            md5.finalize();
+            for (std::uint8_t i = 0; i < 16; ++i)
+            {
+                handle.value[i] = md5.digest[i];
+            }
+        }
+        else
+        {
+            for (std::uint8_t i = 0; i < 16; ++i)
+            {
+                handle.value[i] = serialized_key[i];
+            }
         }
     }
-    else
+    catch (eprosima::fastcdr::exception::Exception& /*exception*/)
     {
-        for (uint8_t i = 0; i < 16; ++i)
-        {
-            handle.value[i] = key_buffer[i];
-        }
+        return false;
+    }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
     }
     return true;
 }
@@ -4338,40 +5044,77 @@ bool KeyedMutablePubSubType::compute_key(
         return false;
     }
 
-    // The key buffer is reused between calls, so clear it before serializing the key.
-    // Fast CDR skips alignment padding without writing it, and the non-MD5 path copies 16 bytes even when the
-    // serialized key is shorter. Without this, bytes from previously serialized keys would leak into the
-    // instance handle, and the same key could get different handles.
-    std::memset(key_buffer, 0, (std::max)(KeyedMutable_max_key_cdr_typesize, 16u));
-
-    // Object that manages the raw buffer.
-    eprosima::fastcdr::FastBuffer fastbuffer(reinterpret_cast<char*>(key_buffer),
-            KeyedMutable_max_key_cdr_typesize);
-
-    // Object that serializes the data.
-    eprosima::fastcdr::Cdr ser(
-        fastbuffer,
-        eprosima::fastcdr::Cdr::BIG_ENDIANNESS,
-        eprosima::fastcdr::CdrVersion::XCDRv2);
-    ser.set_encoding_flag(eprosima::fastcdr::EncodingAlgorithmFlag::PLAIN_CDR2);
-    eprosima::fastcdr::serialize_key(ser, *p_type);
-    if (force_md5 || KeyedMutable_max_key_cdr_typesize > 16)
+    try
     {
-        eprosima::fastdds::MD5 md5;
-        md5.init();
-        md5.update(key_buffer, static_cast<unsigned int>(ser.get_serialized_data_length()));
-        md5.finalize();
-        for (uint8_t i = 0; i < 16; ++i)
+        // The key buffer is reused between calls, so clear it before serializing the key.
+        // Fast CDR skips alignment padding without writing it, and the non-MD5 path copies 16 bytes even when the
+        // serialized key is shorter. Without this, bytes from previously serialized keys would leak into the
+        // instance handle, and the same key could get different handles.
+        std::size_t buffer_size = (std::max)(KeyedMutable_max_key_cdr_typesize, 16u);
+        std::memset(key_buffer, 0, buffer_size);
+
+        // A key with unbounded members can be longer than KeyedMutable_max_key_cdr_typesize, which counts
+        // an unbounded string as 255 characters and an unbounded sequence or map as empty (or with the elements set
+        // by -default-container-prealloc-size). Such a key is serialized again into a larger buffer, zero-filled for
+        // the same reason as above.
+        unsigned char* serialized_key = key_buffer;
+        std::vector<unsigned char> large_key_buffer;
+        std::size_t key_length = 0;
+        for (;;)
         {
-            handle.value[i] = md5.digest[i];
+            // Object that manages the raw buffer.
+            eprosima::fastcdr::FastBuffer fastbuffer(reinterpret_cast<char*>(serialized_key), buffer_size);
+
+            // Object that serializes the data.
+            eprosima::fastcdr::Cdr ser(
+                fastbuffer,
+                eprosima::fastcdr::Cdr::BIG_ENDIANNESS,
+                eprosima::fastcdr::CdrVersion::XCDRv2);
+            ser.set_encoding_flag(eprosima::fastcdr::EncodingAlgorithmFlag::PLAIN_CDR2);
+            try
+            {
+                eprosima::fastcdr::serialize_key(ser, *p_type);
+                key_length = ser.get_serialized_data_length();
+                break;
+            }
+            catch (const eprosima::fastcdr::exception::NotEnoughMemoryException& /*exception*/)
+            {
+                buffer_size = (std::max)(buffer_size * 2, static_cast<std::size_t>(64u));
+                large_key_buffer.assign(buffer_size, 0);
+                serialized_key = large_key_buffer.data();
+            }
+        }
+
+        // DDS-XTypes 1.3, 7.6.8: the key hash is the serialized key if its maximum size is at most 16 bytes, and its
+        // MD5 otherwise. A key with an unbounded sequence or map has no maximum size. A serialized key longer than 16
+        // bytes is never truncated, even if the maximum size says it fits.
+        constexpr bool key_is_unbounded {false};
+        if (force_md5 || key_is_unbounded || KeyedMutable_max_key_cdr_typesize > 16 || key_length > 16)
+        {
+            eprosima::fastdds::MD5 md5;
+            md5.init();
+            md5.update(serialized_key, static_cast<unsigned int>(key_length));
+            md5.finalize();
+            for (std::uint8_t i = 0; i < 16; ++i)
+            {
+                handle.value[i] = md5.digest[i];
+            }
+        }
+        else
+        {
+            for (std::uint8_t i = 0; i < 16; ++i)
+            {
+                handle.value[i] = serialized_key[i];
+            }
         }
     }
-    else
+    catch (eprosima::fastcdr::exception::Exception& /*exception*/)
     {
-        for (uint8_t i = 0; i < 16; ++i)
-        {
-            handle.value[i] = key_buffer[i];
-        }
+        return false;
+    }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
     }
     return true;
 }

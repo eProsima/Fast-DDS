@@ -25,7 +25,7 @@
 #include "HelloWorld.hpp"
 
 constexpr uint32_t HelloWorld_max_cdr_typesize {137UL};
-constexpr uint32_t HelloWorld_max_key_cdr_typesize {0UL};
+constexpr uint32_t HelloWorld_max_key_cdr_typesize {137UL};
 
 
 namespace eprosima {

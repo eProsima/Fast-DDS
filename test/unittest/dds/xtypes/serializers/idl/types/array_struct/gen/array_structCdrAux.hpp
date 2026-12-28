@@ -25,13 +25,13 @@
 #include "array_struct.hpp"
 
 constexpr uint32_t NestedArrayElement_max_cdr_typesize {264UL};
-constexpr uint32_t NestedArrayElement_max_key_cdr_typesize {0UL};
+constexpr uint32_t NestedArrayElement_max_key_cdr_typesize {260UL};
 
 constexpr uint32_t ArrayStruct_max_cdr_typesize {34412UL};
-constexpr uint32_t ArrayStruct_max_key_cdr_typesize {0UL};
+constexpr uint32_t ArrayStruct_max_key_cdr_typesize {34408UL};
 
 constexpr uint32_t ComplexArrayElement_max_cdr_typesize {276UL};
-constexpr uint32_t ComplexArrayElement_max_key_cdr_typesize {0UL};
+constexpr uint32_t ComplexArrayElement_max_key_cdr_typesize {268UL};
 
 
 namespace eprosima {

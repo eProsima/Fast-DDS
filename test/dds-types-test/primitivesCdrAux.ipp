@@ -111,7 +111,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_short();
+    scdr << data.var_short();
+
 
 }
 
@@ -193,7 +194,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_ushort();
+    scdr << data.var_ushort();
+
 
 }
 
@@ -275,7 +277,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_long();
+    scdr << data.var_long();
+
 
 }
 
@@ -357,7 +360,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_ulong();
+    scdr << data.var_ulong();
+
 
 }
 
@@ -439,7 +443,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_longlong();
+    scdr << data.var_longlong();
+
 
 }
 
@@ -521,7 +526,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_ulonglong();
+    scdr << data.var_ulonglong();
+
 
 }
 
@@ -603,7 +609,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_float();
+    scdr << data.var_float();
+
 
 }
 
@@ -685,7 +692,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_double();
+    scdr << data.var_double();
+
 
 }
 
@@ -767,7 +775,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_longdouble();
+    scdr << data.var_longdouble();
+
 
 }
 
@@ -849,7 +858,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_boolean();
+    scdr << data.var_boolean();
+
 
 }
 
@@ -931,7 +941,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_octet();
+    scdr << data.var_octet();
+
 
 }
 
@@ -1013,7 +1024,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_char8();
+    scdr << data.var_char8();
+
 
 }
 
@@ -1095,7 +1107,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_char16();
+    scdr << data.var_char16();
+
 
 }
 
@@ -1177,7 +1190,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_int8();
+    scdr << data.var_int8();
+
 
 }
 
@@ -1259,7 +1273,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_uint8();
+    scdr << data.var_uint8();
+
 
 }
 
@@ -1341,7 +1356,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_int16();
+    scdr << data.var_int16();
+
 
 }
 
@@ -1423,7 +1439,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_uint16();
+    scdr << data.var_uint16();
+
 
 }
 
@@ -1505,7 +1522,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_int32();
+    scdr << data.var_int32();
+
 
 }
 
@@ -1587,7 +1605,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_uint32();
+    scdr << data.var_uint32();
+
 
 }
 
@@ -1669,7 +1688,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_int64();
+    scdr << data.var_int64();
+
 
 }
 
@@ -1751,7 +1771,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_uint64();
+    scdr << data.var_uint64();
+
 
 }
 

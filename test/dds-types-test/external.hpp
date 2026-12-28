@@ -3708,6 +3708,7 @@ public:
         if (member_destructor_)
         {
             member_destructor_();
+            member_destructor_ = nullptr;
         }
 
         selected_member_ = 0x0FFFFFFFu;
@@ -4338,6 +4339,7 @@ public:
         if (member_destructor_)
         {
             member_destructor_();
+            member_destructor_ = nullptr;
         }
 
         selected_member_ = 0x0FFFFFFFu;

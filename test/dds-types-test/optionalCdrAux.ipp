@@ -111,10 +111,11 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        if (data.value().has_value())
-                        {
-                            scdr << data.value().value();
-                        }
+    if (data.value().has_value())
+    {
+        scdr << data.value().value();
+
+    }
 
 }
 
@@ -196,10 +197,11 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        if (data.value().has_value())
-                        {
-                            scdr << data.value().value();
-                        }
+    if (data.value().has_value())
+    {
+        scdr << data.value().value();
+
+    }
 
 }
 
@@ -281,10 +283,11 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        if (data.value().has_value())
-                        {
-                            scdr << data.value().value();
-                        }
+    if (data.value().has_value())
+    {
+        scdr << data.value().value();
+
+    }
 
 }
 
@@ -366,10 +369,11 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        if (data.value().has_value())
-                        {
-                            scdr << data.value().value();
-                        }
+    if (data.value().has_value())
+    {
+        scdr << data.value().value();
+
+    }
 
 }
 
@@ -451,10 +455,11 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        if (data.value().has_value())
-                        {
-                            scdr << data.value().value();
-                        }
+    if (data.value().has_value())
+    {
+        scdr << data.value().value();
+
+    }
 
 }
 
@@ -536,10 +541,11 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        if (data.value().has_value())
-                        {
-                            scdr << data.value().value();
-                        }
+    if (data.value().has_value())
+    {
+        scdr << data.value().value();
+
+    }
 
 }
 
@@ -621,10 +627,11 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        if (data.value().has_value())
-                        {
-                            scdr << data.value().value();
-                        }
+    if (data.value().has_value())
+    {
+        scdr << data.value().value();
+
+    }
 
 }
 
@@ -706,10 +713,11 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        if (data.value().has_value())
-                        {
-                            scdr << data.value().value();
-                        }
+    if (data.value().has_value())
+    {
+        scdr << data.value().value();
+
+    }
 
 }
 
@@ -791,10 +799,11 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        if (data.value().has_value())
-                        {
-                            scdr << data.value().value();
-                        }
+    if (data.value().has_value())
+    {
+        scdr << data.value().value();
+
+    }
 
 }
 
@@ -876,10 +885,11 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        if (data.value().has_value())
-                        {
-                            scdr << data.value().value();
-                        }
+    if (data.value().has_value())
+    {
+        scdr << data.value().value();
+
+    }
 
 }
 
@@ -961,10 +971,11 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        if (data.value().has_value())
-                        {
-                            scdr << data.value().value();
-                        }
+    if (data.value().has_value())
+    {
+        scdr << data.value().value();
+
+    }
 
 }
 
@@ -1046,10 +1057,11 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        if (data.value().has_value())
-                        {
-                            scdr << data.value().value();
-                        }
+    if (data.value().has_value())
+    {
+        scdr << data.value().value();
+
+    }
 
 }
 
@@ -1131,10 +1143,11 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        if (data.value().has_value())
-                        {
-                            scdr << data.value().value();
-                        }
+    if (data.value().has_value())
+    {
+        scdr << data.value().value();
+
+    }
 
 }
 
@@ -1226,12 +1239,14 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.align();
+    scdr << data.align();
 
-                        if (data.value().has_value())
-                        {
-                            scdr << data.value().value();
-                        }
+
+    if (data.value().has_value())
+    {
+        scdr << data.value().value();
+
+    }
 
 }
 
@@ -1323,12 +1338,14 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.align();
+    scdr << data.align();
 
-                        if (data.value().has_value())
-                        {
-                            scdr << data.value().value();
-                        }
+
+    if (data.value().has_value())
+    {
+        scdr << data.value().value();
+
+    }
 
 }
 
@@ -1420,12 +1437,14 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.align();
+    scdr << data.align();
 
-                        if (data.value().has_value())
-                        {
-                            scdr << data.value().value();
-                        }
+
+    if (data.value().has_value())
+    {
+        scdr << data.value().value();
+
+    }
 
 }
 
@@ -1517,12 +1536,14 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.align();
+    scdr << data.align();
 
-                        if (data.value().has_value())
-                        {
-                            scdr << data.value().value();
-                        }
+
+    if (data.value().has_value())
+    {
+        scdr << data.value().value();
+
+    }
 
 }
 
@@ -1614,12 +1635,14 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.align();
+    scdr << data.align();
 
-                        if (data.value().has_value())
-                        {
-                            scdr << data.value().value();
-                        }
+
+    if (data.value().has_value())
+    {
+        scdr << data.value().value();
+
+    }
 
 }
 
@@ -1711,12 +1734,14 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.align();
+    scdr << data.align();
 
-                        if (data.value().has_value())
-                        {
-                            scdr << data.value().value();
-                        }
+
+    if (data.value().has_value())
+    {
+        scdr << data.value().value();
+
+    }
 
 }
 
@@ -1808,12 +1833,14 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.align();
+    scdr << data.align();
 
-                        if (data.value().has_value())
-                        {
-                            scdr << data.value().value();
-                        }
+
+    if (data.value().has_value())
+    {
+        scdr << data.value().value();
+
+    }
 
 }
 
@@ -1905,12 +1932,14 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.align();
+    scdr << data.align();
 
-                        if (data.value().has_value())
-                        {
-                            scdr << data.value().value();
-                        }
+
+    if (data.value().has_value())
+    {
+        scdr << data.value().value();
+
+    }
 
 }
 
@@ -2002,12 +2031,14 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.align();
+    scdr << data.align();
 
-                        if (data.value().has_value())
-                        {
-                            scdr << data.value().value();
-                        }
+
+    if (data.value().has_value())
+    {
+        scdr << data.value().value();
+
+    }
 
 }
 
@@ -2099,12 +2130,14 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.align();
+    scdr << data.align();
 
-                        if (data.value().has_value())
-                        {
-                            scdr << data.value().value();
-                        }
+
+    if (data.value().has_value())
+    {
+        scdr << data.value().value();
+
+    }
 
 }
 
@@ -2196,12 +2229,14 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.align();
+    scdr << data.align();
 
-                        if (data.value().has_value())
-                        {
-                            scdr << data.value().value();
-                        }
+
+    if (data.value().has_value())
+    {
+        scdr << data.value().value();
+
+    }
 
 }
 
@@ -2293,12 +2328,14 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.align();
+    scdr << data.align();
 
-                        if (data.value().has_value())
-                        {
-                            scdr << data.value().value();
-                        }
+
+    if (data.value().has_value())
+    {
+        scdr << data.value().value();
+
+    }
 
 }
 
@@ -2390,12 +2427,14 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.align();
+    scdr << data.align();
 
-                        if (data.value().has_value())
-                        {
-                            scdr << data.value().value();
-                        }
+
+    if (data.value().has_value())
+    {
+        scdr << data.value().value();
+
+    }
 
 }
 
@@ -2487,12 +2526,14 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.align();
+    scdr << data.align();
 
-                        if (data.value().has_value())
-                        {
-                            scdr << data.value().value();
-                        }
+
+    if (data.value().has_value())
+    {
+        scdr << data.value().value();
+
+    }
 
 }
 
@@ -2584,12 +2625,14 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.align();
+    scdr << data.align();
 
-                        if (data.value().has_value())
-                        {
-                            scdr << data.value().value();
-                        }
+
+    if (data.value().has_value())
+    {
+        scdr << data.value().value();
+
+    }
 
 }
 
@@ -2681,12 +2724,14 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.align();
+    scdr << data.align();
 
-                        if (data.value().has_value())
-                        {
-                            scdr << data.value().value();
-                        }
+
+    if (data.value().has_value())
+    {
+        scdr << data.value().value();
+
+    }
 
 }
 
@@ -2778,12 +2823,14 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.align();
+    scdr << data.align();
 
-                        if (data.value().has_value())
-                        {
-                            scdr << data.value().value();
-                        }
+
+    if (data.value().has_value())
+    {
+        scdr << data.value().value();
+
+    }
 
 }
 
@@ -2875,12 +2922,14 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.align();
+    scdr << data.align();
 
-                        if (data.value().has_value())
-                        {
-                            scdr << data.value().value();
-                        }
+
+    if (data.value().has_value())
+    {
+        scdr << data.value().value();
+
+    }
 
 }
 
@@ -2972,12 +3021,14 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.align();
+    scdr << data.align();
 
-                        if (data.value().has_value())
-                        {
-                            scdr << data.value().value();
-                        }
+
+    if (data.value().has_value())
+    {
+        scdr << data.value().value();
+
+    }
 
 }
 
@@ -3069,12 +3120,14 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.align();
+    scdr << data.align();
 
-                        if (data.value().has_value())
-                        {
-                            scdr << data.value().value();
-                        }
+
+    if (data.value().has_value())
+    {
+        scdr << data.value().value();
+
+    }
 
 }
 
@@ -3166,12 +3219,14 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.align();
+    scdr << data.align();
 
-                        if (data.value().has_value())
-                        {
-                            scdr << data.value().value();
-                        }
+
+    if (data.value().has_value())
+    {
+        scdr << data.value().value();
+
+    }
 
 }
 
@@ -3263,12 +3318,14 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.align();
+    scdr << data.align();
 
-                        if (data.value().has_value())
-                        {
-                            scdr << data.value().value();
-                        }
+
+    if (data.value().has_value())
+    {
+        scdr << data.value().value();
+
+    }
 
 }
 
@@ -3360,12 +3417,14 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.align();
+    scdr << data.align();
 
-                        if (data.value().has_value())
-                        {
-                            scdr << data.value().value();
-                        }
+
+    if (data.value().has_value())
+    {
+        scdr << data.value().value();
+
+    }
 
 }
 
@@ -3457,12 +3516,14 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.align();
+    scdr << data.align();
 
-                        if (data.value().has_value())
-                        {
-                            scdr << data.value().value();
-                        }
+
+    if (data.value().has_value())
+    {
+        scdr << data.value().value();
+
+    }
 
 }
 
@@ -3554,12 +3615,14 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.align();
+    scdr << data.align();
 
-                        if (data.value().has_value())
-                        {
-                            scdr << data.value().value();
-                        }
+
+    if (data.value().has_value())
+    {
+        scdr << data.value().value();
+
+    }
 
 }
 
@@ -3651,12 +3714,14 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.align();
+    scdr << data.align();
 
-                        if (data.value().has_value())
-                        {
-                            scdr << data.value().value();
-                        }
+
+    if (data.value().has_value())
+    {
+        scdr << data.value().value();
+
+    }
 
 }
 
@@ -3748,12 +3813,14 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.align();
+    scdr << data.align();
 
-                        if (data.value().has_value())
-                        {
-                            scdr << data.value().value();
-                        }
+
+    if (data.value().has_value())
+    {
+        scdr << data.value().value();
+
+    }
 
 }
 
@@ -3845,12 +3912,14 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.align();
+    scdr << data.align();
 
-                        if (data.value().has_value())
-                        {
-                            scdr << data.value().value();
-                        }
+
+    if (data.value().has_value())
+    {
+        scdr << data.value().value();
+
+    }
 
 }
 
@@ -3942,12 +4011,14 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.align();
+    scdr << data.align();
 
-                        if (data.value().has_value())
-                        {
-                            scdr << data.value().value();
-                        }
+
+    if (data.value().has_value())
+    {
+        scdr << data.value().value();
+
+    }
 
 }
 
@@ -4039,12 +4110,14 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.align();
+    scdr << data.align();
 
-                        if (data.value().has_value())
-                        {
-                            scdr << data.value().value();
-                        }
+
+    if (data.value().has_value())
+    {
+        scdr << data.value().value();
+
+    }
 
 }
 
@@ -4136,12 +4209,14 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.align();
+    scdr << data.align();
 
-                        if (data.value().has_value())
-                        {
-                            scdr << data.value().value();
-                        }
+
+    if (data.value().has_value())
+    {
+        scdr << data.value().value();
+
+    }
 
 }
 
@@ -4233,12 +4308,14 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.align();
+    scdr << data.align();
 
-                        if (data.value().has_value())
-                        {
-                            scdr << data.value().value();
-                        }
+
+    if (data.value().has_value())
+    {
+        scdr << data.value().value();
+
+    }
 
 }
 
@@ -4330,12 +4407,14 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.align();
+    scdr << data.align();
 
-                        if (data.value().has_value())
-                        {
-                            scdr << data.value().value();
-                        }
+
+    if (data.value().has_value())
+    {
+        scdr << data.value().value();
+
+    }
 
 }
 
@@ -4427,12 +4506,14 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.align();
+    scdr << data.align();
 
-                        if (data.value().has_value())
-                        {
-                            scdr << data.value().value();
-                        }
+
+    if (data.value().has_value())
+    {
+        scdr << data.value().value();
+
+    }
 
 }
 
@@ -4524,12 +4605,14 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.align();
+    scdr << data.align();
 
-                        if (data.value().has_value())
-                        {
-                            scdr << data.value().value();
-                        }
+
+    if (data.value().has_value())
+    {
+        scdr << data.value().value();
+
+    }
 
 }
 
@@ -4621,12 +4704,14 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.align();
+    scdr << data.align();
 
-                        if (data.value().has_value())
-                        {
-                            scdr << data.value().value();
-                        }
+
+    if (data.value().has_value())
+    {
+        scdr << data.value().value();
+
+    }
 
 }
 
@@ -4718,12 +4803,14 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.align();
+    scdr << data.align();
 
-                        if (data.value().has_value())
-                        {
-                            scdr << data.value().value();
-                        }
+
+    if (data.value().has_value())
+    {
+        scdr << data.value().value();
+
+    }
 
 }
 
@@ -4815,12 +4902,14 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.align();
+    scdr << data.align();
 
-                        if (data.value().has_value())
-                        {
-                            scdr << data.value().value();
-                        }
+
+    if (data.value().has_value())
+    {
+        scdr << data.value().value();
+
+    }
 
 }
 
@@ -4912,12 +5001,14 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.align();
+    scdr << data.align();
 
-                        if (data.value().has_value())
-                        {
-                            scdr << data.value().value();
-                        }
+
+    if (data.value().has_value())
+    {
+        scdr << data.value().value();
+
+    }
 
 }
 
@@ -4999,10 +5090,11 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        if (data.value().has_value())
-                        {
-                            scdr << data.value().value();
-                        }
+    if (data.value().has_value())
+    {
+        scdr << data.value().value();
+
+    }
 
 }
 
@@ -5094,12 +5186,14 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.align();
+    scdr << data.align();
 
-                        if (data.value().has_value())
-                        {
-                            scdr << data.value().value();
-                        }
+
+    if (data.value().has_value())
+    {
+        scdr << data.value().value();
+
+    }
 
 }
 
@@ -5191,12 +5285,14 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.align();
+    scdr << data.align();
 
-                        if (data.value().has_value())
-                        {
-                            scdr << data.value().value();
-                        }
+
+    if (data.value().has_value())
+    {
+        scdr << data.value().value();
+
+    }
 
 }
 
@@ -5288,12 +5384,14 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.align();
+    scdr << data.align();
 
-                        if (data.value().has_value())
-                        {
-                            scdr << data.value().value();
-                        }
+
+    if (data.value().has_value())
+    {
+        scdr << data.value().value();
+
+    }
 
 }
 
@@ -5375,10 +5473,11 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        if (data.value().has_value())
-                        {
-                            scdr << data.value().value();
-                        }
+    if (data.value().has_value())
+    {
+        scdr << data.value().value();
+
+    }
 
 }
 
@@ -5470,12 +5569,14 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.align();
+    scdr << data.align();
 
-                        if (data.value().has_value())
-                        {
-                            scdr << data.value().value();
-                        }
+
+    if (data.value().has_value())
+    {
+        scdr << data.value().value();
+
+    }
 
 }
 
@@ -5567,12 +5668,14 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.align();
+    scdr << data.align();
 
-                        if (data.value().has_value())
-                        {
-                            scdr << data.value().value();
-                        }
+
+    if (data.value().has_value())
+    {
+        scdr << data.value().value();
+
+    }
 
 }
 
@@ -5664,12 +5767,14 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.align();
+    scdr << data.align();
 
-                        if (data.value().has_value())
-                        {
-                            scdr << data.value().value();
-                        }
+
+    if (data.value().has_value())
+    {
+        scdr << data.value().value();
+
+    }
 
 }
 
@@ -5751,10 +5856,11 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        if (data.value().has_value())
-                        {
-                            scdr << data.value().value();
-                        }
+    if (data.value().has_value())
+    {
+        scdr << data.value().value();
+
+    }
 
 }
 
@@ -5846,12 +5952,14 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.align();
+    scdr << data.align();
 
-                        if (data.value().has_value())
-                        {
-                            scdr << data.value().value();
-                        }
+
+    if (data.value().has_value())
+    {
+        scdr << data.value().value();
+
+    }
 
 }
 
@@ -5943,12 +6051,14 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.align();
+    scdr << data.align();
 
-                        if (data.value().has_value())
-                        {
-                            scdr << data.value().value();
-                        }
+
+    if (data.value().has_value())
+    {
+        scdr << data.value().value();
+
+    }
 
 }
 
@@ -6040,12 +6150,14 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.align();
+    scdr << data.align();
 
-                        if (data.value().has_value())
-                        {
-                            scdr << data.value().value();
-                        }
+
+    if (data.value().has_value())
+    {
+        scdr << data.value().value();
+
+    }
 
 }
 
@@ -6127,11 +6239,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        if (data.value().has_value())
-                        {
-                            scdr << data.value().value();
-                        }
-
 }
 
 
@@ -6222,12 +6329,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.align();
+    scdr << data.align();
 
-                        if (data.value().has_value())
-                        {
-                            scdr << data.value().value();
-                        }
 
 }
 
@@ -6319,12 +6422,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.align();
+    scdr << data.align();
 
-                        if (data.value().has_value())
-                        {
-                            scdr << data.value().value();
-                        }
 
 }
 
@@ -6416,12 +6515,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.align();
+    scdr << data.align();
 
-                        if (data.value().has_value())
-                        {
-                            scdr << data.value().value();
-                        }
 
 }
 
@@ -6503,10 +6598,11 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        if (data.value().has_value())
-                        {
-                            scdr << data.value().value();
-                        }
+    if (data.value().has_value())
+    {
+        scdr << data.value().value();
+
+    }
 
 }
 
@@ -6598,12 +6694,14 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.align();
+    scdr << data.align();
 
-                        if (data.value().has_value())
-                        {
-                            scdr << data.value().value();
-                        }
+
+    if (data.value().has_value())
+    {
+        scdr << data.value().value();
+
+    }
 
 }
 
@@ -6695,12 +6793,14 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.align();
+    scdr << data.align();
 
-                        if (data.value().has_value())
-                        {
-                            scdr << data.value().value();
-                        }
+
+    if (data.value().has_value())
+    {
+        scdr << data.value().value();
+
+    }
 
 }
 
@@ -6792,12 +6892,14 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.align();
+    scdr << data.align();
 
-                        if (data.value().has_value())
-                        {
-                            scdr << data.value().value();
-                        }
+
+    if (data.value().has_value())
+    {
+        scdr << data.value().value();
+
+    }
 
 }
 
@@ -6883,10 +6985,11 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        if (data.value().has_value())
-                        {
-                            serialize_key(scdr, data.value().value());
-                        }
+    if (data.value().has_value())
+    {
+        serialize_key(scdr, data.value().value());
+
+    }
 
 }
 
@@ -6982,12 +7085,14 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.align();
+    scdr << data.align();
 
-                        if (data.value().has_value())
-                        {
-                            serialize_key(scdr, data.value().value());
-                        }
+
+    if (data.value().has_value())
+    {
+        serialize_key(scdr, data.value().value());
+
+    }
 
 }
 
@@ -7083,12 +7188,14 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.align();
+    scdr << data.align();
 
-                        if (data.value().has_value())
-                        {
-                            serialize_key(scdr, data.value().value());
-                        }
+
+    if (data.value().has_value())
+    {
+        serialize_key(scdr, data.value().value());
+
+    }
 
 }
 
@@ -7184,12 +7291,14 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.align();
+    scdr << data.align();
 
-                        if (data.value().has_value())
-                        {
-                            serialize_key(scdr, data.value().value());
-                        }
+
+    if (data.value().has_value())
+    {
+        serialize_key(scdr, data.value().value());
+
+    }
 
 }
 
@@ -7281,12 +7390,14 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.s();
+    scdr << data.s();
 
-                        if (data.l().has_value())
-                        {
-                            scdr << data.l().value();
-                        }
+
+    if (data.l().has_value())
+    {
+        scdr << data.l().value();
+
+    }
 
 }
 
@@ -7372,10 +7483,11 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        if (data.value().has_value())
-                        {
-                            serialize_key(scdr, data.value().value());
-                        }
+    if (data.value().has_value())
+    {
+        serialize_key(scdr, data.value().value());
+
+    }
 
 }
 
@@ -7471,12 +7583,14 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.align();
+    scdr << data.align();
 
-                        if (data.value().has_value())
-                        {
-                            serialize_key(scdr, data.value().value());
-                        }
+
+    if (data.value().has_value())
+    {
+        serialize_key(scdr, data.value().value());
+
+    }
 
 }
 
@@ -7572,12 +7686,14 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.align();
+    scdr << data.align();
 
-                        if (data.value().has_value())
-                        {
-                            serialize_key(scdr, data.value().value());
-                        }
+
+    if (data.value().has_value())
+    {
+        serialize_key(scdr, data.value().value());
+
+    }
 
 }
 
@@ -7673,12 +7789,14 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.align();
+    scdr << data.align();
 
-                        if (data.value().has_value())
-                        {
-                            serialize_key(scdr, data.value().value());
-                        }
+
+    if (data.value().has_value())
+    {
+        serialize_key(scdr, data.value().value());
+
+    }
 
 }
 

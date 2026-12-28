@@ -128,9 +128,11 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.entityKey();
+    scdr << data.entityKey();
 
-                        scdr << data.entityKind();
+
+    scdr << data.entityKind();
+
 
 }
 
@@ -232,9 +234,11 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.guidPrefix();
+    scdr << data.guidPrefix();
 
-                        serialize_key(scdr, data.entityId());
+
+    serialize_key(scdr, data.entityId());
+
 
 }
 
@@ -333,9 +337,11 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.high();
+    scdr << data.high();
 
-                        scdr << data.low();
+
+    scdr << data.low();
+
 
 }
 
@@ -438,9 +444,11 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        serialize_key(scdr, data.writer_guid());
+    serialize_key(scdr, data.writer_guid());
 
-                        serialize_key(scdr, data.sequence_number());
+
+    serialize_key(scdr, data.sequence_number());
+
 
 }
 
@@ -542,9 +550,11 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        serialize_key(scdr, data.requestId());
+    serialize_key(scdr, data.requestId());
 
-                        scdr << data.instanceName();
+
+    scdr << data.instanceName();
+
 
 }
 
@@ -646,9 +656,11 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        serialize_key(scdr, data.relatedRequestId());
+    serialize_key(scdr, data.relatedRequestId());
 
-                        scdr << data.remoteEx();
+
+    scdr << data.remoteEx();
+
 
 }
 

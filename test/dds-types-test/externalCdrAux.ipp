@@ -109,7 +109,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.value();
+    scdr << data.value();
+
 
 }
 
@@ -189,7 +190,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.value();
+    scdr << data.value();
+
 
 }
 
@@ -269,7 +271,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.value();
+    scdr << data.value();
+
 
 }
 
@@ -349,7 +352,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.value();
+    scdr << data.value();
+
 
 }
 
@@ -429,7 +433,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.value();
+    scdr << data.value();
+
 
 }
 
@@ -509,7 +514,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.value();
+    scdr << data.value();
+
 
 }
 
@@ -589,7 +595,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.value();
+    scdr << data.value();
+
 
 }
 
@@ -669,7 +676,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.value();
+    scdr << data.value();
+
 
 }
 
@@ -749,7 +757,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.value();
+    scdr << data.value();
+
 
 }
 
@@ -829,7 +838,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.value();
+    scdr << data.value();
+
 
 }
 
@@ -909,7 +919,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.value();
+    scdr << data.value();
+
 
 }
 
@@ -989,7 +1000,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.value();
+    scdr << data.value();
+
 
 }
 
@@ -1069,7 +1081,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.value();
+    scdr << data.value();
+
 
 }
 
@@ -1149,7 +1162,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.value();
+    scdr << data.value();
+
 
 }
 
@@ -1229,7 +1243,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.value();
+    scdr << data.value();
+
 
 }
 
@@ -1309,7 +1324,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.value();
+    scdr << data.value();
+
 
 }
 
@@ -1389,8 +1405,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.value();
-
 }
 
 
@@ -1469,7 +1483,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.value();
+    scdr << data.value();
+
 
 }
 
@@ -1553,7 +1568,12 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        serialize_key(scdr, *data.value());
+    if (!data.value())
+    {
+        throw eprosima::fastcdr::exception::BadParamException("External member is null");
+    }
+    serialize_key(scdr, *data.value());
+
 
 }
 
@@ -1644,9 +1664,11 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.s();
+    scdr << data.s();
 
-                        scdr << data.l();
+
+    scdr << data.l();
+
 
 }
 
@@ -1730,7 +1752,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        serialize_key(scdr, data.value());
+    serialize_key(scdr, data.value());
+
 
 }
 
@@ -1814,7 +1837,12 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        serialize_key(scdr, *data.value());
+    if (!data.value())
+    {
+        throw eprosima::fastcdr::exception::BadParamException("External member is null");
+    }
+    serialize_key(scdr, *data.value());
+
 
 }
 
@@ -1900,10 +1928,15 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        if (data.value().has_value())
-                        {
-                            serialize_key(scdr, *data.value().value());
-                        }
+    if (data.value().has_value())
+    {
+        if (!data.value().value())
+        {
+            throw eprosima::fastcdr::exception::BadParamException("External member is null");
+        }
+        serialize_key(scdr, *data.value().value());
+
+    }
 
 }
 
@@ -1994,9 +2027,11 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.l();
+    scdr << data.l();
 
-                        scdr << data.ext();
+
+    scdr << data.ext();
+
 
 }
 
@@ -2238,9 +2273,11 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.s();
+    scdr << data.s();
 
-                        scdr << data.u();
+
+    scdr << data.u();
+
 
 }
 
@@ -2482,9 +2519,11 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.s();
+    scdr << data.s();
 
-                        scdr << data.c();
+
+    scdr << data.c();
+
 
 }
 
@@ -2579,9 +2618,11 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.o();
+    scdr << data.o();
 
-                        serialize_key(scdr, data.s());
+
+    serialize_key(scdr, data.s());
+
 
 }
 

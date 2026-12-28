@@ -121,9 +121,11 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_InnerEnumHelper();
+    scdr << data.var_InnerEnumHelper();
 
-                        scdr << data.var_scoped_InnerEnumHelper();
+
+    scdr << data.var_scoped_InnerEnumHelper();
+
 
 }
 
@@ -205,7 +207,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_InnerBitMaskHelper();
+    scdr << data.var_InnerBitMaskHelper();
+
 
 }
 
@@ -287,7 +290,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_InnerBoundedBitMaskHelper();
+    scdr << data.var_InnerBoundedBitMaskHelper();
+
 
 }
 
@@ -369,7 +373,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_enumwithvalues();
+    scdr << data.var_enumwithvalues();
+
 
 }
 

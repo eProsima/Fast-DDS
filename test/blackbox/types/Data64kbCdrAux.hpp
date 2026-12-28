@@ -25,7 +25,7 @@
 #include "Data64kb.hpp"
 
 constexpr uint32_t Data64kb_max_cdr_typesize {64004UL};
-constexpr uint32_t Data64kb_max_key_cdr_typesize {0UL};
+constexpr uint32_t Data64kb_max_key_cdr_typesize {64000UL};
 
 
 namespace eprosima {

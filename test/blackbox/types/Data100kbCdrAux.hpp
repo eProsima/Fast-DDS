@@ -25,7 +25,7 @@
 #include "Data100kb.hpp"
 
 constexpr uint32_t Data100kb_max_cdr_typesize {102408UL};
-constexpr uint32_t Data100kb_max_key_cdr_typesize {0UL};
+constexpr uint32_t Data100kb_max_key_cdr_typesize {102404UL};
 
 
 namespace eprosima {

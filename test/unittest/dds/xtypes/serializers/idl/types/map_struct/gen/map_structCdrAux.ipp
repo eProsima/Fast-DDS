@@ -111,7 +111,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.value();
+    scdr << data.value();
+
 
 }
 
@@ -215,14 +216,6 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.my_basic_map();
-
-                        scdr << data.my_complex_map();
-
-                        scdr << data.my_basic_bounded_map();
-
-                        scdr << data.my_complex_bounded_map();
-
 }
 
 
