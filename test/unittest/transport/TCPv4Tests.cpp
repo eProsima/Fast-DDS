@@ -12,10 +12,24 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+#include <algorithm>
+#include <array>
 #include <atomic>
+#include <chrono>
+#include <cstddef>
+#include <cstdint>
+#include <cstring>
+#include <exception>
+#include <functional>
+#include <iostream>
 #include <limits>
 #include <memory>
+#include <regex>
+#include <set>
+#include <string>
+#include <system_error>
 #include <thread>
+#include <vector>
 
 #include <asio.hpp>
 #include <gtest/gtest.h>
@@ -30,6 +44,7 @@
 #include <fastrtps/utils/IPLocator.h>
 #include <rtps/transport/TCPv4Transport.h>
 #include <rtps/transport/tcp/RTCPHeader.h>
+#include <rtps/transport/tcp/TCPControlMessage.h>
 #if TLS_FOUND
 #include <rtps/transport/TCPAcceptorSecure.h>
 #endif // if TLS_FOUND
@@ -39,6 +54,20 @@ using namespace eprosima::fastrtps::rtps;
 using RTCPMessageManager = eprosima::fastdds::rtps::RTCPMessageManager;
 using TCPv4Transport = eprosima::fastdds::rtps::TCPv4Transport;
 using TCPHeader = eprosima::fastdds::rtps::TCPHeader;
+using eprosima::fastdds::rtps::CheckLogicalPortsRequest_t;
+using eprosima::fastdds::rtps::CheckLogicalPortsResponse_t;
+using eprosima::fastdds::rtps::OpenLogicalPortRequest_t;
+using eprosima::fastdds::rtps::ResponseCode;
+using eprosima::fastdds::rtps::TCPControlMsgHeader;
+using eprosima::fastdds::rtps::TCPCPMKind;
+using eprosima::fastdds::rtps::TCPTransactionId;
+using eprosima::fastdds::rtps::CHECK_LOGICAL_PORT_REQUEST;
+using eprosima::fastdds::rtps::CHECK_LOGICAL_PORT_RESPONSE;
+using eprosima::fastdds::rtps::OPEN_LOGICAL_PORT_REQUEST;
+using eprosima::fastdds::rtps::OPEN_LOGICAL_PORT_RESPONSE;
+using eprosima::fastdds::rtps::RETCODE_BAD_REQUEST;
+using eprosima::fastdds::rtps::RETCODE_INVALID_PORT;
+using eprosima::fastdds::rtps::RETCODE_OK;
 #if TLS_FOUND
 using TCPAcceptorSecure = eprosima::fastdds::rtps::TCPAcceptorSecure;
 #endif // if TLS_FOUND
@@ -2873,7 +2902,14 @@ protected:
 
     void SetUp() override
     {
-        TCPv4TransportDescriptor descriptor;
+        create_channel(TCPv4TransportDescriptor());
+    }
+
+    void create_channel(
+            const TCPv4TransportDescriptor& descriptor)
+    {
+        channel_.reset();
+        rtcp_manager_.reset();
         transport_ = std::make_unique<MockTCPv4Transport>(descriptor);
         transport_->init();
 
@@ -2916,6 +2952,139 @@ protected:
         buf[21] = static_cast<octet>((inner_payload_length >> 24) & 0xFF);
 
         return buf;
+    }
+
+    // Offsets in the messages sent by the RTCPMessageManager
+    static constexpr size_t control_header_offset = 14;                            // After the TCPHeader
+    static constexpr size_t control_content_offset = control_header_offset + 16;   // After the TCPControlMsgHeader
+    static constexpr size_t request_payload_offset = control_content_offset + 6;   // After encapsulation and length
+
+    MockTCPChannelResource& mock_channel()
+    {
+        return *std::static_pointer_cast<MockTCPChannelResource>(channel_);
+    }
+
+    //! Process an RTCP control message, as if it had been received from the remote peer.
+    ResponseCode receive_control_message(
+            TCPCPMKind kind,
+            const TCPTransactionId& transaction_id,
+            const std::vector<octet>& content)
+    {
+        TCPControlMsgHeader header;
+        header.kind(kind);
+        header.endianess(DEFAULT_ENDIAN);
+        header.length(static_cast<uint16_t>(TCPControlMsgHeader::size() + content.size()));
+        header.transaction_id(transaction_id);
+
+        std::vector<octet> buffer(TCPControlMsgHeader::size() + content.size());
+        std::memcpy(buffer.data(), &header, TCPControlMsgHeader::size());
+        std::copy(content.begin(), content.end(), buffer.begin() + TCPControlMsgHeader::size());
+
+        mock_channel().send_called = false;
+        return rtcp_manager_->processRTCPMessage(channel_, buffer.data(), buffer.size(), DEFAULT_ENDIAN);
+    }
+
+    //! Receive an OPEN_LOGICAL_PORT_RESPONSE refusing a port.
+    void receive_open_port_refusal(
+            const TCPTransactionId& transaction_id)
+    {
+        std::vector<octet> content;
+        append(content, static_cast<uint32_t>(RETCODE_INVALID_PORT));
+        receive_control_message(OPEN_LOGICAL_PORT_RESPONSE, transaction_id, content);
+    }
+
+    //! Receive a CHECK_LOGICAL_PORT_RESPONSE offering some ports.
+    void receive_check_ports_response(
+            const TCPTransactionId& transaction_id,
+            const std::vector<uint16_t>& available_ports)
+    {
+        CheckLogicalPortsResponse_t response;
+        response.availableLogicalPorts(available_ports);
+        SerializedPayload_t payload(
+            static_cast<uint32_t>(CheckLogicalPortsResponse_t::getBufferCdrSerializedSize(response)));
+        ASSERT_TRUE(response.serialize(&payload));
+
+        std::vector<octet> content;
+        append(content, static_cast<uint32_t>(RETCODE_OK));
+        append(content, payload.encapsulation);
+        append(content, payload.length);
+        content.insert(content.end(), payload.data, payload.data + payload.length);
+        receive_control_message(CHECK_LOGICAL_PORT_RESPONSE, transaction_id, content);
+    }
+
+    //! Get the kind of the last message sent. Should only be called when a message has been sent.
+    TCPCPMKind sent_kind()
+    {
+        return static_cast<TCPCPMKind>(mock_channel().last_send_data.at(control_header_offset));
+    }
+
+    //! Get the transaction id of the last message sent. Should only be called when a message has been sent.
+    TCPTransactionId sent_transaction_id()
+    {
+        TCPTransactionId id;
+        id = &mock_channel().last_send_data.at(control_header_offset + 4);
+        return id;
+    }
+
+    //! Deserialize the payload of the last request sent.
+    template<typename T>
+    T sent_request()
+    {
+        T request;
+        auto& data = mock_channel().last_send_data;
+        SerializedPayload_t payload(static_cast<uint32_t>(data.size() - request_payload_offset));
+        payload.length = payload.max_size;
+        std::memcpy(payload.data, data.data() + request_payload_offset, payload.length);
+        EXPECT_TRUE(request.deserialize(&payload));
+        return request;
+    }
+
+    /**
+     * Ask the remote peer to open a logical port, which refuses it.
+     * @return The candidates of the CHECK_LOGICAL_PORT_REQUEST sent as a result, empty if it was not sent.
+     */
+    std::vector<uint16_t> refuse_logical_port(
+            uint16_t port)
+    {
+        mock_channel().send_called = false;
+        channel_->add_logical_port(port, rtcp_manager_.get());
+        EXPECT_TRUE(mock_channel().send_called);
+        EXPECT_EQ(sent_kind(), OPEN_LOGICAL_PORT_REQUEST);
+        EXPECT_EQ(sent_request<OpenLogicalPortRequest_t>().logicalPort(), port);
+
+        receive_open_port_refusal(sent_transaction_id());
+        if (!mock_channel().send_called)
+        {
+            return {};
+        }
+        EXPECT_EQ(sent_kind(), CHECK_LOGICAL_PORT_REQUEST);
+        return sent_request<CheckLogicalPortsRequest_t>().logicalPortsRange();
+    }
+
+    /**
+     * Check that a message is deserialized when its payload is complete, and rejected when its last two bytes are
+     * missing. The missing bytes follow the truncated payload in memory, so using them does not fail on its own.
+     */
+    template<typename T>
+    static void check_truncated_payload(
+            T message)
+    {
+        SerializedPayload_t payload(static_cast<uint32_t>(T::getBufferCdrSerializedSize(message)));
+        ASSERT_TRUE(message.serialize(&payload));
+
+        T output;
+        EXPECT_TRUE(output.deserialize(&payload));
+        payload.length -= 2;
+        EXPECT_FALSE(output.deserialize(&payload));
+    }
+
+    template<typename T>
+    static void append(
+            std::vector<octet>& buffer,
+            const T& value)
+    {
+        const octet* data = reinterpret_cast<const octet*>(&value);
+        buffer.insert(buffer.end(), data, data + sizeof(T));
     }
 
     std::unique_ptr<MockTCPv4Transport> transport_;
@@ -2997,6 +3166,219 @@ TEST_F(RTCPMessageManagerTests, process_message_too_short)
         channel_, buf.data(), buf.size(), Endianness_t::LITTLEEND);
 
     EXPECT_EQ(result, RETCODE_BAD_REQUEST);
+}
+
+/**
+ * @test Regression for GHSA-836r-cjfg-wpcj.
+ *
+ * When the remote peer refuses a logical port, the ports following it should be checked, up to the highest one.
+ */
+TEST_F(RTCPMessageManagerTests, refused_logical_port_close_to_the_highest_one)
+{
+    // With the default range (20) and increment (2), ports from 65495 on reach the highest one
+    const std::vector<uint16_t> refused_ports = {65493, 65494, 65495, 65496, 65497, 65530, 65534, 65535};
+    for (uint16_t refused_port : refused_ports)
+    {
+        SCOPED_TRACE(refused_port);
+        create_channel(TCPv4TransportDescriptor());
+        mock_channel().set_established();
+
+        // Candidates start on the first user port of the domain
+        std::vector<uint16_t> expected_ports;
+        uint32_t last_port = (std::min)(refused_port + 40u, 65535u);
+        for (uint32_t port = 65411; port <= last_port; port += 2)
+        {
+            if (port != refused_port)
+            {
+                expected_ports.push_back(static_cast<uint16_t>(port));
+            }
+        }
+        EXPECT_EQ(refuse_logical_port(refused_port), expected_ports);
+    }
+}
+
+/**
+ * @test Regression for GHSA-836r-cjfg-wpcj.
+ *
+ * The search of a logical port should end at the highest one when the configured range goes beyond it, even if the
+ * range does not fit in a signed 32-bit integer.
+ */
+TEST_F(RTCPMessageManagerTests, refused_logical_port_with_wide_search_range)
+{
+    TCPv4TransportDescriptor descriptor;
+    descriptor.logical_port_range = 30000;
+    descriptor.max_logical_port = 65535;
+    create_channel(descriptor);
+    mock_channel().set_established();
+    std::vector<uint16_t> candidates = refuse_logical_port(7411);
+    ASSERT_FALSE(candidates.empty());
+    EXPECT_EQ(candidates.front(), 7413u);
+    EXPECT_EQ(candidates.back(), 65535u);
+    EXPECT_EQ(candidates.size(), (65535u - 7411u) / 2u);
+
+    descriptor.logical_port_range = 65535;
+    descriptor.logical_port_increment = 65535;
+    create_channel(descriptor);
+    mock_channel().set_established();
+    // The only candidate would be the refused port
+    EXPECT_TRUE(refuse_logical_port(7411).empty());
+}
+
+/**
+ * @test Regression for GHSA-836r-cjfg-wpcj.
+ *
+ * A port that was not in the CHECK_LOGICAL_PORT_REQUEST should not be opened when the remote peer offers it in its
+ * response.
+ */
+TEST_F(RTCPMessageManagerTests, offered_logical_port_not_requested)
+{
+    const std::vector<uint16_t> offered_ports = {0, 7410, 7412, 7453, 65530, 65535};
+    for (uint16_t offered_port : offered_ports)
+    {
+        SCOPED_TRACE(offered_port);
+        create_channel(TCPv4TransportDescriptor());
+        mock_channel().set_established();
+
+        // Only the port not requested is offered
+        std::vector<uint16_t> candidates = refuse_logical_port(7411);
+        ASSERT_FALSE(candidates.empty());
+        ASSERT_EQ(candidates.back(), 7451u);
+        receive_check_ports_response(sent_transaction_id(), {offered_port});
+        EXPECT_FALSE(channel_->is_logical_port_added(offered_port));
+
+        // It is offered before one that was requested
+        create_channel(TCPv4TransportDescriptor());
+        mock_channel().set_established();
+        ASSERT_FALSE(refuse_logical_port(7411).empty());
+        receive_check_ports_response(sent_transaction_id(), {offered_port, 7415});
+        EXPECT_FALSE(channel_->is_logical_port_added(offered_port));
+        EXPECT_TRUE(channel_->is_logical_port_added(7415));
+        ASSERT_TRUE(mock_channel().send_called);
+        EXPECT_EQ(sent_kind(), OPEN_LOGICAL_PORT_REQUEST);
+        EXPECT_EQ(sent_request<OpenLogicalPortRequest_t>().logicalPort(), 7415u);
+    }
+}
+
+/**
+ * @test Regression for GHSA-836r-cjfg-wpcj.
+ *
+ * The search of a logical port should end when the remote peer has no available port. Each response without ports moves
+ * the search forward, until the highest port is reached.
+ */
+TEST_F(RTCPMessageManagerTests, logical_port_search_ends_without_available_ports)
+{
+    const std::vector<uint16_t> refused_ports = {64000, 65530, 65533, 65534, 65535};
+    for (uint16_t refused_port : refused_ports)
+    {
+        SCOPED_TRACE(refused_port);
+        create_channel(TCPv4TransportDescriptor());
+        mock_channel().set_established();
+
+        std::vector<uint16_t> candidates = refuse_logical_port(refused_port);
+        size_t num_requests = 0;
+        while (!candidates.empty() && num_requests < 1000)
+        {
+            ++num_requests;
+            receive_check_ports_response(sent_transaction_id(), {});
+            candidates.clear();
+            if (mock_channel().send_called)
+            {
+                ASSERT_EQ(sent_kind(), CHECK_LOGICAL_PORT_REQUEST);
+                candidates = sent_request<CheckLogicalPortsRequest_t>().logicalPortsRange();
+            }
+        }
+        EXPECT_GT(num_requests, 0u);
+        EXPECT_LT(num_requests, 1000u);
+    }
+}
+
+/**
+ * @test Deserializing a control message should not use the bytes following its payload.
+ */
+TEST_F(RTCPMessageManagerTests, control_messages_do_not_read_past_the_payload)
+{
+    using namespace eprosima::fastdds::rtps;
+
+    Locator_t locator;
+    locator.kind = LOCATOR_KIND_TCPv4;
+    locator.port = 7410;
+    IPLocator::setIPv4(locator, 127, 0, 0, 1);
+
+    {
+        SCOPED_TRACE("ConnectionRequest_t");
+        ConnectionRequest_t message;
+        message.protocolVersion(c_rtcpProtocolVersion);
+        message.transportLocator(locator);
+        check_truncated_payload(message);
+    }
+    {
+        SCOPED_TRACE("OpenLogicalPortRequest_t");
+        OpenLogicalPortRequest_t message;
+        message.logicalPort(7411);
+        check_truncated_payload(message);
+    }
+    {
+        SCOPED_TRACE("CheckLogicalPortsRequest_t");
+        CheckLogicalPortsRequest_t message;
+        message.logicalPortsRange(std::vector<uint16_t>{7411, 7413});
+        check_truncated_payload(message);
+    }
+    {
+        SCOPED_TRACE("KeepAliveRequest_t");
+        KeepAliveRequest_t message;
+        message.locator(locator);
+        check_truncated_payload(message);
+    }
+    {
+        SCOPED_TRACE("LogicalPortIsClosedRequest_t");
+        LogicalPortIsClosedRequest_t message;
+        message.logicalPort(7411);
+        check_truncated_payload(message);
+    }
+    {
+        SCOPED_TRACE("BindConnectionResponse_t");
+        BindConnectionResponse_t message;
+        message.locator(locator);
+        check_truncated_payload(message);
+    }
+    {
+        SCOPED_TRACE("CheckLogicalPortsResponse_t");
+        CheckLogicalPortsResponse_t message;
+        message.availableLogicalPorts(std::vector<uint16_t>{7411, 7413});
+        check_truncated_payload(message);
+    }
+}
+
+/**
+ * @test A CHECK_LOGICAL_PORT_REQUEST filling the whole reception buffer (65500 bytes), and claiming two more ports
+ * than it has, should be rejected without reading past the buffer.
+ */
+TEST_F(RTCPMessageManagerTests, process_check_logical_ports_request_oob_read)
+{
+    mock_channel().set_established();
+
+    constexpr size_t body_size = 65500;
+    constexpr size_t payload_size = body_size - 16 - 6;       // After TCPControlMsgHeader, encapsulation and length
+    constexpr size_t actual_ports = (payload_size - 8) / 2;   // After CDR encapsulation and sequence length
+
+    std::vector<octet> content;
+    append(content, static_cast<uint16_t>(CDR_LE));
+    append(content, static_cast<uint32_t>(payload_size));
+    const std::vector<octet> cdr_encapsulation = {0x00, DEFAULT_ENDIAN == LITTLEEND ? 0x01 : 0x00, 0x00, 0x00};
+    content.insert(content.end(), cdr_encapsulation.begin(), cdr_encapsulation.end());
+    append(content, static_cast<uint32_t>(actual_ports + 2));
+    content.resize(body_size - TCPControlMsgHeader::size(), 0x01);
+
+    TCPTransactionId transaction_id;
+    transaction_id = 1u;
+    EXPECT_EQ(receive_control_message(CHECK_LOGICAL_PORT_REQUEST, transaction_id, content), RETCODE_OK);
+
+    // The response carries RETCODE_BAD_REQUEST
+    ASSERT_TRUE(mock_channel().send_called);
+    ASSERT_GE(mock_channel().last_send_data.size(), control_content_offset + sizeof(uint32_t));
+    uint32_t response_code = 0;
+    std::memcpy(&response_code, mock_channel().last_send_data.data() + control_content_offset, sizeof(uint32_t));
+    EXPECT_EQ(response_code, static_cast<uint32_t>(RETCODE_BAD_REQUEST));
 }
 
 // Regression test for redmine issue #24583.

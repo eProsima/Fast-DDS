@@ -137,6 +137,37 @@ public:
         return std::find(m_changes.cbegin(), m_changes.cend(), change);
     }
 
+    //! Add a change without modifying it, so it can be found with get_change_nts
+    void insert_change_nts(
+            CacheChange_t* change)
+    {
+        m_changes.push_back(change);
+    }
+
+    const_iterator get_change_nts(
+            const SequenceNumber_t& seq,
+            const GUID_t& guid,
+            CacheChange_t** change,
+            const_iterator hint) const
+    {
+        *change = nullptr;
+
+        const_iterator it = hint;
+        for (; it != m_changes.cend(); ++it)
+        {
+            if ((*it)->writerGUID == guid && (*it)->sequenceNumber >= seq)
+            {
+                if ((*it)->sequenceNumber == seq)
+                {
+                    *change = *it;
+                }
+                break;
+            }
+        }
+
+        return it;
+    }
+
     const_iterator changesBegin() const
     {
         return m_changes.cbegin();

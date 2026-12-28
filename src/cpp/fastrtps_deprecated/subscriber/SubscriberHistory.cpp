@@ -19,6 +19,8 @@
 
 #include <fastrtps/subscriber/SubscriberHistory.h>
 
+#include <cstddef>
+#include <cstdint>
 #include <limits>
 #include <mutex>
 
@@ -75,6 +77,26 @@ static HistoryAttributes to_history_attributes(
     }
 
     return HistoryAttributes(mempolicy, payloadMaxSize, initial_samples, max_samples);
+}
+
+/**
+ * Check if a change can be added while keeping room for the missing changes that precede it.
+ *
+ * @param current_changes  Number of changes already stored.
+ * @param missing_changes  Number of missing changes to keep room for. It comes from the sequence numbers sent by the
+ *                         writer, so it could be huge.
+ * @param max_changes      Maximum number of changes. The highest value means there is no limit.
+ *
+ * @return true when there is room for the change.
+ */
+static bool has_room_for_change(
+        size_t current_changes,
+        size_t missing_changes,
+        int32_t max_changes)
+{
+    const size_t limit = static_cast<size_t>(max_changes);
+    const bool unlimited = (std::numeric_limits<int32_t>::max)() == max_changes;
+    return current_changes < limit && (unlimited || missing_changes < limit - current_changes);
 }
 
 SubscriberHistory::SubscriberHistory(
@@ -153,7 +175,7 @@ bool SubscriberHistory::can_change_be_added_nts(
 
     will_never_be_accepted = false;
     return (KEEP_ALL_HISTORY_QOS != history_qos_.kind) ||
-           (m_changes.size() + unknown_missing_changes_up_to < static_cast<size_t>(resource_limited_qos_.max_samples));
+           has_room_for_change(m_changes.size(), unknown_missing_changes_up_to, resource_limited_qos_.max_samples);
 }
 
 bool SubscriberHistory::received_change(
@@ -175,7 +197,7 @@ bool SubscriberHistory::received_change_keep_all_no_key(
         size_t unknown_missing_changes_up_to)
 {
     // TODO(Ricardo) Check
-    if (m_changes.size() + unknown_missing_changes_up_to < static_cast<size_t>(resource_limited_qos_.max_samples))
+    if (has_room_for_change(m_changes.size(), unknown_missing_changes_up_to, resource_limited_qos_.max_samples))
     {
         return add_received_change(a_change);
     }

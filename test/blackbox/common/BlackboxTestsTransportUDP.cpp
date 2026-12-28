@@ -12,6 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+#include <chrono>
 #include <cstdint>
 #include <mutex>
 #include <thread>
@@ -26,6 +27,7 @@
 
 #include "BlackboxTests.hpp"
 #include "DatagramInjectionTransport.hpp"
+#include "MaliciousNackFrag.hpp"
 #include "PubSubReader.hpp"
 #include "PubSubWriter.hpp"
 #include "UDPMessageSender.hpp"
@@ -1273,6 +1275,216 @@ TEST(TransportUDP, MaliciousDataLargeSequenceNumberGap)
     reader.destroy();
 }
 
+/**
+ * Send two samples on behalf of a matched reliable writer, with a jump in their sequence numbers, and then tell the
+ * reader that the samples in between are not available, so the second one can be delivered.
+ *
+ * @param second_sn        Sequence number of the second sample. The first one has sequence number 1.
+ * @param use_gap          Whether to skip the samples in between with a GAP instead of a HEARTBEAT.
+ * @param max_samples      Value for the max_samples resource limit of the reader.
+ * @param second_accepted  Whether the reader should deliver the second sample.
+ */
+static void malicious_sequence_number_jump_test(
+        const SequenceNumber_t& second_sn,
+        bool use_gap,
+        int32_t max_samples,
+        bool second_accepted)
+{
+#if FASTDDS_IS_BIG_ENDIAN_TARGET
+    constexpr octet endianness_flag = 0x00;
+#else
+    constexpr octet endianness_flag = 0x01;
+#endif  // FASTDDS_IS_BIG_ENDIAN_TARGET
+
+    auto udp_transport = std::make_shared<UDPv4TransportDescriptor>();
+    PubSubWriter<HelloWorldPubSubType> writer(TEST_TOPIC_NAME);
+    PubSubReader<HelloWorldPubSubType> reader(TEST_TOPIC_NAME);
+
+    // The writer does not send any sample by itself
+    writer.disable_builtin_transport().add_user_transport_to_pparams(udp_transport)
+            .datasharing_off()
+            .reliability(eprosima::fastdds::dds::RELIABLE_RELIABILITY_QOS)
+            .init();
+    EXPECT_TRUE(writer.isInitialized());
+
+    // Set custom reader locator so we can send malicious data to a known location
+    Locator_t reader_locator;
+    EXPECT_TRUE(IPLocator::setIPv4(reader_locator, "127.0.0.1"));
+    reader_locator.port = global_port;
+    reader.disable_builtin_transport().add_user_transport_to_pparams(udp_transport)
+            .datasharing_off()
+            .reliability(eprosima::fastdds::dds::RELIABLE_RELIABILITY_QOS)
+            .history_kind(eprosima::fastdds::dds::KEEP_LAST_HISTORY_QOS)
+            .history_depth(10)
+            .resource_limits_max_samples(max_samples)
+            .add_to_unicast_locator_list("127.0.0.1", global_port)
+            .init();
+    EXPECT_TRUE(reader.isInitialized());
+
+    writer.wait_discovery();
+    reader.wait_discovery();
+
+    auto data = default_helloworld_data_generator(2);
+    auto expected_data = data;
+    if (!second_accepted)
+    {
+        expected_data.pop_back();
+    }
+    reader.startReception(expected_data);
+
+    UDPMessageSender fake_msg_sender;
+    const GUID_t writer_guid = writer.datawriter_guid();
+    const EntityId_t reader_id = reader.datareader_guid().entityId;
+    std::vector<octet> body;
+    auto append = [&body](const void* value, size_t size)
+            {
+                const octet* bytes = static_cast<const octet*>(value);
+                body.insert(body.end(), bytes, bytes + size);
+            };
+    auto append_uint32 = [&append](uint32_t value)
+            {
+                append(&value, sizeof(value));
+            };
+    auto append_sn = [&append_uint32](const SequenceNumber_t& sn)
+            {
+                append_uint32(static_cast<uint32_t>(sn.high));
+                append_uint32(sn.low);
+            };
+    auto send_submessage = [&](octet kind, octet flags)
+            {
+                const uint16_t length = static_cast<uint16_t>(body.size());
+                std::vector<octet> datagram = {'R', 'T', 'P', 'S', 0x02, 0x03, 0x01, 0x0f};
+                datagram.insert(datagram.end(), writer_guid.guidPrefix.value,
+                        writer_guid.guidPrefix.value + GuidPrefix_t::size);
+                datagram.push_back(kind);
+                datagram.push_back(static_cast<octet>(flags | endianness_flag));
+                const octet* length_bytes = reinterpret_cast<const octet*>(&length);
+                datagram.insert(datagram.end(), length_bytes, length_bytes + sizeof(length));
+                datagram.insert(datagram.end(), body.begin(), body.end());
+                body.clear();
+
+                CDRMessage_t msg(0);
+                const uint32_t msg_len = static_cast<uint32_t>(datagram.size());
+                msg.init(datagram.data(), msg_len);
+                msg.length = msg_len;
+                msg.pos = msg_len;
+                fake_msg_sender.send(msg, reader_locator);
+            };
+    auto send_sample = [&](const SequenceNumber_t& sn, HelloWorld& sample)
+            {
+                HelloWorldPubSubType type;
+                SerializedPayload_t payload(type.getSerializedSizeProvider(&sample)());
+                EXPECT_TRUE(type.serialize(&sample, &payload));
+
+                const uint16_t extra_flags_and_octets_to_inline_qos[2] = {0, 16};
+                append(extra_flags_and_octets_to_inline_qos, sizeof(extra_flags_and_octets_to_inline_qos));
+                append(reader_id.value, EntityId_t::size);
+                append(writer_guid.entityId.value, EntityId_t::size);
+                append_sn(sn);
+                append(payload.data, payload.length);
+                while (0 != body.size() % 4)
+                {
+                    body.push_back(0);
+                }
+                send_submessage(0x15, 0x04);
+            };
+
+    const SequenceNumber_t first_sn(0, 1u);
+    send_sample(first_sn, data.front());
+    send_sample(second_sn, data.back());
+
+    // Skip the samples in between
+    append(reader_id.value, EntityId_t::size);
+    append(writer_guid.entityId.value, EntityId_t::size);
+    if (use_gap)
+    {
+        append_sn(first_sn + 1);      // gapStart
+        append_sn(second_sn);         // gapList.base
+        append_uint32(0);             // gapList.numBits
+        send_submessage(0x08, 0x00);
+    }
+    else
+    {
+        append_sn(second_sn + 1);     // firstSN
+        append_sn(second_sn + 2);     // lastSN
+        append_uint32(0x7fffffffu);   // count
+        send_submessage(0x07, 0x02);  // Final flag
+    }
+
+    EXPECT_EQ(reader.block_for_all(std::chrono::seconds(5)), expected_data.size());
+
+    // When the second sample is not expected, give it some time to be wrongly processed
+    std::this_thread::sleep_for(std::chrono::milliseconds(500));
+    EXPECT_EQ(reader.getReceivedCount(), expected_data.size());
+
+    // This needs the mutex of the reader
+    reader.destroy();
+    writer.destroy();
+}
+
+/**
+ * @test Regression for GHSA-5p67-m5f6-wqqh.
+ *
+ * A reliable reader should process a jump in the sequence numbers of a writer without blocking, no matter how big the
+ * jump is, and should only accept the sample after the jump when max_samples leaves room for the missing ones.
+ */
+TEST(TransportUDP, MaliciousSequenceNumberJump)
+{
+    const int32_t unlimited = eprosima::fastdds::dds::LENGTH_UNLIMITED;
+    const SequenceNumber_t small_jump(0, 3u);
+    const SequenceNumber_t huge_jump(0x01000000, 3u);  // 2^56 + 3
+    const SequenceNumber_t highest_sn(0x7FFFFFFF, 0xFFFFFFFFu);  // 2^63 - 1
+
+    // Small jump skipped by a HEARTBEAT: both samples are delivered
+    {
+        SCOPED_TRACE("Small jump, HEARTBEAT, unlimited samples");
+        malicious_sequence_number_jump_test(small_jump, false, unlimited, true);
+    }
+
+    // Small jump skipped by a GAP: both samples are delivered
+    {
+        SCOPED_TRACE("Small jump, GAP, unlimited samples");
+        malicious_sequence_number_jump_test(small_jump, true, unlimited, true);
+    }
+
+    // Small jump with room for the missing sample in max_samples: both samples are delivered
+    {
+        SCOPED_TRACE("Small jump, HEARTBEAT, limited samples");
+        malicious_sequence_number_jump_test(small_jump, false, 5000, true);
+    }
+
+    // Huge jump skipped by a HEARTBEAT: both samples are delivered
+    {
+        SCOPED_TRACE("Huge jump, HEARTBEAT, unlimited samples");
+        malicious_sequence_number_jump_test(huge_jump, false, unlimited, true);
+    }
+
+    // Huge jump skipped by a GAP: both samples are delivered
+    {
+        SCOPED_TRACE("Huge jump, GAP, unlimited samples");
+        malicious_sequence_number_jump_test(huge_jump, true, unlimited, true);
+    }
+
+    // Huge jump without room for the missing samples in max_samples: the second sample is rejected
+    {
+        SCOPED_TRACE("Huge jump, HEARTBEAT, limited samples");
+        malicious_sequence_number_jump_test(huge_jump, false, 5000, false);
+    }
+
+    // Jump to the highest sequence number, skipped by a HEARTBEAT: both samples are delivered.
+    // Sequence numbers saturate, so firstSN and lastSN are also the highest one.
+    {
+        SCOPED_TRACE("Jump to the highest sequence number, HEARTBEAT, unlimited samples");
+        malicious_sequence_number_jump_test(highest_sn, false, unlimited, true);
+    }
+
+    // Jump to the highest sequence number, skipped by a GAP: both samples are delivered
+    {
+        SCOPED_TRACE("Jump to the highest sequence number, GAP, unlimited samples");
+        malicious_sequence_number_jump_test(highest_sn, true, unlimited, true);
+    }
+}
+
 // Test for ==operator UDPTransportDescriptor is not required as it is an abstract class and in UDPv4 is same method
 // Test for copy UDPTransportDescriptor is not required as it is an abstract class and in UDPv4 is same method
 
@@ -1715,6 +1927,28 @@ TEST(TransportUDP, MaliciousDataFragTinySampleHeapOverflow)
 
     // Reserving a tiny buffer must not overflow it.
     EXPECT_EQ(0u, reader.block_for_all(std::chrono::milliseconds(500)));
+}
+
+/**
+ * @test Regression for GHSA-59r6-wqgr-c8gj.
+ *
+ * A writer should ignore a NACK_FRAG requesting fragment 0, which does not exist, and keep on working.
+ */
+TEST(TransportUDP, MaliciousNackFragZeroFragment)
+{
+    malicious_nack_frag_test(std::make_shared<UDPv4TransportDescriptor>(), 0u, 1u, {0x80000000u});
+}
+
+/**
+ * @test Regression for GHSA-59r6-wqgr-c8gj.
+ *
+ * A writer should ignore a NACK_FRAG whose only requested fragment, base (0xFFFFFF02) + 255, wraps around to
+ * fragment 1, and keep on working.
+ */
+TEST(TransportUDP, MaliciousNackFragWrapsAroundToValidFragment)
+{
+    malicious_nack_frag_test(std::make_shared<UDPv4TransportDescriptor>(), 0xFFFFFF02u, 256u,
+            {0u, 0u, 0u, 0u, 0u, 0u, 0u, 1u});
 }
 
 #ifdef INSTANTIATE_TEST_SUITE_P

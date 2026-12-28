@@ -1,3 +1,8 @@
+#include <cstddef>
+#include <limits>
+#include <memory>
+#include <vector>
+
 #include <fastdds/subscriber/history/DataReaderHistory.hpp>
 #include <fastdds/rtps/reader/RTPSReader.h>
 #include <fastdds/dds/topic/TopicDataType.hpp>
@@ -230,6 +235,88 @@ TEST(DataReaderHistory, exclusive_ownership_keyed_sample_reception)
     ASSERT_TRUE(add_test_change(history, dw2_change, changes));
 
     ASSERT_EQ(18u, history.getHistorySize());
+}
+
+/*!
+ * Receive a change after another one, when there are missing changes in between.
+ *
+ * @return Whether the last change was accepted.
+ */
+static bool receive_after_missing_changes(
+        const DataReaderQos& qos,
+        size_t missing_changes,
+        SampleRejectedStatusKind& rejection_reason)
+{
+    const TypeSupport type(new TestType());
+    const Topic topic("test", "test");
+    DataReaderHistory history(type, topic, qos);
+    eprosima::fastrtps::RecursiveTimedMutex mutex;
+    eprosima::fastrtps::rtps::StatelessReader reader(&history, &mutex);
+    std::vector<std::unique_ptr<eprosima::fastrtps::rtps::CacheChange_t>> changes;
+
+    eprosima::fastrtps::rtps::CacheChange_t change;
+    change.writerGUID = {{}, 1};
+    EXPECT_TRUE(add_test_change(history, change, changes));
+
+    ++change.sequenceNumber;
+    return history.received_change(&change, missing_changes, rejection_reason);
+}
+
+/**
+ * @test Regression for GHSA-5p67-m5f6-wqqh.
+ *
+ * When there are resource limits, a change should only be accepted if there is room for it and for the missing changes
+ * that precede it, no matter how many they are.
+ */
+TEST(DataReaderHistory, huge_number_of_missing_changes_with_limits)
+{
+    constexpr size_t max_count = (std::numeric_limits<size_t>::max)();
+    SampleRejectedStatusKind reason;
+
+    for (HistoryQosPolicyKind kind : {KEEP_LAST_HISTORY_QOS, KEEP_ALL_HISTORY_QOS})
+    {
+        DataReaderQos qos;
+        qos.history().kind = kind;
+        qos.history().depth = 10;
+        qos.resource_limits().max_samples = 5000;
+        qos.resource_limits().max_samples_per_instance = 5000;
+
+        // There is room for 5000 changes: the one already received, the missing ones, and the last one.
+        EXPECT_TRUE(receive_after_missing_changes(qos, 4998u, reason));
+        EXPECT_EQ(NOT_REJECTED, reason);
+
+        for (size_t missing_changes : {size_t(4999u), max_count - 1u, max_count})
+        {
+            EXPECT_FALSE(receive_after_missing_changes(qos, missing_changes, reason)) << missing_changes;
+            EXPECT_EQ(REJECTED_BY_SAMPLES_LIMIT, reason) << missing_changes;
+        }
+    }
+}
+
+/**
+ * @test Regression for GHSA-5p67-m5f6-wqqh.
+ *
+ * When there are no resource limits, a change should be accepted no matter how many missing changes precede it.
+ */
+TEST(DataReaderHistory, huge_number_of_missing_changes_without_limits)
+{
+    constexpr size_t max_count = (std::numeric_limits<size_t>::max)();
+    SampleRejectedStatusKind reason;
+
+    for (HistoryQosPolicyKind kind : {KEEP_LAST_HISTORY_QOS, KEEP_ALL_HISTORY_QOS})
+    {
+        DataReaderQos qos;
+        qos.history().kind = kind;
+        qos.history().depth = 10;
+        qos.resource_limits().max_samples = LENGTH_UNLIMITED;
+        qos.resource_limits().max_samples_per_instance = LENGTH_UNLIMITED;
+
+        for (size_t missing_changes : {size_t(1u), size_t(0x7FFFFFFFu), max_count - 1u, max_count})
+        {
+            EXPECT_TRUE(receive_after_missing_changes(qos, missing_changes, reason)) << missing_changes;
+            EXPECT_EQ(NOT_REJECTED, reason) << missing_changes;
+        }
+    }
 }
 
 int main(

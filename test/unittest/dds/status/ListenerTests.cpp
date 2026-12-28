@@ -43,7 +43,6 @@
 using ::testing::StrictMock;
 using ::testing::NiceMock;
 using ::testing::Mock;
-using ::testing::_;
 
 using eprosima::fastrtps::rtps::RTPSDomain;
 
@@ -1344,15 +1343,18 @@ void verify_expectations_on_data_available (
     auto seq = change.sequenceNumber;
     bool notify_individual = false;
 
-    EXPECT_CALL(*RTPSDomain::reader_->history_, get_change(_, _, _))
-            .WillRepeatedly(testing::DoAll(testing::SetArgPointee<2>(&change), testing::Return(true)));
+    // The data reader looks the notified change up in its history
+    fastrtps::rtps::ReaderHistory* history = RTPSDomain::reader_->history_;
+    history->insert_change_nts(&change);
 
     RTPSDomain::reader_->listener_->on_data_available(nullptr, change.writerGUID, seq, seq, notify_individual);
 
     Mock::VerifyAndClearExpectations(&datareader_listener_);
     Mock::VerifyAndClearExpectations(&subscriber_listener_);
     Mock::VerifyAndClearExpectations(&participant_listener_);
-    Mock::VerifyAndClearExpectations(RTPSDomain::reader_->history_);
+
+    // Call the base class directly, as the change was not added to any instance
+    history->ReaderHistory::remove_change_nts(history->find_change_nts(&change));
 }
 
 TEST_F(UserListeners, data_available)

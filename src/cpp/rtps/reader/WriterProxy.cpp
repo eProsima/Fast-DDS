@@ -19,6 +19,11 @@
 
 #include <rtps/reader/WriterProxy.h>
 
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <limits>
+
 #include <fastdds/dds/log/Log.hpp>
 
 #include <fastdds/rtps/builtin/data/WriterProxyData.h>
@@ -49,6 +54,16 @@
 namespace eprosima {
 namespace fastrtps {
 namespace rtps {
+
+/**
+ * Convert a number of changes into size_t, saturating on platforms where it has less than 64 bits.
+ */
+static size_t saturate_to_size(
+        uint64_t number_of_changes)
+{
+    constexpr uint64_t max_size = (std::numeric_limits<size_t>::max)();
+    return static_cast<size_t>((std::min)(number_of_changes, max_size));
+}
 
 WriterProxy::~WriterProxy()
 {
@@ -426,20 +441,18 @@ size_t WriterProxy::unknown_missing_changes_up_to(
     assert(get_mutex_owner() == get_thread_id());
 #endif // SHOULD_DEBUG_LINUX
 
-    uint32_t returnedValue = 0;
+    uint64_t returnedValue = 0;
 
     if (seq_num > changes_from_writer_low_mark_)
     {
         SequenceNumber_t first_missing = changes_from_writer_low_mark_ + 1;
-        SequenceNumberSet_t sns(first_missing);
-        SequenceNumberDiff d_fun;
 
         for (SequenceNumber_t seq : changes_received_)
         {
             seq = std::min(seq, seq_num);
             if (first_missing < seq)
             {
-                returnedValue += d_fun(seq, first_missing);
+                returnedValue += seq.to64long() - first_missing.to64long();
             }
             first_missing = seq + 1;
             if (first_missing >= seq_num)
@@ -450,11 +463,11 @@ size_t WriterProxy::unknown_missing_changes_up_to(
 
         if (first_missing < seq_num)
         {
-            returnedValue += d_fun(seq_num, first_missing);
+            returnedValue += seq_num.to64long() - first_missing.to64long();
         }
     }
 
-    return returnedValue;
+    return saturate_to_size(returnedValue);
 }
 
 size_t WriterProxy::number_of_changes_from_writer() const
@@ -465,8 +478,7 @@ size_t WriterProxy::number_of_changes_from_writer() const
 
     if (max_sequence_number_ > changes_from_writer_low_mark_)
     {
-        SequenceNumberDiff d_fun;
-        return d_fun(max_sequence_number_, changes_from_writer_low_mark_);
+        return saturate_to_size(max_sequence_number_.to64long() - changes_from_writer_low_mark_.to64long());
     }
 
     return 0;
