@@ -625,6 +625,10 @@ bool WriterProxy::process_heartbeat(
         }
         else
         {
+            if (!liveliness_flag && are_there_missing_changes())
+            {
+                heartbeat_response_->restart_timer();
+            }
             assert_liveliness = liveliness_flag;
         }
 
