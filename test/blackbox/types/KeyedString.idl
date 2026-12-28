@@ -1,0 +1,7 @@
+// Keyed type whose string key moves the alignment padding of the key member that follows it.
+struct KeyedString
+{
+    @key string name;
+    @key long id;
+    unsigned long index;
+};

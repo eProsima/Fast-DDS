@@ -14,8 +14,11 @@
 
 #include "BlackboxTests.hpp"
 
+#include <iterator>
+#include <list>
 #include <memory>
 #include <mutex>
+#include <string>
 
 #include <fastdds/dds/core/policy/ParameterTypes.hpp>
 #include <fastdds/dds/topic/TypeSupport.hpp>
@@ -26,6 +29,7 @@
 
 #include "../types/HelloWorldPubSubTypes.hpp"
 #include "../types/KeyedHelloWorldPubSubTypes.hpp"
+#include "../types/KeyedStringPubSubTypes.hpp"
 #include "../utils/filter_helpers.hpp"
 #include "PubSubReader.hpp"
 #include "PubSubWriter.hpp"
@@ -521,6 +525,68 @@ TEST(KeyedTopic, key_only_payload)
 
     // Wait for key-only compute key to be called
     ts->wait_for_key_only_payload(2);
+}
+
+/**
+ * @test Regression test for redmine issue #25927
+ *
+ * The type support reuses its key buffer between calls to compute_key(). A string key moves the alignment padding of
+ * the key member that follows it, and Fast CDR skips that padding without writing it. If the key buffer is not
+ * cleared, the padding keeps bytes of previously serialized keys, so the same key can get a different instance handle
+ * each time it is written, and a KEEP_LAST writer keeps more than one sample of the same key.
+ *
+ * The writer writes two keys with strings of different lengths, twice. A late joining reader must only receive the
+ * last sample of each key.
+ */
+TEST(KeyedTopic, instance_handle_does_not_depend_on_previous_keys)
+{
+    PubSubWriter<KeyedStringPubSubType> writer(TEST_TOPIC_NAME);
+    PubSubReader<KeyedStringPubSubType> reader(TEST_TOPIC_NAME);
+
+    writer.
+            reliability(eprosima::fastdds::dds::RELIABLE_RELIABILITY_QOS).
+            durability_kind(eprosima::fastdds::dds::TRANSIENT_LOCAL_DURABILITY_QOS).
+            history_kind(eprosima::fastdds::dds::KEEP_LAST_HISTORY_QOS).
+            history_depth(1).
+            init();
+    ASSERT_TRUE(writer.isInitialized());
+
+    auto make_sample = [](
+        const std::string& name,
+        int32_t id,
+        uint32_t index)
+            {
+                KeyedString sample;
+                sample.name(name);
+                sample.id(id);
+                sample.index(index);
+                return sample;
+            };
+
+    std::list<KeyedString> data {
+        make_sample("short key", 1, 1),
+        make_sample("a much longer key", 1, 2),
+        make_sample("short key", 1, 3),
+        make_sample("a much longer key", 1, 4)
+    };
+    std::list<KeyedString> expected(std::next(data.begin(), 2), data.end());
+
+    writer.send(data);
+    ASSERT_TRUE(data.empty());
+
+    reader.
+            reliability(eprosima::fastdds::dds::RELIABLE_RELIABILITY_QOS).
+            durability_kind(eprosima::fastdds::dds::TRANSIENT_LOCAL_DURABILITY_QOS).
+            history_kind(eprosima::fastdds::dds::KEEP_ALL_HISTORY_QOS).
+            init();
+    ASSERT_TRUE(reader.isInitialized());
+
+    reader.wait_discovery();
+
+    // The reader fails the test if it receives a sample that is not expected, such as the first sample of a key.
+    reader.startReception(expected);
+    EXPECT_EQ(expected.size(), reader.block_for_all(std::chrono::seconds(5)));
+    EXPECT_TRUE(reader.data_not_received().empty());
 }
 
 /* Uncomment when DDS API supports NO_WRITERS_ALIVE

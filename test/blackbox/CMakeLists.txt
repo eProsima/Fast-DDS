@@ -119,6 +119,8 @@ set(BLACKBOXTESTS_SOURCE ${BLACKBOXTESTS_TEST_SOURCE}
     ${CMAKE_CURRENT_SOURCE_DIR}/types/KeyedData1mbTypeObjectSupport.cxx
     ${CMAKE_CURRENT_SOURCE_DIR}/types/KeyedHelloWorldPubSubTypes.cxx
     ${CMAKE_CURRENT_SOURCE_DIR}/types/KeyedHelloWorldTypeObjectSupport.cxx
+    ${CMAKE_CURRENT_SOURCE_DIR}/types/KeyedStringPubSubTypes.cxx
+    ${CMAKE_CURRENT_SOURCE_DIR}/types/KeyedStringTypeObjectSupport.cxx
     ${CMAKE_CURRENT_SOURCE_DIR}/types/core/core_typesPubSubTypes.cxx
     ${CMAKE_CURRENT_SOURCE_DIR}/types/core/core_typesTypeObjectSupport.cxx
     ${CMAKE_CURRENT_SOURCE_DIR}/types/StringTestPubSubTypes.cxx
