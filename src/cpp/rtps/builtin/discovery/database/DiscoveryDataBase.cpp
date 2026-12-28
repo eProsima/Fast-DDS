@@ -108,6 +108,23 @@ void DiscoveryDataBase::remove_related_alive_from_history_nts(
     }
 }
 
+void DiscoveryDataBase::remove_related_alive_from_history_nts(
+        fastdds::rtps::WriterHistory* writer_history,
+        const fastdds::rtps::GUID_t& entity_guid)
+{
+    // Iterate over changes in writer_history
+    for (auto chit = writer_history->changesBegin(); chit != writer_history->changesEnd();)
+    {
+        // Remove all DATA whose original entity was entity_guid from writer_history
+        if (entity_guid == guid_from_change(*chit))
+        {
+            chit = writer_history->remove_change(chit, false);
+            continue;
+        }
+        chit++;
+    }
+}
+
 std::vector<fastdds::rtps::CacheChange_t*> DiscoveryDataBase::clear()
 {
     // Cannot clear an enabled database, since there could be inconsistencies after the process
