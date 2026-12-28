@@ -765,6 +765,26 @@ bool StatelessReader::process_data_frag_msg(
                     return true;
                 }
 
+                if (work_change != nullptr && work_change->sequenceNumber == incomingChange->sequenceNumber &&
+                        (work_change->serializedPayload.length != sampleSize ||
+                        work_change->getFragmentSize() != incomingChange->getFragmentSize()))
+                {
+                    // DATA_FRAG submessages for the same (writerGUID, sequenceNumber) must declare the same
+                    // sampleSize and fragmentSize. Otherwise the reassembly would mix fragments from
+                    // different geometries and could deliver a corrupted sample.
+                    EPROSIMA_LOG_WARNING(RTPS_MSG_IN,
+                            IDSTRING "Discarding DATA_FRAG for " << incomingChange->sequenceNumber
+                                                                 << " with inconsistent geometry: sampleSize "
+                                                                 << sampleSize
+                                                                 << " (expected "
+                                                                 << work_change->serializedPayload.length
+                                                                 << "), fragmentSize "
+                                                                 << incomingChange->getFragmentSize()
+                                                                 << " (expected " << work_change->getFragmentSize()
+                                                                 << ")");
+                    return true;
+                }
+
                 bool will_never_be_accepted = false;
                 if (!history_->can_change_be_added_nts(writer_guid, sampleSize, 0, will_never_be_accepted))
                 {
