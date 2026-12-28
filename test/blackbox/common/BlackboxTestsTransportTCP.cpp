@@ -14,24 +14,42 @@
 
 #include "BlackboxTests.hpp"
 
-#include "TCPReqRepHelloWorldRequester.hpp"
-#include "TCPReqRepHelloWorldReplier.hpp"
-#include "PubSubReader.hpp"
-#include "PubSubWriter.hpp"
-
+#include <algorithm>
 #include <chrono>
-#include <thread>
+#include <cstdint>
+#include <cstring>
 #include <random>
+#include <thread>
+#include <vector>
 
+#include <asio.hpp>
 #include <gtest/gtest.h>
 
 #include <fastrtps/transport/TCPv4TransportDescriptor.h>
 #include <fastrtps/transport/TCPv6TransportDescriptor.h>
+#include <fastrtps/utils/IPLocator.h>
+#include <rtps/transport/tcp/RTCPHeader.h>
 
+#include "TCPReqRepHelloWorldRequester.hpp"
+#include "TCPReqRepHelloWorldReplier.hpp"
+#include "PubSubReader.hpp"
+#include "PubSubWriter.hpp"
 #include "DatagramInjectionTransport.hpp"
 
 using namespace eprosima::fastrtps;
 using namespace eprosima::fastrtps::rtps;
+using eprosima::fastdds::rtps::TCPControlMsgHeader;
+using eprosima::fastdds::rtps::TCPCPMKind;
+using eprosima::fastdds::rtps::TCPHeader;
+using eprosima::fastdds::rtps::TCPTransactionId;
+using eprosima::fastdds::rtps::BIND_CONNECTION_REQUEST;
+using eprosima::fastdds::rtps::BIND_CONNECTION_RESPONSE;
+using eprosima::fastdds::rtps::CHECK_LOGICAL_PORT_REQUEST;
+using eprosima::fastdds::rtps::CHECK_LOGICAL_PORT_RESPONSE;
+using eprosima::fastdds::rtps::KEEP_ALIVE_REQUEST;
+using eprosima::fastdds::rtps::KEEP_ALIVE_RESPONSE;
+using eprosima::fastdds::rtps::OPEN_LOGICAL_PORT_REQUEST;
+using eprosima::fastdds::rtps::OPEN_LOGICAL_PORT_RESPONSE;
 
 enum communication_type
 {
@@ -1246,6 +1264,393 @@ TEST_P(TransportTCP, TCP_initial_peers_connection)
 
     p2.block_for_all();
     p3.block_for_all();
+}
+
+/**
+ * Raw TCP peer speaking RTCP, the protocol used by the TCP transport to negotiate connections and logical ports.
+ * It accepts the connection, but refuses every logical port it is asked to open.
+ */
+class RefusingTCPPeer
+{
+public:
+
+    // Value of ResponseCode in src/cpp/rtps/transport/tcp/TCPControlMessage.h
+    static constexpr uint32_t response_ok = 0;
+    static constexpr uint32_t response_invalid_port = 3;
+
+    RefusingTCPPeer(
+            asio::io_service& io_service)
+        : socket(io_service)
+    {
+    }
+
+    //! Locator of this end of the connection, with a given logical port.
+    Locator_t locator(
+            uint16_t logical_port) const
+    {
+        asio::ip::tcp::endpoint endpoint = socket.local_endpoint();
+        Locator_t ret;
+        if (endpoint.address().is_v6())
+        {
+            ret.kind = LOCATOR_KIND_TCPv6;
+            IPLocator::setIPv6(ret, endpoint.address().to_string());
+        }
+        else
+        {
+            ret.kind = LOCATOR_KIND_TCPv4;
+            IPLocator::setIPv4(ret, endpoint.address().to_string());
+        }
+        IPLocator::setPhysicalPort(ret, endpoint.port());
+        IPLocator::setLogicalPort(ret, logical_port);
+        return ret;
+    }
+
+    //! Send an RTPS message (logical_port != 0) or an RTCP message (logical_port == 0)
+    void send_frame(
+            uint16_t logical_port,
+            const std::vector<octet>& body)
+    {
+        TCPHeader header;
+        header.length = static_cast<uint32_t>(TCPHeader::size() + body.size());
+        header.logical_port = logical_port;
+        std::vector<octet> frame(header.address(), header.address() + TCPHeader::size());
+        frame.insert(frame.end(), body.begin(), body.end());
+        asio::error_code ec;
+        asio::write(socket, asio::buffer(frame), ec);
+        EXPECT_FALSE(ec) << ec.message();
+    }
+
+    //! Send an RTCP request.
+    void send_request(
+            TCPCPMKind kind,
+            uint32_t transaction_id,
+            const std::vector<octet>& cdr)
+    {
+        TCPTransactionId id;
+        id = transaction_id;
+        std::vector<octet> content;
+        append_payload(content, cdr);
+        send_control_message(kind, id, content);
+    }
+
+    /**
+     * Answer the RTCP requests of the remote peer until a CHECK_LOGICAL_PORT_REQUEST is received after a given port
+     * has been refused, or a timeout expires.
+     *
+     * @param port           Port to wait for.
+     * @param offered_port   Port offered in the response to the first CHECK_LOGICAL_PORT_REQUEST. None if 0.
+     * @param timeout        Maximum time to wait.
+     * @return whether the CHECK_LOGICAL_PORT_REQUEST was received.
+     */
+    bool serve_until_port_is_refused(
+            uint16_t port,
+            uint16_t offered_port,
+            std::chrono::seconds timeout)
+    {
+        auto deadline = std::chrono::steady_clock::now() + timeout;
+        asio::error_code ec;
+        socket.non_blocking(true, ec);
+
+        std::vector<octet> frame;
+        while (!check_received_after_refusal && read_frame(frame, deadline))
+        {
+            TCPHeader header;
+            std::memcpy(header.address(), frame.data(), TCPHeader::size());
+            if (header.logical_port != 0)
+            {
+                continue;
+            }
+
+            TCPControlMsgHeader control_header;
+            std::memcpy(static_cast<void*>(&control_header), &frame.at(TCPHeader::size()),
+                    TCPControlMsgHeader::size());
+            // After the encapsulation and length of the payload, and its CDR encapsulation
+            const size_t cdr_offset = TCPHeader::size() + TCPControlMsgHeader::size() + 10;
+
+            std::vector<octet> content;
+            switch (control_header.kind())
+            {
+                case BIND_CONNECTION_REQUEST:
+                {
+                    append(content, response_ok);
+                    std::vector<octet> cdr;
+                    append_locator(cdr, locator(0));
+                    append_payload(content, cdr);
+                    send_control_message(BIND_CONNECTION_RESPONSE, control_header.transaction_id(), content);
+                    break;
+                }
+                case OPEN_LOGICAL_PORT_REQUEST:
+                {
+                    uint16_t requested_port = 0;
+                    std::memcpy(&requested_port, &frame.at(cdr_offset), sizeof(requested_port));
+                    requested_ports.push_back(requested_port);
+                    append(content, response_invalid_port);
+                    send_control_message(OPEN_LOGICAL_PORT_RESPONSE, control_header.transaction_id(), content);
+                    break;
+                }
+                case CHECK_LOGICAL_PORT_REQUEST:
+                {
+                    check_received_after_refusal =
+                            0 != std::count(requested_ports.begin(), requested_ports.end(), port);
+
+                    append(content, response_ok);
+                    std::vector<octet> cdr;
+                    bool offer = offered_port != 0 && !port_offered;
+                    append(cdr, static_cast<uint32_t>(offer ? 1 : 0));
+                    if (offer)
+                    {
+                        append(cdr, offered_port);
+                        port_offered = true;
+                    }
+                    append_payload(content, cdr);
+                    send_control_message(CHECK_LOGICAL_PORT_RESPONSE, control_header.transaction_id(), content);
+                    break;
+                }
+                case KEEP_ALIVE_REQUEST:
+                {
+                    append(content, response_ok);
+                    send_control_message(KEEP_ALIVE_RESPONSE, control_header.transaction_id(), content);
+                    break;
+                }
+                default:
+                    break;
+            }
+        }
+        return check_received_after_refusal;
+    }
+
+    // Taken by value, so passing a static constexpr member does not require its definition (C++14)
+    template<typename T>
+    static void append(
+            std::vector<octet>& buffer,
+            T value)
+    {
+        const octet* data = reinterpret_cast<const octet*>(&value);
+        buffer.insert(buffer.end(), data, data + sizeof(T));
+    }
+
+    static void append_locator(
+            std::vector<octet>& buffer,
+            const Locator_t& locator)
+    {
+        append(buffer, locator.kind);
+        append(buffer, locator.port);
+        buffer.insert(buffer.end(), locator.address, locator.address + 16);
+    }
+
+    asio::ip::tcp::socket socket;
+    std::vector<uint16_t> requested_ports;
+    bool port_offered = false;
+    bool check_received_after_refusal = false;
+
+private:
+
+    static void append_payload(
+            std::vector<octet>& content,
+            const std::vector<octet>& cdr)
+    {
+        append(content, static_cast<uint16_t>(CDR_LE));
+        append(content, static_cast<uint32_t>(cdr.size() + 4));
+        const std::vector<octet> cdr_encapsulation = {0x00, CDR_LE, 0x00, 0x00};
+        content.insert(content.end(), cdr_encapsulation.begin(), cdr_encapsulation.end());
+        content.insert(content.end(), cdr.begin(), cdr.end());
+    }
+
+    void send_control_message(
+            TCPCPMKind kind,
+            const TCPTransactionId& transaction_id,
+            const std::vector<octet>& content)
+    {
+        TCPControlMsgHeader header;
+        header.kind(kind);
+        header.endianess(LITTLEEND);
+        header.length(static_cast<uint16_t>(TCPControlMsgHeader::size() + content.size()));
+        header.transaction_id(transaction_id);
+        std::vector<octet> body(TCPControlMsgHeader::size());
+        std::memcpy(body.data(), &header, TCPControlMsgHeader::size());
+        body.insert(body.end(), content.begin(), content.end());
+        send_frame(0, body);
+    }
+
+    bool read_exactly(
+            octet* data,
+            size_t size,
+            const std::chrono::steady_clock::time_point& deadline)
+    {
+        size_t received = 0;
+        while (received < size)
+        {
+            asio::error_code ec;
+            received += socket.read_some(asio::buffer(data + received, size - received), ec);
+            if (asio::error::would_block == ec || asio::error::try_again == ec)
+            {
+                if (std::chrono::steady_clock::now() > deadline)
+                {
+                    return false;
+                }
+                std::this_thread::sleep_for(std::chrono::milliseconds(10));
+            }
+            else if (ec)
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    bool read_frame(
+            std::vector<octet>& frame,
+            const std::chrono::steady_clock::time_point& deadline)
+    {
+        frame.resize(TCPHeader::size());
+        if (!read_exactly(frame.data(), frame.size(), deadline))
+        {
+            return false;
+        }
+        TCPHeader header;
+        std::memcpy(header.address(), frame.data(), TCPHeader::size());
+        if (header.length < TCPHeader::size())
+        {
+            return false;
+        }
+        frame.resize(header.length);
+        return read_exactly(frame.data() + TCPHeader::size(), frame.size() - TCPHeader::size(), deadline);
+    }
+
+};
+
+/**
+ * @test Regression for GHSA-836r-cjfg-wpcj.
+ *
+ * A remote peer connects to a TCP server participant, announces a logical port close to the highest one, and refuses to
+ * open it. The server should ask for another logical port, and it should be possible to delete it afterwards.
+ */
+TEST_P(TransportTCP, refused_logical_port_close_to_the_highest_one_on_server)
+{
+    constexpr uint16_t attacked_port = 65530;
+    const uint32_t domain_id = static_cast<uint32_t>(GET_PID()) % 230;
+    const uint16_t metatraffic_port = static_cast<uint16_t>(PortParameters().getUnicastPort(domain_id, 0));
+
+    // TCP server participant
+    PubSubReader<HelloWorldPubSubType> server(TEST_TOPIC_NAME);
+    test_transport_->add_listener_port(global_port);
+    server.disable_builtin_transport()
+            .add_user_transport_to_pparams(test_transport_)
+            .participant_id(0)
+            .init();
+    ASSERT_TRUE(server.isInitialized());
+
+    // Connect to it
+    asio::io_service io_service;
+    RefusingTCPPeer attacker(io_service);
+    asio::error_code ec;
+    attacker.socket.connect({asio::ip::address::from_string(use_ipv6 ? "::1" : "127.0.0.1"), global_port}, ec);
+    ASSERT_FALSE(ec) << ec.message();
+
+    // BIND_CONNECTION_REQUEST: protocol version, vendor id and locator
+    std::vector<octet> bind_request = {0x01, 0x00, 0x01, 0x0f};
+    RefusingTCPPeer::append_locator(bind_request, attacker.locator(0));
+    attacker.send_request(BIND_CONNECTION_REQUEST, 1, bind_request);
+
+    // OPEN_LOGICAL_PORT_REQUEST of the builtin logical port of the server
+    std::vector<octet> open_request;
+    RefusingTCPPeer::append(open_request, metatraffic_port);
+    attacker.send_request(OPEN_LOGICAL_PORT_REQUEST, 2, open_request);
+
+    // SPDP DATA(p), with this connection and the attacked logical port as metatraffic and default locators
+    std::vector<octet> rtps_message = {
+        // RTPS header
+        'R', 'T', 'P', 'S', 0x02, 0x03, 0x01, 0x0f,
+        0x01, 0x0f, 0x5a, 0x5a, 0x5a, 0x5a, 0x5a, 0x5a, 0x5a, 0x5a, 0x5a, 0x03,
+        // DATA, octetsToNextHeader = 140, octetsToInlineQos = 16, readerId, writerId, writerSN = 1
+        0x15, 0x05, 0x8c, 0x00, 0x00, 0x00, 0x10, 0x00, 0x00, 0x01, 0x00, 0xc7, 0x00, 0x01, 0x00, 0xc2,
+        0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00,
+        // PL_CDR_LE
+        0x00, 0x03, 0x00, 0x00,
+        // PID_PROTOCOL_VERSION
+        0x15, 0x00, 0x04, 0x00, 0x02, 0x03, 0x00, 0x00,
+        // PID_VENDORID
+        0x16, 0x00, 0x04, 0x00, 0x01, 0x0f, 0x00, 0x00,
+        // PID_PARTICIPANT_GUID
+        0x50, 0x00, 0x10, 0x00,
+        0x01, 0x0f, 0x5a, 0x5a, 0x5a, 0x5a, 0x5a, 0x5a, 0x5a, 0x5a, 0x5a, 0x03, 0x00, 0x00, 0x01, 0xc1
+    };
+    // PID_METATRAFFIC_UNICAST_LOCATOR and PID_DEFAULT_UNICAST_LOCATOR
+    const std::vector<octet> locator_pids = {0x32, 0x31};
+    for (octet pid : locator_pids)
+    {
+        const std::vector<octet> parameter_header = {pid, 0x00, 0x18, 0x00};
+        rtps_message.insert(rtps_message.end(), parameter_header.begin(), parameter_header.end());
+        RefusingTCPPeer::append_locator(rtps_message, attacker.locator(attacked_port));
+    }
+    const std::vector<octet> last_parameters = {
+        // PID_PARTICIPANT_LEASE_DURATION: 100 s
+        0x02, 0x00, 0x08, 0x00, 0x64, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+        // PID_BUILTIN_ENDPOINT_SET: SPDP and SEDP endpoints
+        0x58, 0x00, 0x04, 0x00, 0x3f, 0x00, 0x00, 0x00,
+        // PID_SENTINEL
+        0x01, 0x00, 0x00, 0x00
+    };
+    rtps_message.insert(rtps_message.end(), last_parameters.begin(), last_parameters.end());
+    attacker.send_frame(metatraffic_port, rtps_message);
+
+    // The server asks to open the attacked port and, once refused, whether another one is available
+    EXPECT_TRUE(attacker.serve_until_port_is_refused(attacked_port, 0, std::chrono::seconds(5)));
+    EXPECT_NE(0, std::count(attacker.requested_ports.begin(), attacker.requested_ports.end(), attacked_port));
+
+    server.destroy();
+}
+
+/**
+ * @test Regression for GHSA-836r-cjfg-wpcj.
+ *
+ * A TCP client participant connects to a remote peer that refuses its logical port, and offers one close to the highest
+ * one that the client did not ask for. The client should not try to open the offered port, and it should be possible to
+ * delete it afterwards.
+ */
+TEST_P(TransportTCP, refused_logical_port_close_to_the_highest_one_on_client)
+{
+    constexpr uint16_t attacked_port = 65530;
+
+    // Server the participant will connect to
+    asio::io_service io_service;
+    asio::ip::tcp::acceptor acceptor(io_service,
+            asio::ip::tcp::endpoint(asio::ip::address::from_string(use_ipv6 ? "::1" : "127.0.0.1"), global_port));
+
+    // TCP client participant
+    LocatorList_t initial_peers;
+    Locator_t initial_peer;
+    initial_peer.kind = use_ipv6 ? LOCATOR_KIND_TCPv6 : LOCATOR_KIND_TCPv4;
+    IPLocator::setPhysicalPort(initial_peer, global_port);
+    if (use_ipv6)
+    {
+        IPLocator::setIPv6(initial_peer, "::1");
+    }
+    else
+    {
+        IPLocator::setIPv4(initial_peer, 127, 0, 0, 1);
+    }
+    initial_peers.push_back(initial_peer);
+
+    PubSubReader<HelloWorldPubSubType> client(TEST_TOPIC_NAME);
+    client.disable_builtin_transport()
+            .add_user_transport_to_pparams(test_transport_)
+            .initial_peers(initial_peers)
+            .init();
+    ASSERT_TRUE(client.isInitialized());
+
+    RefusingTCPPeer attacker(io_service);
+    asio::error_code ec;
+    acceptor.accept(attacker.socket, ec);
+    ASSERT_FALSE(ec) << ec.message();
+
+    // The client should ignore the offered port, as it did not ask for it
+    attacker.serve_until_port_is_refused(attacked_port, attacked_port, std::chrono::seconds(5));
+    EXPECT_TRUE(attacker.port_offered);
+    EXPECT_FALSE(attacker.requested_ports.empty());
+    EXPECT_EQ(0, std::count(attacker.requested_ports.begin(), attacker.requested_ports.end(), attacked_port));
+
+    client.destroy();
 }
 
 #ifdef INSTANTIATE_TEST_SUITE_P

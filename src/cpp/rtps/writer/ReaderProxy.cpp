@@ -669,7 +669,31 @@ bool ReaderProxy::requested_fragment_set(
         return false;
     }
 
-    changeIter->markFragmentsAsUnsent(frag_set);
+    // Fragments are numbered from 1 to the fragment count of the change
+    const FragmentNumber_t n_fragments = changeIter->getChange()->getFragmentCount();
+    const FragmentNumber_t base = frag_set.base();
+    if (0u == base || base > n_fragments)
+    {
+        return false;
+    }
+
+    // Keep only the fragments of the change
+    FragmentNumberSet_t valid_fragments(base);
+    frag_set.for_each(
+        [&valid_fragments, n_fragments](
+            FragmentNumber_t fragment)
+        {
+            if (fragment <= n_fragments)
+            {
+                valid_fragments.add(fragment);
+            }
+        });
+    if (valid_fragments.empty())
+    {
+        return false;
+    }
+
+    changeIter->markFragmentsAsUnsent(valid_fragments);
 
     // If it was UNSENT, we shouldn't switch back to REQUESTED to prevent stalling.
     if (changeIter->getStatus() != UNSENT)

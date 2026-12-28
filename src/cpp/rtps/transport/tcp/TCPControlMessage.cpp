@@ -181,7 +181,7 @@ bool ConnectionRequest_t::deserialize(
         SerializedPayload_t* payload)
 {
     ConnectionRequest_t* p_type = this;     //Convert DATA to pointer of your type
-    eprosima::fastcdr::FastBuffer fastbuffer((char*) payload->data, payload->length + 4); // Object that manages the raw buffer.
+    eprosima::fastcdr::FastBuffer fastbuffer((char*) payload->data, payload->length); // Object that manages the raw buffer.
     eprosima::fastcdr::Cdr deser(fastbuffer, eprosima::fastcdr::Cdr::DEFAULT_ENDIAN,
             eprosima::fastcdr::Cdr::DDS_CDR); // Object that deserializes the data.
 
@@ -276,7 +276,7 @@ bool OpenLogicalPortRequest_t::deserialize(
         SerializedPayload_t* payload)
 {
     OpenLogicalPortRequest_t* p_type = this;     //Convert DATA to pointer of your type
-    eprosima::fastcdr::FastBuffer fastbuffer((char*) payload->data, payload->length + 4); // Object that manages the raw buffer.
+    eprosima::fastcdr::FastBuffer fastbuffer((char*) payload->data, payload->length); // Object that manages the raw buffer.
     eprosima::fastcdr::Cdr deser(fastbuffer, eprosima::fastcdr::Cdr::DEFAULT_ENDIAN,
             eprosima::fastcdr::Cdr::DDS_CDR); // Object that deserializes the data.
 
@@ -372,7 +372,7 @@ bool CheckLogicalPortsRequest_t::deserialize(
         SerializedPayload_t* payload)
 {
     CheckLogicalPortsRequest_t* p_type = this;     //Convert DATA to pointer of your type
-    eprosima::fastcdr::FastBuffer fastbuffer((char*) payload->data, payload->length + 4); // Object that manages the raw buffer.
+    eprosima::fastcdr::FastBuffer fastbuffer((char*) payload->data, payload->length); // Object that manages the raw buffer.
     eprosima::fastcdr::Cdr deser(fastbuffer, eprosima::fastcdr::Cdr::DEFAULT_ENDIAN,
             eprosima::fastcdr::Cdr::DDS_CDR); // Object that deserializes the data.
 
@@ -467,7 +467,7 @@ bool KeepAliveRequest_t::deserialize(
         SerializedPayload_t* payload)
 {
     KeepAliveRequest_t* p_type = this;     //Convert DATA to pointer of your type
-    eprosima::fastcdr::FastBuffer fastbuffer((char*) payload->data, payload->length + 4); // Object that manages the raw buffer.
+    eprosima::fastcdr::FastBuffer fastbuffer((char*) payload->data, payload->length); // Object that manages the raw buffer.
     eprosima::fastcdr::Cdr deser(fastbuffer, eprosima::fastcdr::Cdr::DEFAULT_ENDIAN,
             eprosima::fastcdr::Cdr::DDS_CDR); // Object that deserializes the data.
 
@@ -562,7 +562,7 @@ bool LogicalPortIsClosedRequest_t::deserialize(
         SerializedPayload_t* payload)
 {
     LogicalPortIsClosedRequest_t* p_type = this;     //Convert DATA to pointer of your type
-    eprosima::fastcdr::FastBuffer fastbuffer((char*) payload->data, payload->length + 4); // Object that manages the raw buffer.
+    eprosima::fastcdr::FastBuffer fastbuffer((char*) payload->data, payload->length); // Object that manages the raw buffer.
     eprosima::fastcdr::Cdr deser(fastbuffer, eprosima::fastcdr::Cdr::DEFAULT_ENDIAN,
             eprosima::fastcdr::Cdr::DDS_CDR); // Object that deserializes the data.
 
@@ -657,7 +657,7 @@ bool BindConnectionResponse_t::deserialize(
         SerializedPayload_t* payload)
 {
     BindConnectionResponse_t* p_type = this;     //Convert DATA to pointer of your type
-    eprosima::fastcdr::FastBuffer fastbuffer((char*) payload->data, payload->length + 4); // Object that manages the raw buffer.
+    eprosima::fastcdr::FastBuffer fastbuffer((char*) payload->data, payload->length); // Object that manages the raw buffer.
     eprosima::fastcdr::Cdr deser(fastbuffer, eprosima::fastcdr::Cdr::DEFAULT_ENDIAN,
             eprosima::fastcdr::Cdr::DDS_CDR); // Object that deserializes the data.
 
@@ -753,7 +753,7 @@ bool CheckLogicalPortsResponse_t::deserialize(
         SerializedPayload_t* payload)
 {
     CheckLogicalPortsResponse_t* p_type = this;     //Convert DATA to pointer of your type
-    eprosima::fastcdr::FastBuffer fastbuffer((char*) payload->data, payload->length + 4); // Object that manages the raw buffer.
+    eprosima::fastcdr::FastBuffer fastbuffer((char*) payload->data, payload->length); // Object that manages the raw buffer.
     eprosima::fastcdr::Cdr deser(fastbuffer, eprosima::fastcdr::Cdr::DEFAULT_ENDIAN,
             eprosima::fastcdr::Cdr::DDS_CDR); // Object that deserializes the data.
 

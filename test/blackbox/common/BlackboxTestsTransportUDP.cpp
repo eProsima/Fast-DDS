@@ -12,6 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+#include <chrono>
 #include <cstdint>
 #include <fstream>
 #include <mutex>
@@ -28,6 +29,7 @@
 
 #include "BlackboxTests.hpp"
 #include "DatagramInjectionTransport.hpp"
+#include "MaliciousNackFrag.hpp"
 #include "PubSubReader.hpp"
 #include "PubSubWriter.hpp"
 #include "UDPMessageSender.hpp"
@@ -1617,6 +1619,28 @@ TEST(TransportUDP, MaliciousDataFragTinySampleHeapOverflow)
 
     // Reserving a tiny buffer must not overflow it.
     EXPECT_EQ(0u, reader.block_for_all(std::chrono::milliseconds(500)));
+}
+
+/**
+ * @test Regression for GHSA-59r6-wqgr-c8gj.
+ *
+ * A writer should ignore a NACK_FRAG requesting fragment 0, which does not exist, and keep on working.
+ */
+TEST(TransportUDP, MaliciousNackFragZeroFragment)
+{
+    malicious_nack_frag_test(std::make_shared<UDPv4TransportDescriptor>(), 0u, 1u, {0x80000000u});
+}
+
+/**
+ * @test Regression for GHSA-59r6-wqgr-c8gj.
+ *
+ * A writer should ignore a NACK_FRAG whose only requested fragment, base (0xFFFFFF02) + 255, wraps around to
+ * fragment 1, and keep on working.
+ */
+TEST(TransportUDP, MaliciousNackFragWrapsAroundToValidFragment)
+{
+    malicious_nack_frag_test(std::make_shared<UDPv4TransportDescriptor>(), 0xFFFFFF02u, 256u,
+            {0u, 0u, 0u, 0u, 0u, 0u, 0u, 1u});
 }
 
 #ifdef INSTANTIATE_TEST_SUITE_P

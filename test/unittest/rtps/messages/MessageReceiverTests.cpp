@@ -14,7 +14,9 @@
 
 #include <chrono>
 #include <cstdint>
+#include <limits>
 #include <memory>
+#include <vector>
 
 #include <gtest/gtest.h>
 
@@ -34,6 +36,8 @@
 #include <fastdds/rtps/history/WriterHistory.h>
 #include <fastdds/rtps/messages/MessageReceiver.h>
 #include <fastdds/rtps/messages/RTPSMessageCreator.h>
+#include <fastdds/rtps/messages/RTPSMessageGroup.h>
+#include <fastdds/rtps/messages/RTPSMessageSenderInterface.hpp>
 #include <fastdds/rtps/participant/RTPSParticipant.h>
 #include <fastdds/rtps/reader/StatelessReader.h>
 #include <fastdds/rtps/RTPSDomain.h>
@@ -600,6 +604,86 @@ TEST_F(MessageReceiverTests, statistics_submessage_not_last_keeps_following_subm
 }
 
 #endif  // FASTDDS_STATISTICS
+
+//! Message sender without destinations, which discards the messages it is asked to send.
+class NullMessageSender : public RTPSMessageSenderInterface
+{
+public:
+
+    bool destinations_have_changed() const override
+    {
+        return false;
+    }
+
+    GuidPrefix_t destination_guid_prefix() const override
+    {
+        return c_GuidPrefix_Unknown;
+    }
+
+    const std::vector<GuidPrefix_t>& remote_participants() const override
+    {
+        return participants_;
+    }
+
+    const std::vector<GUID_t>& remote_guids() const override
+    {
+        return guids_;
+    }
+
+    bool send(
+            CDRMessage_t*,
+            std::chrono::steady_clock::time_point) const override
+    {
+        return true;
+    }
+
+    void lock() override
+    {
+    }
+
+    void unlock() override
+    {
+    }
+
+private:
+
+    std::vector<GuidPrefix_t> participants_;
+    std::vector<GUID_t> guids_;
+};
+
+/**
+ * @test Regression for GHSA-59r6-wqgr-c8gj.
+ *
+ * A DATA_FRAG submessage can only be added to a message for the fragments the change has. The offset of the payload
+ * for any other fragment is out of bounds.
+ */
+TEST_F(MessageReceiverTests, data_frag_of_unknown_fragment_is_not_added_to_message)
+{
+    constexpr uint32_t num_fragments = 3u;
+    constexpr uint16_t fragment_size = 100u;
+    constexpr uint32_t payload_size = num_fragments * fragment_size - 1u;
+
+    CacheChange_t change;
+    change.kind = ALIVE;
+    change.writerGUID = writer_->getGuid();
+    change.sequenceNumber = {0, 1};
+    change.serializedPayload.reserve(payload_size);
+    change.serializedPayload.length = payload_size;
+    change.setFragmentSize(fragment_size);
+    ASSERT_EQ(num_fragments, change.getFragmentCount());
+
+    {
+        NullMessageSender sender;
+        RTPSMessageGroup group(participant_impl_, writer_.get(), &sender);
+        EXPECT_FALSE(group.add_data_frag(change, 0u, false));
+        for (uint32_t fragment = 1u; fragment <= num_fragments; ++fragment)
+        {
+            EXPECT_TRUE(group.add_data_frag(change, fragment, false));
+        }
+        EXPECT_FALSE(group.add_data_frag(change, num_fragments + 1u, false));
+        EXPECT_FALSE(group.add_data_frag(change, (std::numeric_limits<uint32_t>::max)(), false));
+    }
+}
 
 } // namespace rtps
 } // namespace fastrtps

@@ -12,6 +12,11 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+#include <algorithm>
+#include <numeric>
+#include <string>
+#include <vector>
+
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
@@ -166,6 +171,18 @@ FragmentNumber_t mark_next_fragment_sent(
     bool was_last_fragment;
     rproxy.mark_fragment_as_sent_for_change(sequence_number, next_fragment, was_last_fragment);
     return next_fragment;
+}
+
+//! Check whether a change has to be sent.
+static bool is_unsent(
+        ReaderProxy& rproxy,
+        const SequenceNumber_t& sequence_number)
+{
+    FragmentNumber_t next_fragment {0};
+    SequenceNumber_t gap_seq;
+    bool need_reactivate_periodic_heartbeat {false};
+    return rproxy.change_is_unsent(sequence_number, next_fragment, gap_seq, SequenceNumber_t(0, 1),
+                   need_reactivate_periodic_heartbeat);
 }
 
 TEST(ReaderProxyTests, process_nack_frag_single_fragment_different_windows_test)
@@ -329,6 +346,160 @@ TEST(ReaderProxyTests, process_nack_frag_multiple_fragments_different_windows_te
     // All fragments are marked as sent.
     ASSERT_EQ(mark_next_fragment_sent(rproxy, seq.sequenceNumber,
             TOTAL_NUMBER_OF_FRAGMENTS + 1u), TOTAL_NUMBER_OF_FRAGMENTS + 1u);
+}
+
+//! Build a FragmentNumberSet_t the same way as when it is received, i.e. without checking the range of its elements.
+static FragmentNumberSet_t received_fragment_set(
+        FragmentNumber_t base,
+        const std::vector<uint32_t>& bits)
+{
+    uint32_t num_bits = 0;
+    FragmentNumberSet_t::bitmap_type bitmap;
+    bitmap.fill(0);
+    for (uint32_t bit : bits)
+    {
+        num_bits = (std::max)(num_bits, bit + 1u);
+        bitmap[bit / 32u] |= 1u << (31u - (bit % 32u));
+    }
+
+    FragmentNumberSet_t ret(base);
+    ret.bitmap_set(num_bits, bitmap.data());
+    return ret;
+}
+
+/**
+ * @test Regression for GHSA-59r6-wqgr-c8gj.
+ *
+ * A NACK_FRAG can request fragments that the change does not have: fragment 0, fragments after the last one, or
+ * elements of the set that wrap around to a valid fragment. Only the valid ones should be sent again.
+ */
+TEST(ReaderProxyTests, process_nack_frag_with_invalid_fragments_test)
+{
+    constexpr FragmentNumber_t TOTAL_NUMBER_OF_FRAGMENTS = 5;
+    constexpr uint16_t FRAGMENT_SIZE = 100;
+
+    StatefulWriter writer_mock;
+    WriterTimes w_times;
+    RemoteLocatorsAllocationAttributes alloc;
+    ReaderProxy rproxy(w_times, alloc, &writer_mock);
+
+    ReaderProxyData reader_attributes(0, 0);
+    reader_attributes.m_qos.m_reliability.kind = RELIABLE_RELIABILITY_QOS;
+    rproxy.start(reader_attributes);
+
+    CacheChange_t seq;
+    seq.sequenceNumber = {0, 1};
+    seq.serializedPayload.length = TOTAL_NUMBER_OF_FRAGMENTS * FRAGMENT_SIZE;
+    seq.setFragmentSize(FRAGMENT_SIZE);
+    rproxy.add_change(ChangeForReader_t(&seq), true, false);
+
+    // Send the whole change once
+    for (FragmentNumber_t i = 1u; i <= TOTAL_NUMBER_OF_FRAGMENTS; ++i)
+    {
+        ASSERT_EQ(mark_next_fragment_sent(rproxy, seq.sequenceNumber, i), i);
+    }
+    rproxy.from_unsent_to_status(seq.sequenceNumber, UNACKNOWLEDGED, false, true);
+
+    std::vector<uint32_t> all_bits(256u);
+    std::iota(all_bits.begin(), all_bits.end(), 0u);
+
+    struct TestCase
+    {
+        std::string description;
+        FragmentNumberSet_t requested;
+        std::vector<FragmentNumber_t> expected;
+    };
+    const std::vector<TestCase> test_cases = {
+        {"valid fragments", received_fragment_set(2, {0, 2}), {2, 4}},
+        {"last fragment", received_fragment_set(5, {0}), {5}},
+        {"no fragments", received_fragment_set(1, {}), {}},
+        {"fragment 0", received_fragment_set(0, {0}), {}},
+        {"fragment 0 and valid ones", received_fragment_set(0, {0, 1, 2}), {}},
+        {"base 0 with valid fragments only", received_fragment_set(0, {1, 2}), {}},
+        {"only fragment after the last one", received_fragment_set(6, {0}), {}},
+        {"fragments after the last one, with valid base", received_fragment_set(5, {1, 255}), {}},
+        {"valid fragments and others after the last one", received_fragment_set(4, {0, 1, 2, 100, 255}), {4, 5}},
+        {"all from a valid base", received_fragment_set(2, all_bits), {2, 3, 4, 5}},
+        {"wraps around to fragment 0", received_fragment_set(0xFFFFFF01u, {255}), {}},
+        {"wraps around to fragment 1", received_fragment_set(0xFFFFFF02u, {255}), {}},
+        {"wraps around to all the fragments", received_fragment_set(0xFFFFFFFFu, {0, 1, 2, 3, 4, 5, 6}), {}}
+    };
+
+    uint32_t nack_count = 0;
+    for (const TestCase& test_case : test_cases)
+    {
+        SCOPED_TRACE(test_case.description);
+
+        const bool something_requested = !test_case.expected.empty();
+        EXPECT_EQ(something_requested,
+                rproxy.process_nack_frag({}, ++nack_count, seq.sequenceNumber, test_case.requested));
+        EXPECT_EQ(something_requested ? 1u : 0u, rproxy.perform_acknack_response(nullptr));
+        EXPECT_EQ(something_requested, is_unsent(rproxy, seq.sequenceNumber));
+
+        // Send the requested fragments. The number of iterations is limited, as a fragment not marked as sent would be
+        // sent forever.
+        std::vector<FragmentNumber_t> sent;
+        while (is_unsent(rproxy, seq.sequenceNumber) && sent.size() < 10u)
+        {
+            FragmentNumber_t next_fragment {0};
+            SequenceNumber_t gap_seq;
+            bool need_reactivate_periodic_heartbeat {false};
+            ASSERT_TRUE(rproxy.change_is_unsent(seq.sequenceNumber, next_fragment, gap_seq, SequenceNumber_t(0, 1),
+                    need_reactivate_periodic_heartbeat));
+            sent.push_back(next_fragment);
+
+            bool was_last_fragment {false};
+            rproxy.mark_fragment_as_sent_for_change(seq.sequenceNumber, next_fragment, was_last_fragment);
+            if (was_last_fragment)
+            {
+                rproxy.from_unsent_to_status(seq.sequenceNumber, UNACKNOWLEDGED, false, true);
+            }
+        }
+        EXPECT_EQ(test_case.expected, sent);
+
+        // Do not let a failure affect the next case
+        if (is_unsent(rproxy, seq.sequenceNumber))
+        {
+            rproxy.from_unsent_to_status(seq.sequenceNumber, UNACKNOWLEDGED, false, true);
+        }
+    }
+
+    // Invalid fragments do not affect the ones already requested
+    EXPECT_TRUE(rproxy.process_nack_frag({}, ++nack_count, seq.sequenceNumber, received_fragment_set(3, {0})));
+    EXPECT_FALSE(rproxy.process_nack_frag({}, ++nack_count, seq.sequenceNumber, received_fragment_set(0, {0})));
+    EXPECT_FALSE(rproxy.process_nack_frag({}, ++nack_count, seq.sequenceNumber,
+            received_fragment_set(0xFFFFFF02u, {255})));
+    EXPECT_EQ(1u, rproxy.perform_acknack_response(nullptr));
+    EXPECT_EQ(mark_next_fragment_sent(rproxy, seq.sequenceNumber, 3u), 3u);
+    EXPECT_EQ(mark_next_fragment_sent(rproxy, seq.sequenceNumber, TOTAL_NUMBER_OF_FRAGMENTS + 1u),
+            TOTAL_NUMBER_OF_FRAGMENTS + 1u);
+}
+
+/**
+ * @test Regression for GHSA-59r6-wqgr-c8gj.
+ *
+ * A NACK_FRAG for a change that is not fragmented should be ignored.
+ */
+TEST(ReaderProxyTests, process_nack_frag_for_not_fragmented_change_test)
+{
+    StatefulWriter writer_mock;
+    WriterTimes w_times;
+    RemoteLocatorsAllocationAttributes alloc;
+    ReaderProxy rproxy(w_times, alloc, &writer_mock);
+
+    ReaderProxyData reader_attributes(0, 0);
+    reader_attributes.m_qos.m_reliability.kind = RELIABLE_RELIABILITY_QOS;
+    rproxy.start(reader_attributes);
+
+    CacheChange_t seq;
+    seq.sequenceNumber = {0, 1};
+    seq.serializedPayload.length = 100;
+    rproxy.add_change(ChangeForReader_t(&seq), true, false);
+    rproxy.from_unsent_to_status(seq.sequenceNumber, UNACKNOWLEDGED, false, true);
+
+    EXPECT_FALSE(rproxy.process_nack_frag({}, 1u, seq.sequenceNumber, received_fragment_set(0, {0})));
+    EXPECT_FALSE(rproxy.process_nack_frag({}, 2u, seq.sequenceNumber, received_fragment_set(1, {0})));
+    EXPECT_EQ(0u, rproxy.perform_acknack_response(nullptr));
 }
 
 // Test expectations regarding acknack count.
