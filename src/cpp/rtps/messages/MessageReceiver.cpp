@@ -1316,8 +1316,17 @@ bool MessageReceiver::proc_Submsg_InfoTS(
     }
     if (!timeFlag)
     {
-        have_timestamp_ = true;
-        CDRMessage::readTimestamp(msg, &timestamp_);
+        if (CDRMessage::readTimestamp(msg, &timestamp_) &&
+                timestamp_ != c_RTPSTimeInfinite && timestamp_ != c_RTPSTimeInvalid)
+        {
+            have_timestamp_ = true;
+        }
+        else
+        {
+            // An infinite or invalid timestamp is not a valid source timestamp.
+            // Treat the submessage as if the timestamp had been invalidated.
+            have_timestamp_ = false;
+        }
     }
     else
     {

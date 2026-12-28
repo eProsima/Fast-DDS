@@ -118,6 +118,21 @@ TEST(TimeTest, deserialize_operator)
 }
 
 /*
+ * Test conversion of boundary Time_t values to nanoseconds.
+ * A fraction of 0xffffffff represents 0.999999999 s, not 4294967295 ns.
+ */
+TEST(TimeTest, to_ns_with_max_fraction)
+{
+    EXPECT_EQ(999999999LL, Time_t(0, 0xffffffff).to_ns());
+    EXPECT_EQ(2999999999LL, Time_t(2, 0xffffffff).to_ns());
+    EXPECT_EQ(-1000000001LL, Time_t(-2, 0xffffffff).to_ns());
+
+    // Special values keep their documented sentinel conversions.
+    EXPECT_EQ(-1LL, Time_t(0x7fffffff, 0xffffffff).to_ns());
+    EXPECT_EQ(-2LL, Time_t(-1, 0xffffffff).to_ns());
+}
+
+/*
  * Test >> operator with bad format
  */
 TEST(TimeTest, bad_format_deserialize_operator)
