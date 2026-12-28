@@ -609,6 +609,20 @@ bool StatelessReader::process_data_msg(
         // Check rejection by history
         if (!thereIsUpperRecordOf(change->writerGUID, change->sequenceNumber))
         {
+            // A DATA submessage for a sequence number that already has an incomplete fragmented
+            // change is inconsistent. Discard the DATA submessage and keep the fragmented reassembly.
+            for (const RemoteWriterInfo_t& writer : matched_writers_)
+            {
+                if (writer.guid == change->writerGUID && writer.fragmented_change != nullptr &&
+                        writer.fragmented_change->sequenceNumber == change->sequenceNumber)
+                {
+                    EPROSIMA_LOG_WARNING(RTPS_MSG_IN,
+                            IDSTRING "Discarding DATA for " << change->sequenceNumber
+                                                            << ": a fragmented change is being reassembled");
+                    return true;
+                }
+            }
+
             bool will_never_be_accepted = false;
             if (!history_->can_change_be_added_nts(change->writerGUID, change->serializedPayload.length, 0,
                     will_never_be_accepted))

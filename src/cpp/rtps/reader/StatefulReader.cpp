@@ -621,6 +621,20 @@ bool StatefulReader::process_data_msg(
                 return true;
             }
 
+            // A DATA submessage for a sequence number that already has an incomplete fragmented
+            // change in the history is inconsistent: the same (writerGUID, sequenceNumber) cannot
+            // be both fragmented and unfragmented. Discard the DATA submessage and keep the
+            // fragmented reassembly, which will be completed by the remaining DATA_FRAG submessages.
+            CacheChange_t* incomplete_change = nullptr;
+            if (history_->get_change(change->sequenceNumber, change->writerGUID, &incomplete_change) &&
+                    !incomplete_change->is_fully_assembled())
+            {
+                EPROSIMA_LOG_WARNING(RTPS_MSG_IN,
+                        IDSTRING "Discarding DATA for " << change->sequenceNumber
+                                                        << ": a fragmented change is being reassembled");
+                return true;
+            }
+
             // Ask the pool for a cache change
             CacheChange_t* change_to_add = nullptr;
             if (!change_pool_->reserve_cache(change_to_add))
