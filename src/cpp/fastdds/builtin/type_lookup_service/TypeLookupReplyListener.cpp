@@ -291,7 +291,7 @@ void TypeLookupReplyListener::check_get_type_dependencies_reply(
 
     for (xtypes::TypeIdentfierWithSize type : reply.dependent_typeids())
     {
-        // Only TypeIdentifiers with an EquivalenceHash can be requested, and any other one would throw when hashed
+        // Only TypeIdentifiers with an EquivalenceHash can be requested
         if (xtypes::EK_COMPLETE != type.type_id()._d() &&
                 xtypes::EK_MINIMAL != type.type_id()._d())
         {

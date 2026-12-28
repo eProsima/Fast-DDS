@@ -84,10 +84,14 @@ bool ReaderHistory::received_change(
 {
     // Keep room for the changes this one is waiting for. Changes are delivered in order, so if the history were
     // filled with later changes, the missing ones could never be stored and the reader would stall.
-    if ((0 < unknown_missing_changes_up_to) && (0 < m_att.maximumReservedCaches) &&
-            (m_changes.size() + unknown_missing_changes_up_to >= static_cast<size_t>(m_att.maximumReservedCaches)))
+    if ((0 < unknown_missing_changes_up_to) && (0 < m_att.maximumReservedCaches))
     {
-        return false;
+        // Avoid adding the number of missing changes, since it could be huge
+        const size_t max_changes = static_cast<size_t>(m_att.maximumReservedCaches);
+        if ((m_changes.size() >= max_changes) || (unknown_missing_changes_up_to >= max_changes - m_changes.size()))
+        {
+            return false;
+        }
     }
 
     return add_change(change);

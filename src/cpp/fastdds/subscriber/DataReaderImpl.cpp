@@ -1080,14 +1080,25 @@ bool DataReaderImpl::on_data_available(
     bool ret_val = false;
 
     std::lock_guard<RecursiveTimedMutex> guard(reader_->getMutex());
-    for (auto seq = first_sequence; seq <= last_sequence; ++seq)
+    // Walk over the changes present in the history, instead of over the range of sequence numbers, which could be huge
+    auto seq = first_sequence;
+    while (seq <= last_sequence)
     {
+        // Always start from the beginning, since the callback below may remove changes from the history
         CacheChange_t* change = nullptr;
-
-        if (history_->get_change(seq, writer_guid, &change))
+        auto it = history_->get_change_nts(seq, writer_guid, &change, history_->changesBegin());
+        if (it == History::const_iterator(history_->changesEnd()) || (*it)->sequenceNumber > last_sequence)
         {
-            ret_val |= on_new_cache_change_added(change);
+            break;
         }
+
+        const SequenceNumber_t change_seq = (*it)->sequenceNumber;
+        ret_val |= on_new_cache_change_added(*it);
+        if (change_seq == last_sequence)
+        {
+            break;  // Incrementing the highest sequence number returns the same value
+        }
+        seq = change_seq + 1;
     }
 
     try_notify_read_conditions();

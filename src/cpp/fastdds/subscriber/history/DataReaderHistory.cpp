@@ -16,6 +16,8 @@
  * @file DataReaderHistory.cpp
  */
 
+#include <cstddef>
+#include <cstdint>
 #include <limits>
 #include <memory>
 #include <mutex>
@@ -62,6 +64,26 @@ static HistoryAttributes to_history_attributes(
     uint32_t payloadMaxSize = (type_max_size > (absolute_max - 3u)) ? absolute_max : (type_max_size + 3u);
 
     return HistoryAttributes(mempolicy, payloadMaxSize, initial_samples, max_samples);
+}
+
+/**
+ * Check if a change can be added while keeping room for the missing changes that precede it.
+ *
+ * @param current_changes  Number of changes already stored.
+ * @param missing_changes  Number of missing changes to keep room for. It comes from the sequence numbers sent by the
+ *                         writer, so it could be huge.
+ * @param max_changes      Maximum number of changes. The highest value means there is no limit.
+ *
+ * @return true when there is room for the change.
+ */
+static bool has_room_for_change(
+        size_t current_changes,
+        size_t missing_changes,
+        int32_t max_changes)
+{
+    const size_t limit = static_cast<size_t>(max_changes);
+    const bool unlimited = (std::numeric_limits<int32_t>::max)() == max_changes;
+    return current_changes < limit && (unlimited || missing_changes < limit - current_changes);
 }
 
 DataReaderHistory::DataReaderHistory(
@@ -211,7 +233,7 @@ bool DataReaderHistory::received_change(
     }
 
     if ((0 == unknown_missing_changes_up_to) ||
-            (m_changes.size() + unknown_missing_changes_up_to < static_cast<size_t>(resource_limited_qos_.max_samples)))
+            has_room_for_change(m_changes.size(), unknown_missing_changes_up_to, resource_limited_qos_.max_samples))
     {
         std::lock_guard<RecursiveTimedMutex> guard(*getMutex());
         ret_value =  receive_fn_(a_change, unknown_missing_changes_up_to, rejection_reason);
@@ -246,8 +268,8 @@ bool DataReaderHistory::received_change_keep_all(
     if (find_key(a_change->instanceHandle, vit))
     {
         DataReaderInstance::ChangeCollection& instance_changes = vit->second->cache_changes;
-        size_t total_size = instance_changes.size() + unknown_missing_changes_up_to;
-        if (total_size < static_cast<size_t>(resource_limited_qos_.max_samples_per_instance))
+        if (has_room_for_change(instance_changes.size(), unknown_missing_changes_up_to,
+                resource_limited_qos_.max_samples_per_instance))
         {
             ret_value =  add_received_change_with_key(a_change, *vit->second, rejection_reason);
         }
@@ -807,8 +829,8 @@ bool DataReaderHistory::completed_change_keep_all(
 {
     bool ret_value = false;
     DataReaderInstance::ChangeCollection& instance_changes = instance.cache_changes;
-    if (instance_changes.size() + unknown_missing_changes_up_to <
-            static_cast<size_t>(resource_limited_qos_.max_samples_per_instance))
+    if (has_room_for_change(instance_changes.size(), unknown_missing_changes_up_to,
+            resource_limited_qos_.max_samples_per_instance))
     {
         add_to_instance(change, instance);
         ret_value = true;

@@ -12,6 +12,9 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+#ifndef _TEST_BLACKBOX_DATAGRAMINJECTIONTRANSPORT_HPP_
+#define _TEST_BLACKBOX_DATAGRAMINJECTIONTRANSPORT_HPP_
+
 #include <fstream>
 #include <functional>
 #include <mutex>
@@ -176,3 +179,5 @@ private:
 } // namespace rtps
 } // namespace fastdds
 } // namespace eprosima
+
+#endif // _TEST_BLACKBOX_DATAGRAMINJECTIONTRANSPORT_HPP_

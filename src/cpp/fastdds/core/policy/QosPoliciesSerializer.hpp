@@ -21,6 +21,11 @@
 #define FASTDDS_CORE_PLICY__QOSPOLICIESSERIALIZER_HPP_
 
 #include "ParameterSerializer.hpp"
+
+#include <vector>
+
+#include <fastcdr/xcdr/external.hpp>
+
 #include <fastdds/dds/core/policy/QosPolicies.hpp>
 #include <fastdds/dds/core/policy/ReaderDataLifecycleQosPolicy.hpp>
 #include <fastdds/dds/core/policy/ReaderResourceLimitsQos.hpp>
@@ -1218,6 +1223,89 @@ inline bool QosPoliciesSerializer<TypeObjectV1>::read_content_from_cdr_message(
     return true;
 }
 
+namespace detail {
+
+/*!
+ * @brief Check that none of the TypeIdentifiers inside a TypeIdentifier is null.
+ *
+ * Fast CDR stops deserializing a @final type without error when the buffer ends between two of its members, so a
+ * truncated plain collection TypeIdentifier keeps a null element or key TypeIdentifier. Using it later throws or
+ * dereferences a null pointer.
+ */
+inline bool are_type_identifiers_set(
+        const xtypes::TypeIdentifier& type_identifier)
+{
+    std::vector<const xtypes::TypeIdentifier*> pending {&type_identifier};
+    while (!pending.empty())
+    {
+        const xtypes::TypeIdentifier* current {pending.back()};
+        pending.pop_back();
+
+        const eprosima::fastcdr::external<xtypes::TypeIdentifier>* element {nullptr};
+        const eprosima::fastcdr::external<xtypes::TypeIdentifier>* key {nullptr};
+        switch (current->_d())
+        {
+            case xtypes::TI_PLAIN_SEQUENCE_SMALL:
+                element = &current->seq_sdefn().element_identifier();
+                break;
+            case xtypes::TI_PLAIN_SEQUENCE_LARGE:
+                element = &current->seq_ldefn().element_identifier();
+                break;
+            case xtypes::TI_PLAIN_ARRAY_SMALL:
+                element = &current->array_sdefn().element_identifier();
+                break;
+            case xtypes::TI_PLAIN_ARRAY_LARGE:
+                element = &current->array_ldefn().element_identifier();
+                break;
+            case xtypes::TI_PLAIN_MAP_SMALL:
+                element = &current->map_sdefn().element_identifier();
+                key = &current->map_sdefn().key_identifier();
+                break;
+            case xtypes::TI_PLAIN_MAP_LARGE:
+                element = &current->map_ldefn().element_identifier();
+                key = &current->map_ldefn().key_identifier();
+                break;
+            default:
+                break;
+        }
+
+        for (const eprosima::fastcdr::external<xtypes::TypeIdentifier>* member : {element, key})
+        {
+            if (nullptr != member)
+            {
+                if (!*member)
+                {
+                    return false;
+                }
+                pending.push_back(member->get());
+            }
+        }
+    }
+    return true;
+}
+
+/*!
+ * @brief Check that none of the TypeIdentifiers of a TypeIdentifierWithDependencies holds a null TypeIdentifier.
+ */
+inline bool are_type_identifiers_set(
+        const xtypes::TypeIdentifierWithDependencies& type_identifier_with_dependencies)
+{
+    if (!are_type_identifiers_set(type_identifier_with_dependencies.typeid_with_size().type_id()))
+    {
+        return false;
+    }
+    for (const xtypes::TypeIdentfierWithSize& dependency : type_identifier_with_dependencies.dependent_typeids())
+    {
+        if (!are_type_identifiers_set(dependency.type_id()))
+        {
+            return false;
+        }
+    }
+    return true;
+}
+
+} // namespace detail
+
 template<>
 inline uint32_t QosPoliciesSerializer<xtypes::TypeInformationParameter>::cdr_serialized_size(
         const xtypes::TypeInformationParameter& qos_policy)
@@ -1359,7 +1447,18 @@ inline bool QosPoliciesSerializer<xtypes::TypeInformationParameter>::read_conten
     try
     {
         deser >> qos_policy.type_information;
-        qos_policy.assigned(true);
+        if (detail::are_type_identifiers_set(qos_policy.type_information.minimal()) &&
+                detail::are_type_identifiers_set(qos_policy.type_information.complete()))
+        {
+            qos_policy.assigned(true);
+        }
+        else
+        {
+            EPROSIMA_LOG_WARNING(QOS_POLICIES_SERIALIZER,
+                    "PID_TYPE_INFORMATION rejected: TypeIdentifier with missing members.");
+            qos_policy.type_information = xtypes::TypeInformation();
+            qos_policy.assigned(false);
+        }
     }
     catch (eprosima::fastcdr::exception::Exception& /*exception*/)
     {

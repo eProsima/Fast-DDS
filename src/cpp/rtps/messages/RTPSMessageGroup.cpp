@@ -695,6 +695,15 @@ bool RTPSMessageGroup::add_data_frag(
 
     EPROSIMA_LOG_INFO(RTPS_WRITER, "Sending relevant changes as DATA_FRAG messages");
 
+    // Any other fragment would be read out of the bounds of the payload
+    if (0u == fragment_number || fragment_number > change.getFragmentCount())
+    {
+        EPROSIMA_LOG_ERROR(RTPS_WRITER, "Cannot send fragment " << fragment_number << " of change "
+                                                                << change.sequenceNumber << ", which has "
+                                                                << change.getFragmentCount() << " fragments");
+        return false;
+    }
+
     // Calculate fragment start
     uint32_t fragment_start = change.getFragmentSize() * (fragment_number - 1);
     // Calculate fragment size. If last fragment, size may be smaller

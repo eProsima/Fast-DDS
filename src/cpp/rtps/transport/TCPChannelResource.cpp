@@ -14,7 +14,9 @@
 
 #include <rtps/transport/TCPChannelResource.h>
 
+#include <algorithm>
 #include <chrono>
+#include <limits>
 #include <thread>
 
 #include <fastdds/utils/IPLocator.hpp>
@@ -235,7 +237,7 @@ void TCPChannelResource::add_logical_port_response(
             else
             {
                 scopedLock.unlock();
-                prepare_send_check_logical_ports_req(port, rtcp_manager);
+                prepare_send_check_logical_ports_req(port, rtcp_manager, false);
             }
         }
         else
@@ -253,30 +255,37 @@ void TCPChannelResource::add_logical_port_response(
 
 void TCPChannelResource::prepare_send_check_logical_ports_req(
         uint16_t closedPort,
-        RTCPMessageManager* rtcp_manager)
+        RTCPMessageManager* rtcp_manager,
+        bool require_higher_ports)
 {
     std::vector<uint16_t> candidatePorts;
-    uint16_t base_port = GetBaseAutoPort(closedPort); // The first failed port
-    uint16_t max_port = closedPort + parent_->GetMaxLogicalPort();
+    const uint16_t base_port = GetBaseAutoPort(closedPort); // The first failed port
+    const uint32_t increment = std::max<uint32_t>(1u, parent_->GetLogicalPortIncrement());
 
-    for (uint16_t p = base_port;
-            p <= closedPort + (parent_->GetLogicalPortRange()
-            * parent_->GetLogicalPortIncrement());
-            p += parent_->GetLogicalPortIncrement())
+    // The search range may go past the highest logical port, so it is computed (and iterated) with 32 bits
+    const uint32_t range_end = closedPort + (parent_->GetLogicalPortRange() * increment);
+    const uint32_t max_port = (std::min)({
+                range_end,
+                static_cast<uint32_t>(closedPort) + parent_->GetMaxLogicalPort(),
+                static_cast<uint32_t>((std::numeric_limits<uint16_t>::max)())
+            });
+
+    for (uint32_t p = base_port; p <= max_port; p += increment)
     {
         // Don't add ports just tested and already pendings
-        if (p <= max_port && p != closedPort)
+        if (p != closedPort)
         {
             std::lock_guard<std::recursive_mutex> scopedLock(pending_logical_mutex_);
             auto pendingIt = std::find(pending_logical_output_ports_.begin(), pending_logical_output_ports_.end(), p);
             if (pendingIt == pending_logical_output_ports_.end())
             {
-                candidatePorts.emplace_back(p);
+                candidatePorts.emplace_back(static_cast<uint16_t>(p));
             }
         }
     }
 
-    if (candidatePorts.empty()) // No more available ports!
+    // No more available ports!
+    if (candidatePorts.empty() || (require_higher_ports && candidatePorts.back() < closedPort))
     {
         EPROSIMA_LOG_ERROR(RTCP, "Cannot find an available logical port.");
     }
@@ -284,7 +293,7 @@ void TCPChannelResource::prepare_send_check_logical_ports_req(
     {
         TCPTransactionId id = rtcp_manager->sendCheckLogicalPortsRequest(this, candidatePorts);
         std::lock_guard<std::recursive_mutex> scopedLock(pending_logical_mutex_);
-        last_checked_logical_port_[id] = candidatePorts.back();
+        checked_logical_ports_[id] = std::move(candidatePorts);
     }
 }
 
@@ -294,19 +303,26 @@ void TCPChannelResource::process_check_logical_ports_response(
         RTCPMessageManager* rtcp_manager)
 {
     std::unique_lock<std::recursive_mutex> scopedLock(pending_logical_mutex_);
-    auto it = last_checked_logical_port_.find(transactionId);
-    if (it != last_checked_logical_port_.end())
+    auto it = checked_logical_ports_.find(transactionId);
+    if (it != checked_logical_ports_.end())
     {
-        uint16_t lastPort = it->second;
-        last_checked_logical_port_.erase(it);
+        const std::vector<uint16_t> checked_ports = std::move(it->second);
+        checked_logical_ports_.erase(it);
         scopedLock.unlock();
-        if (availablePorts.empty())
+
+        // Ignore ports that were not in the request
+        auto available_it = std::find_if(availablePorts.begin(), availablePorts.end(),
+                        [&checked_ports](uint16_t port)
+                        {
+                            return std::binary_search(checked_ports.begin(), checked_ports.end(), port);
+                        });
+        if (available_it == availablePorts.end())
         {
-            prepare_send_check_logical_ports_req(lastPort, rtcp_manager);
+            prepare_send_check_logical_ports_req(checked_ports.back(), rtcp_manager, true);
         }
         else
         {
-            add_logical_port(availablePorts.front(), rtcp_manager);
+            add_logical_port(*available_it, rtcp_manager);
         }
     }
     else

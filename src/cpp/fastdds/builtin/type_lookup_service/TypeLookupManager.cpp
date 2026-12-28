@@ -923,10 +923,29 @@ bool TypeLookupManager::send_impl(
         PubSubType* pubsubtype,
         fastdds::rtps::WriterHistory* writer_history) const
 {
-    // Calculate the serialized size of the message using a CdrSizeCalculator
-    eprosima::fastcdr::CdrSizeCalculator calculator(eprosima::fastcdr::CdrVersion::XCDRv2);
-    size_t current_alignment {0};
-    uint32_t payload_size = static_cast<uint32_t>(calculator.calculate_serialized_size(msg, current_alignment) + 4);
+    // Calculate the serialized size of the message using a CdrSizeCalculator.
+    // It throws when the message holds a null TypeIdentifier, which must not reach the caller: it may be a reception
+    // thread processing the announcement of a remote endpoint.
+    uint32_t payload_size {0};
+    try
+    {
+        eprosima::fastcdr::CdrSizeCalculator calculator(eprosima::fastcdr::CdrVersion::XCDRv2);
+        size_t current_alignment {0};
+        payload_size = static_cast<uint32_t>(calculator.calculate_serialized_size(msg,
+                current_alignment) + 4);
+    }
+    catch (const eprosima::fastcdr::exception::Exception& exception)
+    {
+        EPROSIMA_LOG_WARNING(TYPELOOKUP_SERVICE, "Error calculating the size of a type lookup message: "
+                << exception.what());
+        return false;
+    }
+    catch (const std::exception& exception)
+    {
+        EPROSIMA_LOG_WARNING(TYPELOOKUP_SERVICE, "Error calculating the size of a type lookup message: "
+                << exception.what());
+        return false;
+    }
 
     // Create a new CacheChange_t using the provided StatefulWriter
     CacheChange_t* change = writer_history->create_change(payload_size, ALIVE);

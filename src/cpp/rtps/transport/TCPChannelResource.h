@@ -67,7 +67,8 @@ protected:
     Locator locator_;
     // Must be accessed after lock pending_logical_mutex_
     std::map<TCPTransactionId, uint16_t> negotiating_logical_ports_;
-    std::map<TCPTransactionId, uint16_t> last_checked_logical_port_;
+    //! Logical ports sent on each CHECK_LOGICAL_PORT_REQUEST not answered yet, in ascending order
+    std::map<TCPTransactionId, std::vector<uint16_t>> checked_logical_ports_;
     std::vector<uint16_t> pending_logical_output_ports_; // Must be accessed after lock pending_logical_mutex_
     std::vector<uint16_t> logical_output_ports_;
     std::condition_variable_any logical_output_ports_updated_cv;
@@ -299,9 +300,18 @@ private:
     bool is_logical_port_opened_nts(
             uint16_t port);
 
+    /**
+     * @brief Ask the remote peer which of the logical ports following a closed one are available.
+     *
+     * @param closedPort Logical port refused by the remote peer, or last one checked without finding any available.
+     * @param rtcp_manager Manager used to send the request.
+     * @param require_higher_ports Whether to send the request only if there are candidates higher than @c closedPort.
+     *                             Used when the ports up to it have already been checked, so the search always ends.
+     */
     void prepare_send_check_logical_ports_req(
             uint16_t closedPort,
-            RTCPMessageManager* rtcp_manager);
+            RTCPMessageManager* rtcp_manager,
+            bool require_higher_ports);
 
     void send_pending_open_logical_ports(
             RTCPMessageManager* rtcp_manager);

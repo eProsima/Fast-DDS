@@ -13,6 +13,8 @@
 // limitations under the License.
 
 #include <algorithm>
+#include <cstddef>
+#include <limits>
 #include <random>
 #include <vector>
 
@@ -286,6 +288,28 @@ TEST_F(ReaderHistoryTests, remove_changes_with_guid)
     ASSERT_TRUE(history->remove_changes_with_guid(w1));
 
     ASSERT_EQ(history->getHistorySize(), num_changes - num_sequence_numbers);
+}
+
+/**
+ * @test Regression for GHSA-5p67-m5f6-wqqh.
+ *
+ * A change should only be accepted if there is room for it and for the missing changes that precede it, no matter how
+ * many they are.
+ */
+TEST_F(ReaderHistoryTests, huge_number_of_missing_changes)
+{
+    constexpr size_t max_count = (std::numeric_limits<size_t>::max)();
+
+    ASSERT_TRUE(history->received_change(changes_list[0], 0u));
+
+    // There is room for 20 changes: the one already received, the missing ones, and the last one.
+    for (size_t missing_changes : {size_t(19u), max_count - 1u, max_count})
+    {
+        EXPECT_FALSE(history->received_change(changes_list[1], missing_changes)) << missing_changes;
+        EXPECT_EQ(1u, history->getHistorySize());
+    }
+    EXPECT_TRUE(history->received_change(changes_list[1], 18u));
+    EXPECT_EQ(2u, history->getHistorySize());
 }
 
 int main(

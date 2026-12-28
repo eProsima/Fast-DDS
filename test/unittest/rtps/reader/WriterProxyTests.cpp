@@ -12,8 +12,10 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-#include <unordered_set>
+#include <algorithm>
+#include <cstdint>
 #include <limits>
+#include <unordered_set>
 
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
@@ -24,7 +26,8 @@
     FRIEND_TEST(WriterProxyTests, ReceivedChangeSet); \
     FRIEND_TEST(WriterProxyTests, IrrelevantChangeSet); \
     FRIEND_TEST(WriterProxyTests, GapIgnoredUntilHeartbeat); \
-    FRIEND_TEST(WriterProxyTests, MaliciousHeartbeatHighSN);
+    FRIEND_TEST(WriterProxyTests, MaliciousHeartbeatHighSN); \
+    FRIEND_TEST(WriterProxyTests, HugeNumberOfMissingChanges);
 
 #include <fastdds/rtps/reader/RTPSReader.hpp>
 
@@ -876,6 +879,50 @@ TEST(WriterProxyTests, MaliciousHeartbeatHighSN)
     EXPECT_EQ(huge_SN - 1, wproxy.available_changes_max());
     EXPECT_TRUE(wproxy.are_there_missing_changes());
     ASSERT_THAT(t1, wproxy.missing_changes());
+}
+
+/**
+ * @test Regression for GHSA-5p67-m5f6-wqqh.
+ *
+ * The number of missing changes should be exact when it does not fit in 32 bits, and saturate when it does not fit in
+ * size_t.
+ */
+TEST(WriterProxyTests, HugeNumberOfMissingChanges)
+{
+    // The count saturates where size_t has less than 64 bits
+    auto expected = [](uint64_t count)
+            {
+                constexpr uint64_t max_count = (std::numeric_limits<size_t>::max)();
+                return static_cast<size_t>((std::min)(count, max_count));
+            };
+
+    WriterProxyData wattr(4u, 1u);
+    TestStatefulReader readerMock;
+    EXPECT_CALL(mock::mock_of(&readerMock), getEventResource()).Times(1u);
+    WriterProxy wproxy(&readerMock, RemoteLocatorsAllocationAttributes(), ResourceLimitedContainerConfig());
+    EXPECT_CALL(mock_of(wproxy.initial_acknack_), update_interval(readerMock.getTimes().initial_acknack_delay));
+    EXPECT_CALL(mock_of(wproxy.heartbeat_response_), update_interval(readerMock.getTimes().heartbeat_response_delay));
+    EXPECT_CALL(mock_of(wproxy.initial_acknack_), restart_timer());
+    wproxy.start(wattr, SequenceNumber_t());
+
+    // 1. One gap, after receiving DATA(1)
+    ASSERT_TRUE(wproxy.received_change_set(SequenceNumber_t(0, 1)));
+    EXPECT_EQ(expected(0xFFFFFFFEull), wproxy.unknown_missing_changes_up_to(SequenceNumber_t(1, 0)));
+    EXPECT_EQ(expected(0xFFFFFFFFull), wproxy.unknown_missing_changes_up_to(SequenceNumber_t(1, 1)));
+    EXPECT_EQ(expected(0x100000000ull), wproxy.unknown_missing_changes_up_to(SequenceNumber_t(1, 2)));
+    EXPECT_EQ(expected(0x100000001ull), wproxy.unknown_missing_changes_up_to(SequenceNumber_t(1, 3)));
+    EXPECT_EQ(expected(0x100000000000001ull), wproxy.unknown_missing_changes_up_to(SequenceNumber_t(0x01000000, 3)));
+    EXPECT_EQ(expected(0x7FFFFFFFFFFFFFFDull),
+            wproxy.unknown_missing_changes_up_to(SequenceNumber_t(0x7FFFFFFF, 0xFFFFFFFFu)));
+
+    // 2. Two gaps that fit in 32 bits, but their sum does not. First one has 0x7FFFFFFF changes.
+    ASSERT_TRUE(wproxy.received_change_set(SequenceNumber_t(0, 0x80000001u)));
+    EXPECT_EQ(expected(0x7FFFFFFFull), wproxy.unknown_missing_changes_up_to(SequenceNumber_t(0, 0x80000002u)));
+    EXPECT_EQ(expected(0x100000001ull), wproxy.unknown_missing_changes_up_to(SequenceNumber_t(1, 4)));
+
+    // 3. The number of changes from the writer is a multiple of 2^32
+    ASSERT_TRUE(wproxy.received_change_set(SequenceNumber_t(1, 1)));
+    EXPECT_EQ(expected(0x100000000ull), wproxy.number_of_changes_from_writer());
 }
 
 } // namespace rtps

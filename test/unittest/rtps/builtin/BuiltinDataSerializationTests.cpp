@@ -3985,6 +3985,85 @@ TEST(BuiltinDataSerializationTests, msg_type_information_oom_sequence_count)
     ASSERT_NO_FATAL_FAILURE(out.read_from_cdr_message(&msg, c_VendorId_eProsima));
 }
 
+/**
+ * @test Regression for GHSA-82x7-mfjh-pj3p.
+ *
+ * Reading the announcement of an endpoint whose PID_TYPE_INFORMATION ends right after the discriminator of a
+ * TypeIdentifier holding other TypeIdentifiers should succeed, discarding only the TypeInformation.
+ */
+TEST(BuiltinDataSerializationTests, msg_type_information_null_external_type_identifier)
+{
+    // Endpoint announcement with the given PID_TYPE_INFORMATION, as received in the SEDP DATA(w) and DATA(r)
+    auto make_msg = [](const std::vector<uint8_t>& type_information)
+            {
+                std::vector<uint8_t> buffer = {
+                    // Encapsulation
+                    0x00, 0x03, 0x00, 0x00,
+                    // PID_ENDPOINT_GUID
+                    0x5a, 0x00, 0x10, 0x00,
+                    0x01, 0x0f, 0x5a, 0x5a, 0x5a, 0x5a, 0x5a, 0x5a, 0x5a, 0x5a, 0x5a, 0x01, 0x00, 0x00, 0x01, 0x03,
+                    // PID_TOPIC_NAME: "poc_topic"
+                    0x05, 0x00, 0x10, 0x00,
+                    0x0a, 0x00, 0x00, 0x00, 'p', 'o', 'c', '_', 't', 'o', 'p', 'i', 'c', 0x00, 0x00, 0x00,
+                    // PID_TYPE_NAME: "poc_type"
+                    0x07, 0x00, 0x10, 0x00,
+                    0x09, 0x00, 0x00, 0x00, 'p', 'o', 'c', '_', 't', 'y', 'p', 'e', 0x00, 0x00, 0x00, 0x00,
+                    // PID_TYPE_INFORMATION
+                    0x75, 0x00, static_cast<uint8_t>(type_information.size()), 0x00
+                };
+                buffer.insert(buffer.end(), type_information.begin(), type_information.end());
+                // PID_SENTINEL
+                buffer.insert(buffer.end(), {0x01, 0x00, 0x00, 0x00});
+                return buffer;
+            };
+
+    auto read_writer = [](std::vector<uint8_t>& buffer)
+            {
+                CDRMessage_t msg(0);
+                msg.init(buffer.data(), static_cast<uint32_t>(buffer.size()));
+                msg.length = static_cast<uint32_t>(buffer.size());
+                WriterProxyData out(max_unicast_locators, max_multicast_locators);
+                EXPECT_NO_THROW(EXPECT_TRUE(out.read_from_cdr_message(&msg)));
+                return out.has_type_information();
+            };
+
+    auto read_reader = [](std::vector<uint8_t>& buffer)
+            {
+                CDRMessage_t msg(0);
+                msg.init(buffer.data(), static_cast<uint32_t>(buffer.size()));
+                msg.length = static_cast<uint32_t>(buffer.size());
+                ReaderProxyData out(max_unicast_locators, max_multicast_locators);
+                EXPECT_NO_THROW(EXPECT_TRUE(out.read_from_cdr_message(&msg)));
+                return out.has_type_information();
+            };
+
+    // TypeInformation as Fast DDS serializes it: a minimal TypeIdentifierWithSize with an EK_MINIMAL hash and no
+    // dependencies, and an empty complete one
+    const std::vector<uint8_t> well_formed_type_information = {
+        0x4c, 0x00, 0x00, 0x00, 0x01, 0x10, 0x00, 0x50, 0x24, 0x00, 0x00, 0x00, 0x14, 0x00, 0x00, 0x00,
+        0xf1, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0a, 0x0b, 0x0c, 0x0d, 0x0e, 0x00,
+        0x80, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x04, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+        0x02, 0x10, 0x00, 0x50, 0x18, 0x00, 0x00, 0x00, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x04, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
+    };
+    {
+        std::vector<uint8_t> buffer = make_msg(well_formed_type_information);
+        EXPECT_TRUE(read_writer(buffer));
+        EXPECT_TRUE(read_reader(buffer));
+    }
+
+    // TypeInformation that ends right after a TI_PLAIN_MAP_SMALL discriminator
+    const std::vector<uint8_t> truncated_type_information = {
+        0x18, 0x00, 0x00, 0x00, 0x01, 0x10, 0x00, 0x50, 0x10, 0x00, 0x00, 0x00, 0x0c, 0x00, 0x00, 0x00,
+        0x90, 0xf1, 0x00, 0x00, 0x03, 0x00, 0x00, 0x00, 0x02, 0x02, 0x02, 0xa0
+    };
+    {
+        std::vector<uint8_t> buffer = make_msg(truncated_type_information);
+        EXPECT_FALSE(read_writer(buffer));
+        EXPECT_FALSE(read_reader(buffer));
+    }
+}
+
 // Regression test for redmine issue #24473.
 TEST(BuiltinDataSerializationTests, msg_property_list_oversized_num_properties)
 {

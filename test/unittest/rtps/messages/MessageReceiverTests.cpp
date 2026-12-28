@@ -14,6 +14,7 @@
 
 #include <chrono>
 #include <cstdint>
+#include <limits>
 #include <memory>
 #include <vector>
 
@@ -31,15 +32,19 @@
 #include <fastdds/rtps/common/Locator.hpp>
 #include <fastdds/rtps/common/SequenceNumber.hpp>
 #include <fastdds/rtps/common/Types.hpp>
+#include <fastdds/rtps/history/IPayloadPool.hpp>
 #include <fastdds/rtps/history/ReaderHistory.hpp>
 #include <fastdds/rtps/history/WriterHistory.hpp>
+#include <fastdds/rtps/messages/RTPSMessageSenderInterface.hpp>
 #include <fastdds/rtps/participant/RTPSParticipant.hpp>
 #include <fastdds/rtps/RTPSDomain.hpp>
+#include <fastdds/rtps/transport/NetworkBuffer.hpp>
 
 #include <rtps/domain/RTPSDomainImpl.hpp>
 #include <rtps/flowcontrol/FlowController.hpp>
 #include <rtps/messages/MessageReceiver.h>
 #include <rtps/messages/RTPSMessageCreator.hpp>
+#include <rtps/messages/RTPSMessageGroup.hpp>
 #include <rtps/reader/StatelessReader.hpp>
 #include <rtps/writer/BaseWriter.hpp>
 #include <rtps/writer/DeliveryRetCode.hpp>
@@ -653,6 +658,120 @@ TEST_F(MessageReceiverTests, statistics_submessage_not_last_keeps_following_subm
 }
 
 #endif  // FASTDDS_STATISTICS
+
+//! Message sender without destinations, which discards the messages it is asked to send.
+class NullMessageSender : public RTPSMessageSenderInterface
+{
+public:
+
+    bool destinations_have_changed() const override
+    {
+        return false;
+    }
+
+    GuidPrefix_t destination_guid_prefix() const override
+    {
+        return c_GuidPrefix_Unknown;
+    }
+
+    const std::vector<GuidPrefix_t>& remote_participants() const override
+    {
+        return participants_;
+    }
+
+    const std::vector<GUID_t>& remote_guids() const override
+    {
+        return guids_;
+    }
+
+    bool send(
+            const std::vector<NetworkBuffer>&,
+            const uint32_t&,
+            std::chrono::steady_clock::time_point) override
+    {
+        return true;
+    }
+
+    void lock() override
+    {
+    }
+
+    void unlock() override
+    {
+    }
+
+private:
+
+    std::vector<GuidPrefix_t> participants_;
+    std::vector<GUID_t> guids_;
+};
+
+/**
+ * @test Regression for GHSA-59r6-wqgr-c8gj.
+ *
+ * A DATA_FRAG submessage can only be added to a message for the fragments the change has. The offset of the payload
+ * for any other fragment is out of bounds.
+ */
+TEST_F(MessageReceiverTests, data_frag_of_unknown_fragment_is_not_added_to_message)
+{
+    constexpr uint32_t num_fragments = 3u;
+    constexpr uint16_t fragment_size = 100u;
+
+    // Payloads owned by a pool are not copied into the message, so an invalid offset does not fail on its own
+    struct NullPayloadPool : public IPayloadPool
+    {
+        bool get_payload(
+                uint32_t,
+                SerializedPayload_t&) override
+        {
+            return false;
+        }
+
+        bool get_payload(
+                const SerializedPayload_t&,
+                SerializedPayload_t&) override
+        {
+            return false;
+        }
+
+        bool release_payload(
+                SerializedPayload_t&) override
+        {
+            return true;
+        }
+
+    };
+
+    NullPayloadPool payload_pool;
+    std::vector<octet> payload(num_fragments * fragment_size - 1u);
+
+    CacheChange_t change;
+    change.kind = ALIVE;
+    change.writerGUID = writer_->getGuid();
+    change.sequenceNumber = {0, 1};
+    change.serializedPayload.data = payload.data();
+    change.serializedPayload.length = static_cast<uint32_t>(payload.size());
+    change.serializedPayload.max_size = static_cast<uint32_t>(payload.size());
+    change.serializedPayload.payload_owner = &payload_pool;
+    change.setFragmentSize(fragment_size);
+    ASSERT_EQ(num_fragments, change.getFragmentCount());
+
+    {
+        NullMessageSender sender;
+        RTPSMessageGroup group(participant_impl_, writer_.get(), &sender);
+        EXPECT_FALSE(group.add_data_frag(change, 0u, false));
+        for (uint32_t fragment = 1u; fragment <= num_fragments; ++fragment)
+        {
+            EXPECT_TRUE(group.add_data_frag(change, fragment, false));
+        }
+        EXPECT_FALSE(group.add_data_frag(change, num_fragments + 1u, false));
+        EXPECT_FALSE(group.add_data_frag(change, (std::numeric_limits<uint32_t>::max)(), false));
+    }
+
+    // Avoid freeing memory not owned by the change
+    change.serializedPayload.data = nullptr;
+    change.serializedPayload.payload_owner = nullptr;
+}
 
 } // namespace rtps
 } // namespace fastdds

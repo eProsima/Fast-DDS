@@ -91,6 +91,11 @@ public:
         connection_status_.store(eConnectionStatus::eWaitingForBind);
     }
 
+    void set_established()
+    {
+        connection_status_.store(eConnectionStatus::eEstablished);
+    }
+
     bool is_established() const
     {
         return connection_status_ == eConnectionStatus::eEstablished;
