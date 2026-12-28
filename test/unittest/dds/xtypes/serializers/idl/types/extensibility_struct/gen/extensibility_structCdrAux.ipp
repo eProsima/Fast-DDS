@@ -111,7 +111,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.my_value();
+    scdr << data.my_value();
+
 
 }
 
@@ -193,7 +194,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.my_value();
+    scdr << data.my_value();
+
 
 }
 
@@ -275,7 +277,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.my_value();
+    scdr << data.my_value();
+
 
 }
 
@@ -383,11 +386,14 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        serialize_key(scdr, data.my_final_struct());
+    serialize_key(scdr, data.my_final_struct());
 
-                        serialize_key(scdr, data.my_mutable_struct());
 
-                        serialize_key(scdr, data.my_appendable_struct());
+    serialize_key(scdr, data.my_mutable_struct());
+
+
+    serialize_key(scdr, data.my_appendable_struct());
+
 
 }
 

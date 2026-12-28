@@ -25,23 +25,23 @@
 #include "enumerations.hpp"
 
 constexpr uint32_t BoundedBitMaskStructure_max_cdr_typesize {5UL};
-constexpr uint32_t BoundedBitMaskStructure_max_key_cdr_typesize {0UL};
+constexpr uint32_t BoundedBitMaskStructure_max_key_cdr_typesize {1UL};
 
 
 
 
 constexpr uint32_t EnumStructure_max_cdr_typesize {12UL};
-constexpr uint32_t EnumStructure_max_key_cdr_typesize {0UL};
+constexpr uint32_t EnumStructure_max_key_cdr_typesize {8UL};
 
 
 
 constexpr uint32_t EnumWithValuesStructure_max_cdr_typesize {8UL};
-constexpr uint32_t EnumWithValuesStructure_max_key_cdr_typesize {0UL};
+constexpr uint32_t EnumWithValuesStructure_max_key_cdr_typesize {4UL};
 
 
 
 constexpr uint32_t BitMaskStructure_max_cdr_typesize {8UL};
-constexpr uint32_t BitMaskStructure_max_key_cdr_typesize {0UL};
+constexpr uint32_t BitMaskStructure_max_key_cdr_typesize {4UL};
 
 
 

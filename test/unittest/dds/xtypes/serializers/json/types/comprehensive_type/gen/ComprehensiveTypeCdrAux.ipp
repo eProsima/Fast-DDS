@@ -251,35 +251,50 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.my_bool();
+    scdr << data.my_bool();
 
-                        scdr << data.my_octet();
 
-                        scdr << data.my_char();
+    scdr << data.my_octet();
 
-                        scdr << data.my_wchar();
 
-                        scdr << data.my_long();
+    scdr << data.my_char();
 
-                        scdr << data.my_ulong();
 
-                        scdr << data.my_int8();
+    scdr << data.my_wchar();
 
-                        scdr << data.my_uint8();
 
-                        scdr << data.my_short();
+    scdr << data.my_long();
 
-                        scdr << data.my_ushort();
 
-                        scdr << data.my_longlong();
+    scdr << data.my_ulong();
 
-                        scdr << data.my_ulonglong();
 
-                        scdr << data.my_float();
+    scdr << data.my_int8();
 
-                        scdr << data.my_double();
 
-                        scdr << data.my_longdouble();
+    scdr << data.my_uint8();
+
+
+    scdr << data.my_short();
+
+
+    scdr << data.my_ushort();
+
+
+    scdr << data.my_longlong();
+
+
+    scdr << data.my_ulonglong();
+
+
+    scdr << data.my_float();
+
+
+    scdr << data.my_double();
+
+
+    scdr << data.my_longdouble();
+
 
 }
 
@@ -996,10 +1011,119 @@ void serialize_key(
         eprosima::fastcdr::Cdr& scdr,
         const AllStruct& data)
 {
-    extern void serialize_key(
-            Cdr& scdr,
-            const PrimitivesStruct& data);
-    serialize_key(scdr, static_cast<const PrimitivesStruct&>(data));
+            extern void serialize_key(
+                    Cdr& scdr,
+                    const PrimitivesStruct& data);
+
+
+
+
+
+
+
+
+
+
+
+
+    static_cast<void>(scdr);
+    static_cast<void>(data);
+    scdr << data.my_bool();
+
+
+    scdr << data.my_octet();
+
+
+    scdr << data.my_char();
+
+
+    scdr << data.my_wchar();
+
+
+    scdr << data.my_long();
+
+
+    scdr << data.my_ulong();
+
+
+    scdr << data.my_int8();
+
+
+    scdr << data.my_uint8();
+
+
+    scdr << data.my_short();
+
+
+    scdr << data.my_ushort();
+
+
+    scdr << data.my_longlong();
+
+
+    scdr << data.my_ulonglong();
+
+
+    scdr << data.my_float();
+
+
+    scdr << data.my_double();
+
+
+    scdr << data.my_longdouble();
+
+
+    scdr << data.my_string();
+
+
+    scdr << data.my_wstring();
+
+
+    scdr << data.my_bounded_string();
+
+
+    scdr << data.my_bounded_wstring();
+
+
+    scdr << data.my_enum();
+
+
+    scdr << data.my_bitmask();
+
+
+    serialize_key(scdr, data.my_aliased_struct());
+
+
+    scdr << data.my_aliased_enum();
+
+
+    scdr << data.my_aliased_bounded_string();
+
+
+    scdr << data.my_recursive_alias();
+
+
+    scdr << data.bitmask_sequence();
+
+
+    scdr << data.enum_sequence();
+
+
+    scdr << data.short_sequence();
+
+
+    scdr << data.long_array();
+
+
+    scdr << data.inner_union();
+
+
+    scdr << data.complex_union();
+
+
+    scdr << data.my_bitset();
+
+
 }
 
 
@@ -1120,18 +1244,19 @@ void serialize_key(
 
 
 
-
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.index();
+    scdr << data.index();
 
-                        serialize_key(scdr, data.inner_struct());
 
-                        scdr << data.complex_sequence();
+    serialize_key(scdr, data.inner_struct());
 
-                        scdr << data.complex_array();
 
-                        scdr << data.complex_map();
+    scdr << data.complex_sequence();
+
+
+    scdr << data.complex_array();
+
 
 }
 

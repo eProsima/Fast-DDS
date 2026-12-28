@@ -141,13 +141,17 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.o();
+    scdr << data.o();
 
-                        scdr << data.s();
 
-                        scdr << data.l();
+    scdr << data.s();
 
-                        scdr << data.ll();
+
+    scdr << data.l();
+
+
+    scdr << data.ll();
+
 
 }
 
@@ -259,13 +263,17 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.ho();
+    scdr << data.ho();
 
-                        scdr << data.hs();
 
-                        scdr << data.hl();
+    scdr << data.hs();
 
-                        scdr << data.ll();
+
+    scdr << data.hl();
+
+
+    scdr << data.ll();
+
 
 }
 
@@ -377,13 +385,17 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.o();
+    scdr << data.o();
 
-                        scdr << data.s();
 
-                        scdr << data.l();
+    scdr << data.s();
 
-                        scdr << data.ll();
+
+    scdr << data.l();
+
+
+    scdr << data.ll();
+
 
 }
 
@@ -495,13 +507,17 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.o();
+    scdr << data.o();
 
-                        scdr << data.l();
 
-                        scdr << data.ll();
+    scdr << data.l();
 
-                        scdr << data.s();
+
+    scdr << data.ll();
+
+
+    scdr << data.s();
+
 
 }
 
@@ -623,15 +639,20 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.o();
+    scdr << data.o();
 
-                        scdr << data.ho();
 
-                        scdr << data.l();
+    scdr << data.ho();
 
-                        scdr << data.ll();
 
-                        scdr << data.s();
+    scdr << data.l();
+
+
+    scdr << data.ll();
+
+
+    scdr << data.s();
+
 
 }
 
@@ -753,15 +774,20 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.o();
+    scdr << data.o();
 
-                        scdr << data.c();
 
-                        scdr << data.ll();
+    scdr << data.c();
 
-                        scdr << data.l();
 
-                        scdr << data.s();
+    scdr << data.ll();
+
+
+    scdr << data.l();
+
+
+    scdr << data.s();
+
 
 }
 
@@ -883,15 +909,20 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.c();
+    scdr << data.c();
 
-                        scdr << data.o();
 
-                        scdr << data.l();
+    scdr << data.o();
 
-                        scdr << data.ll();
 
-                        scdr << data.s();
+    scdr << data.l();
+
+
+    scdr << data.ll();
+
+
+    scdr << data.s();
+
 
 }
 
@@ -1013,15 +1044,20 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.o();
+    scdr << data.o();
 
-                        scdr << data.c();
 
-                        scdr << data.ll();
+    scdr << data.c();
 
-                        scdr << data.l();
 
-                        scdr << data.s();
+    scdr << data.ll();
+
+
+    scdr << data.l();
+
+
+    scdr << data.s();
+
 
 }
 
@@ -1190,10 +1226,39 @@ void serialize_key(
         eprosima::fastcdr::Cdr& scdr,
         const DerivedAutoidDefault& data)
 {
-    extern void serialize_key(
-            Cdr& scdr,
-            const AutoidDefault& data);
-    serialize_key(scdr, static_cast<const AutoidDefault&>(data));
+
+    static_cast<void>(scdr);
+    static_cast<void>(data);
+    scdr << data.o();
+
+
+    scdr << data.od();
+
+
+    scdr << data.c();
+
+
+    scdr << data.ll();
+
+
+    scdr << data.lld();
+
+
+    scdr << data.l();
+
+
+    scdr << data.cd();
+
+
+    scdr << data.ld();
+
+
+    scdr << data.sd();
+
+
+    scdr << data.s();
+
+
 }
 
 
@@ -1311,10 +1376,24 @@ void serialize_key(
         eprosima::fastcdr::Cdr& scdr,
         const DerivedEmptyAutoidSequential& data)
 {
-    extern void serialize_key(
-            Cdr& scdr,
-            const AutoidSequential& data);
-    serialize_key(scdr, static_cast<const AutoidSequential&>(data));
+
+    static_cast<void>(scdr);
+    static_cast<void>(data);
+    scdr << data.c();
+
+
+    scdr << data.o();
+
+
+    scdr << data.l();
+
+
+    scdr << data.ll();
+
+
+    scdr << data.s();
+
+
 }
 
 
@@ -1482,10 +1561,39 @@ void serialize_key(
         eprosima::fastcdr::Cdr& scdr,
         const DerivedAutoidSequential& data)
 {
-    extern void serialize_key(
-            Cdr& scdr,
-            const DerivedEmptyAutoidSequential& data);
-    serialize_key(scdr, static_cast<const DerivedEmptyAutoidSequential&>(data));
+
+    static_cast<void>(scdr);
+    static_cast<void>(data);
+    scdr << data.c();
+
+
+    scdr << data.o();
+
+
+    scdr << data.od();
+
+
+    scdr << data.l();
+
+
+    scdr << data.ll();
+
+
+    scdr << data.cd();
+
+
+    scdr << data.ld();
+
+
+    scdr << data.lld();
+
+
+    scdr << data.sd();
+
+
+    scdr << data.s();
+
+
 }
 
 
@@ -1653,10 +1761,39 @@ void serialize_key(
         eprosima::fastcdr::Cdr& scdr,
         const DerivedAutoidHash& data)
 {
-    extern void serialize_key(
-            Cdr& scdr,
-            const AutoidHash& data);
-    serialize_key(scdr, static_cast<const AutoidHash&>(data));
+
+    static_cast<void>(scdr);
+    static_cast<void>(data);
+    scdr << data.o();
+
+
+    scdr << data.od();
+
+
+    scdr << data.c();
+
+
+    scdr << data.ll();
+
+
+    scdr << data.lld();
+
+
+    scdr << data.l();
+
+
+    scdr << data.cd();
+
+
+    scdr << data.ld();
+
+
+    scdr << data.sd();
+
+
+    scdr << data.s();
+
+
 }
 
 

@@ -64,7 +64,10 @@ enum class InnerEnumHelper : int32_t
     TWO
 };
 
+typedef eprosima::fastcdr::fixed_string<inner_const_helper> Inner_alias_bounded_string_helper;
 
+
+const int16_t inner_const_helper = 10;
 
 } // namespace AnnotationTest
 

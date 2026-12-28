@@ -25,67 +25,67 @@
 #include "primitives.hpp"
 
 constexpr uint32_t ULongStruct_max_cdr_typesize {8UL};
-constexpr uint32_t ULongStruct_max_key_cdr_typesize {0UL};
+constexpr uint32_t ULongStruct_max_key_cdr_typesize {4UL};
 
 constexpr uint32_t FloatStruct_max_cdr_typesize {8UL};
-constexpr uint32_t FloatStruct_max_key_cdr_typesize {0UL};
+constexpr uint32_t FloatStruct_max_key_cdr_typesize {4UL};
 
 constexpr uint32_t LongDoubleStruct_max_cdr_typesize {24UL};
-constexpr uint32_t LongDoubleStruct_max_key_cdr_typesize {0UL};
+constexpr uint32_t LongDoubleStruct_max_key_cdr_typesize {16UL};
 
 constexpr uint32_t OctetStruct_max_cdr_typesize {5UL};
-constexpr uint32_t OctetStruct_max_key_cdr_typesize {0UL};
+constexpr uint32_t OctetStruct_max_key_cdr_typesize {1UL};
 
 constexpr uint32_t Uint8Struct_max_cdr_typesize {5UL};
-constexpr uint32_t Uint8Struct_max_key_cdr_typesize {0UL};
+constexpr uint32_t Uint8Struct_max_key_cdr_typesize {1UL};
 
 constexpr uint32_t Int16Struct_max_cdr_typesize {6UL};
-constexpr uint32_t Int16Struct_max_key_cdr_typesize {0UL};
+constexpr uint32_t Int16Struct_max_key_cdr_typesize {2UL};
 
 constexpr uint32_t LongStruct_max_cdr_typesize {8UL};
-constexpr uint32_t LongStruct_max_key_cdr_typesize {0UL};
+constexpr uint32_t LongStruct_max_key_cdr_typesize {4UL};
 
 constexpr uint32_t Int8Struct_max_cdr_typesize {5UL};
-constexpr uint32_t Int8Struct_max_key_cdr_typesize {0UL};
+constexpr uint32_t Int8Struct_max_key_cdr_typesize {1UL};
 
 constexpr uint32_t Uint32Struct_max_cdr_typesize {8UL};
-constexpr uint32_t Uint32Struct_max_key_cdr_typesize {0UL};
+constexpr uint32_t Uint32Struct_max_key_cdr_typesize {4UL};
 
 constexpr uint32_t Int64Struct_max_cdr_typesize {16UL};
-constexpr uint32_t Int64Struct_max_key_cdr_typesize {0UL};
+constexpr uint32_t Int64Struct_max_key_cdr_typesize {8UL};
 
 constexpr uint32_t ShortStruct_max_cdr_typesize {6UL};
-constexpr uint32_t ShortStruct_max_key_cdr_typesize {0UL};
+constexpr uint32_t ShortStruct_max_key_cdr_typesize {2UL};
 
 constexpr uint32_t Uint16Struct_max_cdr_typesize {6UL};
-constexpr uint32_t Uint16Struct_max_key_cdr_typesize {0UL};
+constexpr uint32_t Uint16Struct_max_key_cdr_typesize {2UL};
 
 constexpr uint32_t UShortStruct_max_cdr_typesize {6UL};
-constexpr uint32_t UShortStruct_max_key_cdr_typesize {0UL};
+constexpr uint32_t UShortStruct_max_key_cdr_typesize {2UL};
 
 constexpr uint32_t DoubleStruct_max_cdr_typesize {16UL};
-constexpr uint32_t DoubleStruct_max_key_cdr_typesize {0UL};
+constexpr uint32_t DoubleStruct_max_key_cdr_typesize {8UL};
 
 constexpr uint32_t ULongLongStruct_max_cdr_typesize {16UL};
-constexpr uint32_t ULongLongStruct_max_key_cdr_typesize {0UL};
+constexpr uint32_t ULongLongStruct_max_key_cdr_typesize {8UL};
 
 constexpr uint32_t BooleanStruct_max_cdr_typesize {5UL};
-constexpr uint32_t BooleanStruct_max_key_cdr_typesize {0UL};
+constexpr uint32_t BooleanStruct_max_key_cdr_typesize {1UL};
 
 constexpr uint32_t CharStruct_max_cdr_typesize {5UL};
-constexpr uint32_t CharStruct_max_key_cdr_typesize {0UL};
+constexpr uint32_t CharStruct_max_key_cdr_typesize {1UL};
 
 constexpr uint32_t WCharStruct_max_cdr_typesize {6UL};
-constexpr uint32_t WCharStruct_max_key_cdr_typesize {0UL};
+constexpr uint32_t WCharStruct_max_key_cdr_typesize {2UL};
 
 constexpr uint32_t Uint64Struct_max_cdr_typesize {16UL};
-constexpr uint32_t Uint64Struct_max_key_cdr_typesize {0UL};
+constexpr uint32_t Uint64Struct_max_key_cdr_typesize {8UL};
 
 constexpr uint32_t Int32Struct_max_cdr_typesize {8UL};
-constexpr uint32_t Int32Struct_max_key_cdr_typesize {0UL};
+constexpr uint32_t Int32Struct_max_key_cdr_typesize {4UL};
 
 constexpr uint32_t LongLongStruct_max_cdr_typesize {16UL};
-constexpr uint32_t LongLongStruct_max_key_cdr_typesize {0UL};
+constexpr uint32_t LongLongStruct_max_key_cdr_typesize {8UL};
 
 
 namespace eprosima {

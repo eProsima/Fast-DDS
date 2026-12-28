@@ -118,7 +118,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.value();
+    scdr << data.value();
+
 
 }
 
@@ -207,7 +208,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.value();
+    scdr << data.value();
+
 
 }
 
@@ -310,9 +312,11 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        serialize_key(scdr, data.guidPrefix());
+    serialize_key(scdr, data.guidPrefix());
 
-                        serialize_key(scdr, data.entityId());
+
+    serialize_key(scdr, data.entityId());
+
 
 }
 
@@ -411,9 +415,11 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.high();
+    scdr << data.high();
 
-                        scdr << data.low();
+
+    scdr << data.low();
+
 
 }
 
@@ -516,9 +522,11 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        serialize_key(scdr, data.writer_guid());
+    serialize_key(scdr, data.writer_guid());
 
-                        serialize_key(scdr, data.sequence_number());
+
+    serialize_key(scdr, data.sequence_number());
+
 
 }
 
@@ -627,11 +635,14 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.kind();
+    scdr << data.kind();
 
-                        scdr << data.port();
 
-                        scdr << data.address();
+    scdr << data.port();
+
+
+    scdr << data.address();
+
 
 }
 
@@ -772,18 +783,12 @@ void serialize_key(
                     const eprosima::fastdds::statistics::detail::GUID_s& data);
 
 
-
-
-
-
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        serialize_key(scdr, data.local_participant_guid());
-
-                        serialize_key(scdr, data.remote_entity_guid());
+    serialize_key(scdr, data.local_participant_guid());
 
 
-
+    serialize_key(scdr, data.remote_entity_guid());
 
 
 }
@@ -883,10 +888,9 @@ void serialize_key(
                     const eprosima::fastdds::statistics::detail::GUID_s& data);
 
 
-
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        serialize_key(scdr, data.guid());
+    serialize_key(scdr, data.guid());
 
 
 }
@@ -986,10 +990,9 @@ void serialize_key(
                     const eprosima::fastdds::statistics::detail::SampleIdentity_s& data);
 
 
-
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        serialize_key(scdr, data.sample_id());
+    serialize_key(scdr, data.sample_id());
 
 
 }
@@ -1121,16 +1124,12 @@ void serialize_key(
                     const eprosima::fastdds::statistics::detail::Locator_s& data);
 
 
-
-
-
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        serialize_key(scdr, data.src_guid());
-
-                        serialize_key(scdr, data.dst_locator());
+    serialize_key(scdr, data.src_guid());
 
 
+    serialize_key(scdr, data.dst_locator());
 
 
 }
@@ -1242,12 +1241,12 @@ void serialize_key(
                     const eprosima::fastdds::statistics::detail::GUID_s& data);
 
 
-
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        serialize_key(scdr, data.writer_guid());
+    serialize_key(scdr, data.writer_guid());
 
-                        serialize_key(scdr, data.reader_guid());
+
+    serialize_key(scdr, data.reader_guid());
 
 
 }
@@ -1359,12 +1358,12 @@ void serialize_key(
                     const eprosima::fastdds::statistics::detail::Locator_s& data);
 
 
-
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        serialize_key(scdr, data.src_locator());
+    serialize_key(scdr, data.src_locator());
 
-                        serialize_key(scdr, data.dst_locator());
+
+    serialize_key(scdr, data.dst_locator());
 
 
 }
@@ -1464,10 +1463,9 @@ void serialize_key(
                     const eprosima::fastdds::statistics::detail::GUID_s& data);
 
 
-
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        serialize_key(scdr, data.guid());
+    serialize_key(scdr, data.guid());
 
 
 }
@@ -1587,14 +1585,9 @@ void serialize_key(
                     const eprosima::fastdds::statistics::detail::GUID_s& data);
 
 
-
-
-
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        serialize_key(scdr, data.participant_guid());
-
-
+    serialize_key(scdr, data.participant_guid());
 
 
 }

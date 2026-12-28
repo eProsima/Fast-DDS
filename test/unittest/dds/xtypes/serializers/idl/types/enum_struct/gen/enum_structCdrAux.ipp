@@ -111,7 +111,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.enum_value();
+    scdr << data.enum_value();
+
 
 }
 

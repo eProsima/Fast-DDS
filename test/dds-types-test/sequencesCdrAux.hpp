@@ -25,109 +25,109 @@
 #include "sequences.hpp"
 
 constexpr uint32_t SequenceLongDouble_max_cdr_typesize {8UL};
-constexpr uint32_t SequenceLongDouble_max_key_cdr_typesize {0UL};
+constexpr uint32_t SequenceLongDouble_max_key_cdr_typesize {4UL};
 
 constexpr uint32_t SequenceBitset_max_cdr_typesize {12UL};
-constexpr uint32_t SequenceBitset_max_key_cdr_typesize {0UL};
+constexpr uint32_t SequenceBitset_max_key_cdr_typesize {8UL};
 
 constexpr uint32_t SequenceStructure_max_cdr_typesize {12UL};
-constexpr uint32_t SequenceStructure_max_key_cdr_typesize {0UL};
+constexpr uint32_t SequenceStructure_max_key_cdr_typesize {8UL};
 
 constexpr uint32_t SequenceShortArray_max_cdr_typesize {12UL};
-constexpr uint32_t SequenceShortArray_max_key_cdr_typesize {0UL};
+constexpr uint32_t SequenceShortArray_max_key_cdr_typesize {8UL};
 
 constexpr uint32_t SequenceLongLong_max_cdr_typesize {8UL};
-constexpr uint32_t SequenceLongLong_max_key_cdr_typesize {0UL};
+constexpr uint32_t SequenceLongLong_max_key_cdr_typesize {4UL};
 
 constexpr uint32_t SequenceAlias_max_cdr_typesize {8UL};
-constexpr uint32_t SequenceAlias_max_key_cdr_typesize {0UL};
+constexpr uint32_t SequenceAlias_max_key_cdr_typesize {4UL};
 
 constexpr uint32_t SequenceLong_max_cdr_typesize {8UL};
-constexpr uint32_t SequenceLong_max_key_cdr_typesize {0UL};
+constexpr uint32_t SequenceLong_max_key_cdr_typesize {4UL};
 
 constexpr uint32_t SequenceStringBounded_max_cdr_typesize {12UL};
-constexpr uint32_t SequenceStringBounded_max_key_cdr_typesize {0UL};
+constexpr uint32_t SequenceStringBounded_max_key_cdr_typesize {8UL};
 
 constexpr uint32_t SequenceMap_max_cdr_typesize {12UL};
-constexpr uint32_t SequenceMap_max_key_cdr_typesize {0UL};
+constexpr uint32_t SequenceMap_max_key_cdr_typesize {8UL};
 
 constexpr uint32_t SequenceBoolean_max_cdr_typesize {8UL};
-constexpr uint32_t SequenceBoolean_max_key_cdr_typesize {0UL};
+constexpr uint32_t SequenceBoolean_max_key_cdr_typesize {4UL};
 
 constexpr uint32_t SequenceWStringBounded_max_cdr_typesize {12UL};
-constexpr uint32_t SequenceWStringBounded_max_key_cdr_typesize {0UL};
+constexpr uint32_t SequenceWStringBounded_max_key_cdr_typesize {8UL};
 
 constexpr uint32_t BoundedBigSequences_max_cdr_typesize {150428UL};
-constexpr uint32_t BoundedBigSequences_max_key_cdr_typesize {0UL};
+constexpr uint32_t BoundedBigSequences_max_key_cdr_typesize {150424UL};
 
 constexpr uint32_t SequenceString_max_cdr_typesize {12UL};
-constexpr uint32_t SequenceString_max_key_cdr_typesize {0UL};
+constexpr uint32_t SequenceString_max_key_cdr_typesize {8UL};
 
 
 constexpr uint32_t SequenceShort_max_cdr_typesize {8UL};
-constexpr uint32_t SequenceShort_max_key_cdr_typesize {0UL};
+constexpr uint32_t SequenceShort_max_key_cdr_typesize {4UL};
 
 constexpr uint32_t SequenceDouble_max_cdr_typesize {8UL};
-constexpr uint32_t SequenceDouble_max_key_cdr_typesize {0UL};
+constexpr uint32_t SequenceDouble_max_key_cdr_typesize {4UL};
 
 
 constexpr uint32_t BoundedSmallSequences_max_cdr_typesize {1320UL};
-constexpr uint32_t BoundedSmallSequences_max_key_cdr_typesize {0UL};
+constexpr uint32_t BoundedSmallSequences_max_key_cdr_typesize {1316UL};
 
 constexpr uint32_t SequenceBitMask_max_cdr_typesize {12UL};
-constexpr uint32_t SequenceBitMask_max_key_cdr_typesize {0UL};
+constexpr uint32_t SequenceBitMask_max_key_cdr_typesize {8UL};
 
 
 
 constexpr uint32_t SequenceUShort_max_cdr_typesize {8UL};
-constexpr uint32_t SequenceUShort_max_key_cdr_typesize {0UL};
+constexpr uint32_t SequenceUShort_max_key_cdr_typesize {4UL};
 
 constexpr uint32_t SequenceEnum_max_cdr_typesize {8UL};
-constexpr uint32_t SequenceEnum_max_key_cdr_typesize {0UL};
+constexpr uint32_t SequenceEnum_max_key_cdr_typesize {4UL};
 
 
 
 
 constexpr uint32_t SequenceOctet_max_cdr_typesize {8UL};
-constexpr uint32_t SequenceOctet_max_key_cdr_typesize {0UL};
+constexpr uint32_t SequenceOctet_max_key_cdr_typesize {4UL};
 
 constexpr uint32_t SequenceWChar_max_cdr_typesize {8UL};
-constexpr uint32_t SequenceWChar_max_key_cdr_typesize {0UL};
+constexpr uint32_t SequenceWChar_max_key_cdr_typesize {4UL};
 
 
 
 constexpr uint32_t NoCommon_Module_My_Structure_max_cdr_typesize {12UL};
-constexpr uint32_t NoCommon_Module_My_Structure_max_key_cdr_typesize {0UL};
+constexpr uint32_t NoCommon_Module_My_Structure_max_key_cdr_typesize {8UL};
 
 constexpr uint32_t SequenceSequence_max_cdr_typesize {12UL};
-constexpr uint32_t SequenceSequence_max_key_cdr_typesize {0UL};
+constexpr uint32_t SequenceSequence_max_key_cdr_typesize {8UL};
 
 
 
 
 
 constexpr uint32_t SequenceUnion_max_cdr_typesize {12UL};
-constexpr uint32_t SequenceUnion_max_key_cdr_typesize {0UL};
+constexpr uint32_t SequenceUnion_max_key_cdr_typesize {8UL};
 
 constexpr uint32_t SequenceULong_max_cdr_typesize {8UL};
-constexpr uint32_t SequenceULong_max_key_cdr_typesize {0UL};
+constexpr uint32_t SequenceULong_max_key_cdr_typesize {4UL};
 
 
 
 
 constexpr uint32_t SequenceULongLong_max_cdr_typesize {8UL};
-constexpr uint32_t SequenceULongLong_max_key_cdr_typesize {0UL};
+constexpr uint32_t SequenceULongLong_max_key_cdr_typesize {4UL};
 
 constexpr uint32_t SequenceFloat_max_cdr_typesize {8UL};
-constexpr uint32_t SequenceFloat_max_key_cdr_typesize {0UL};
+constexpr uint32_t SequenceFloat_max_key_cdr_typesize {4UL};
 
 constexpr uint32_t SequenceWString_max_cdr_typesize {12UL};
-constexpr uint32_t SequenceWString_max_key_cdr_typesize {0UL};
+constexpr uint32_t SequenceWString_max_key_cdr_typesize {8UL};
 
 
 
 constexpr uint32_t SequenceChar_max_cdr_typesize {8UL};
-constexpr uint32_t SequenceChar_max_key_cdr_typesize {0UL};
+constexpr uint32_t SequenceChar_max_key_cdr_typesize {4UL};
 
 
 namespace eprosima {

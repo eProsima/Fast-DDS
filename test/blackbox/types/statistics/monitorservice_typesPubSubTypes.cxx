@@ -22,9 +22,12 @@
 #include "monitorservice_typesPubSubTypes.hpp"
 
 #include <algorithm>
+#include <cstdint>
 #include <cstring>
 #include <mutex>
+#include <vector>
 
+#include <fastcdr/exceptions/NotEnoughMemoryException.h>
 #include <fastdds/dds/log/Log.hpp>
 #include <fastdds/rtps/common/CdrSerialization.hpp>
 
@@ -1287,40 +1290,77 @@ bool MonitorServiceStatusDataPubSubType::compute_key(
         return false;
     }
 
-    // The key buffer is reused between calls, so clear it before serializing the key.
-    // Fast CDR skips alignment padding without writing it, and the non-MD5 path copies 16 bytes even when the
-    // serialized key is shorter. Without this, bytes from previously serialized keys would leak into the
-    // instance handle, and the same key could get different handles.
-    std::memset(key_buffer, 0, (std::max)(eprosima_fastdds_statistics_MonitorServiceStatusData_max_key_cdr_typesize, 16u));
-
-    // Object that manages the raw buffer.
-    eprosima::fastcdr::FastBuffer fastbuffer(reinterpret_cast<char*>(key_buffer),
-            eprosima_fastdds_statistics_MonitorServiceStatusData_max_key_cdr_typesize);
-
-    // Object that serializes the data.
-    eprosima::fastcdr::Cdr ser(
-        fastbuffer,
-        eprosima::fastcdr::Cdr::BIG_ENDIANNESS,
-        eprosima::fastcdr::CdrVersion::XCDRv2);
-    ser.set_encoding_flag(eprosima::fastcdr::EncodingAlgorithmFlag::PLAIN_CDR2);
-    eprosima::fastcdr::serialize_key(ser, *p_type);
-    if (force_md5 || eprosima_fastdds_statistics_MonitorServiceStatusData_max_key_cdr_typesize > 16)
+    try
     {
-        eprosima::fastdds::MD5 md5;
-        md5.init();
-        md5.update(key_buffer, static_cast<unsigned int>(ser.get_serialized_data_length()));
-        md5.finalize();
-        for (uint8_t i = 0; i < 16; ++i)
+        // The key buffer is reused between calls, so clear it before serializing the key.
+        // Fast CDR skips alignment padding without writing it, and the non-MD5 path copies 16 bytes even when the
+        // serialized key is shorter. Without this, bytes from previously serialized keys would leak into the
+        // instance handle, and the same key could get different handles.
+        std::size_t buffer_size = (std::max)(eprosima_fastdds_statistics_MonitorServiceStatusData_max_key_cdr_typesize, 16u);
+        std::memset(key_buffer, 0, buffer_size);
+
+        // A key with unbounded members can be longer than eprosima_fastdds_statistics_MonitorServiceStatusData_max_key_cdr_typesize, which counts
+        // an unbounded string as 255 characters and an unbounded sequence or map as empty (or with the elements set
+        // by -default-container-prealloc-size). Such a key is serialized again into a larger buffer, zero-filled for
+        // the same reason as above.
+        unsigned char* serialized_key = key_buffer;
+        std::vector<unsigned char> large_key_buffer;
+        std::size_t key_length = 0;
+        for (;;)
         {
-            handle.value[i] = md5.digest[i];
+            // Object that manages the raw buffer.
+            eprosima::fastcdr::FastBuffer fastbuffer(reinterpret_cast<char*>(serialized_key), buffer_size);
+
+            // Object that serializes the data.
+            eprosima::fastcdr::Cdr ser(
+                fastbuffer,
+                eprosima::fastcdr::Cdr::BIG_ENDIANNESS,
+                eprosima::fastcdr::CdrVersion::XCDRv2);
+            ser.set_encoding_flag(eprosima::fastcdr::EncodingAlgorithmFlag::PLAIN_CDR2);
+            try
+            {
+                eprosima::fastcdr::serialize_key(ser, *p_type);
+                key_length = ser.get_serialized_data_length();
+                break;
+            }
+            catch (const eprosima::fastcdr::exception::NotEnoughMemoryException& /*exception*/)
+            {
+                buffer_size = (std::max)(buffer_size * 2, static_cast<std::size_t>(64u));
+                large_key_buffer.assign(buffer_size, 0);
+                serialized_key = large_key_buffer.data();
+            }
+        }
+
+        // DDS-XTypes 1.3, 7.6.8: the key hash is the serialized key if its maximum size is at most 16 bytes, and its
+        // MD5 otherwise. A key with an unbounded sequence or map has no maximum size. A serialized key longer than 16
+        // bytes is never truncated, even if the maximum size says it fits.
+        constexpr bool key_is_unbounded {false};
+        if (force_md5 || key_is_unbounded || eprosima_fastdds_statistics_MonitorServiceStatusData_max_key_cdr_typesize > 16 || key_length > 16)
+        {
+            eprosima::fastdds::MD5 md5;
+            md5.init();
+            md5.update(serialized_key, static_cast<unsigned int>(key_length));
+            md5.finalize();
+            for (std::uint8_t i = 0; i < 16; ++i)
+            {
+                handle.value[i] = md5.digest[i];
+            }
+        }
+        else
+        {
+            for (std::uint8_t i = 0; i < 16; ++i)
+            {
+                handle.value[i] = serialized_key[i];
+            }
         }
     }
-    else
+    catch (eprosima::fastcdr::exception::Exception& /*exception*/)
     {
-        for (uint8_t i = 0; i < 16; ++i)
-        {
-            handle.value[i] = key_buffer[i];
-        }
+        return false;
+    }
+    catch (const std::exception& /*exception*/)
+    {
+        return false;
     }
     return true;
 }

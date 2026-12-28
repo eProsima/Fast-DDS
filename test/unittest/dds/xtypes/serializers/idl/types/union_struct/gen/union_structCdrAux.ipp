@@ -359,7 +359,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.my_complex_union();
+    scdr << data.my_complex_union();
+
 
 }
 

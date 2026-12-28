@@ -111,7 +111,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.my_string();
+    scdr << data.my_string();
+
 
 }
 
@@ -216,11 +217,14 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.my_short();
+    scdr << data.my_short();
 
-                        scdr << data.my_long();
 
-                        serialize_key(scdr, data.my_complex_element());
+    scdr << data.my_long();
+
+
+    serialize_key(scdr, data.my_complex_element());
+
 
 }
 
@@ -324,13 +328,17 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.my_basic_sequence();
+    scdr << data.my_basic_sequence();
 
-                        scdr << data.my_bounded_sequence();
 
-                        scdr << data.my_complex_sequence();
+    scdr << data.my_bounded_sequence();
 
-                        scdr << data.my_complex_bounded_sequence();
+
+    scdr << data.my_complex_sequence();
+
+
+    scdr << data.my_complex_bounded_sequence();
+
 
 }
 

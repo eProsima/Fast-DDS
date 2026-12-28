@@ -172,7 +172,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.struct_data();
+    scdr << data.struct_data();
+
 
 }
 
@@ -454,17 +455,23 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.alias_member();
+    scdr << data.alias_member();
 
-                        scdr << data.bitset_member();
 
-                        scdr << data.bitmask_member();
+    scdr << data.bitset_member();
 
-                        scdr << data.enum_member();
 
-                        serialize_key(scdr, data.struct_member());
+    scdr << data.bitmask_member();
 
-                        scdr << data.union_member();
+
+    scdr << data.enum_member();
+
+
+    serialize_key(scdr, data.struct_member());
+
+
+    scdr << data.union_member();
+
 
 }
 

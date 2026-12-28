@@ -25,70 +25,70 @@
 #include "mutable.hpp"
 
 constexpr uint32_t MutableUShortStruct_max_cdr_typesize {12UL};
-constexpr uint32_t MutableUShortStruct_max_key_cdr_typesize {0UL};
+constexpr uint32_t MutableUShortStruct_max_key_cdr_typesize {2UL};
 
 constexpr uint32_t MutableUnionStruct_max_cdr_typesize {28UL};
-constexpr uint32_t MutableUnionStruct_max_key_cdr_typesize {0UL};
+constexpr uint32_t MutableUnionStruct_max_key_cdr_typesize {12UL};
 
 constexpr uint32_t MutableExtensibilityInheritance_max_cdr_typesize {20UL};
-constexpr uint32_t MutableExtensibilityInheritance_max_key_cdr_typesize {0UL};
+constexpr uint32_t MutableExtensibilityInheritance_max_key_cdr_typesize {8UL};
 
 constexpr uint32_t MutableInheritanceStruct_max_cdr_typesize {284UL};
-constexpr uint32_t MutableInheritanceStruct_max_key_cdr_typesize {0UL};
+constexpr uint32_t MutableInheritanceStruct_max_key_cdr_typesize {264UL};
 
 constexpr uint32_t MutableCharStruct_max_cdr_typesize {12UL};
-constexpr uint32_t MutableCharStruct_max_key_cdr_typesize {0UL};
+constexpr uint32_t MutableCharStruct_max_key_cdr_typesize {1UL};
 
 constexpr uint32_t MutableLongDoubleStruct_max_cdr_typesize {32UL};
-constexpr uint32_t MutableLongDoubleStruct_max_key_cdr_typesize {0UL};
+constexpr uint32_t MutableLongDoubleStruct_max_key_cdr_typesize {16UL};
 
 constexpr uint32_t MutableLongLongStruct_max_cdr_typesize {24UL};
-constexpr uint32_t MutableLongLongStruct_max_key_cdr_typesize {0UL};
+constexpr uint32_t MutableLongLongStruct_max_key_cdr_typesize {8UL};
 
 
 
 constexpr uint32_t MutableWCharStruct_max_cdr_typesize {12UL};
-constexpr uint32_t MutableWCharStruct_max_key_cdr_typesize {0UL};
+constexpr uint32_t MutableWCharStruct_max_key_cdr_typesize {2UL};
 
 
 constexpr uint32_t MutableULongStruct_max_cdr_typesize {12UL};
-constexpr uint32_t MutableULongStruct_max_key_cdr_typesize {0UL};
+constexpr uint32_t MutableULongStruct_max_key_cdr_typesize {4UL};
 
 
 
 constexpr uint32_t MutableEmptyInheritanceStruct_max_cdr_typesize {276UL};
-constexpr uint32_t MutableEmptyInheritanceStruct_max_key_cdr_typesize {0UL};
+constexpr uint32_t MutableEmptyInheritanceStruct_max_key_cdr_typesize {260UL};
 
 constexpr uint32_t MutableBooleanStruct_max_cdr_typesize {12UL};
-constexpr uint32_t MutableBooleanStruct_max_key_cdr_typesize {0UL};
+constexpr uint32_t MutableBooleanStruct_max_key_cdr_typesize {1UL};
 
 constexpr uint32_t MutableEmptyStruct_max_cdr_typesize {4UL};
 constexpr uint32_t MutableEmptyStruct_max_key_cdr_typesize {0UL};
 
 
 constexpr uint32_t MutableLongStruct_max_cdr_typesize {12UL};
-constexpr uint32_t MutableLongStruct_max_key_cdr_typesize {0UL};
+constexpr uint32_t MutableLongStruct_max_key_cdr_typesize {4UL};
 
 constexpr uint32_t MutableInheritanceEmptyStruct_max_cdr_typesize {12UL};
-constexpr uint32_t MutableInheritanceEmptyStruct_max_key_cdr_typesize {0UL};
+constexpr uint32_t MutableInheritanceEmptyStruct_max_key_cdr_typesize {2UL};
 
 
 
 constexpr uint32_t MutableShortStruct_max_cdr_typesize {12UL};
-constexpr uint32_t MutableShortStruct_max_key_cdr_typesize {0UL};
+constexpr uint32_t MutableShortStruct_max_key_cdr_typesize {2UL};
 
 
 constexpr uint32_t MutableFloatStruct_max_cdr_typesize {12UL};
-constexpr uint32_t MutableFloatStruct_max_key_cdr_typesize {0UL};
+constexpr uint32_t MutableFloatStruct_max_key_cdr_typesize {4UL};
 
 constexpr uint32_t MutableULongLongStruct_max_cdr_typesize {24UL};
-constexpr uint32_t MutableULongLongStruct_max_key_cdr_typesize {0UL};
+constexpr uint32_t MutableULongLongStruct_max_key_cdr_typesize {8UL};
 
 constexpr uint32_t MutableDoubleStruct_max_cdr_typesize {24UL};
-constexpr uint32_t MutableDoubleStruct_max_key_cdr_typesize {0UL};
+constexpr uint32_t MutableDoubleStruct_max_key_cdr_typesize {8UL};
 
 constexpr uint32_t MutableOctetStruct_max_cdr_typesize {12UL};
-constexpr uint32_t MutableOctetStruct_max_key_cdr_typesize {0UL};
+constexpr uint32_t MutableOctetStruct_max_key_cdr_typesize {1UL};
 
 
 

@@ -131,10 +131,11 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.my_first_value();
+    scdr << data.my_first_value();
 
 
-                        scdr << data.my_third_value();
+    scdr << data.my_third_value();
+
 
 }
 
@@ -249,11 +250,14 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.my_long();
+    scdr << data.my_long();
 
-                        scdr << data.my_string();
 
-                        serialize_key(scdr, data.my_important_struct());
+    scdr << data.my_string();
+
+
+    serialize_key(scdr, data.my_important_struct());
+
 
 }
 

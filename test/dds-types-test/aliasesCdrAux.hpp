@@ -30,53 +30,53 @@ constexpr uint32_t AliasMap_max_key_cdr_typesize {0UL};
 
 
 constexpr uint32_t AliasInt64_max_cdr_typesize {16UL};
-constexpr uint32_t AliasInt64_max_key_cdr_typesize {0UL};
+constexpr uint32_t AliasInt64_max_key_cdr_typesize {8UL};
 
 
 constexpr uint32_t AliasFloat128_max_cdr_typesize {24UL};
-constexpr uint32_t AliasFloat128_max_key_cdr_typesize {0UL};
+constexpr uint32_t AliasFloat128_max_key_cdr_typesize {16UL};
 
 constexpr uint32_t AliasInt16_max_cdr_typesize {6UL};
-constexpr uint32_t AliasInt16_max_key_cdr_typesize {0UL};
+constexpr uint32_t AliasInt16_max_key_cdr_typesize {2UL};
 
 
 constexpr uint32_t AliasEnum_max_cdr_typesize {8UL};
-constexpr uint32_t AliasEnum_max_key_cdr_typesize {0UL};
+constexpr uint32_t AliasEnum_max_key_cdr_typesize {4UL};
 
 
 
 constexpr uint32_t AliasFloat64_max_cdr_typesize {16UL};
-constexpr uint32_t AliasFloat64_max_key_cdr_typesize {0UL};
+constexpr uint32_t AliasFloat64_max_key_cdr_typesize {8UL};
 
 constexpr uint32_t AliasOctet_max_cdr_typesize {5UL};
-constexpr uint32_t AliasOctet_max_key_cdr_typesize {0UL};
+constexpr uint32_t AliasOctet_max_key_cdr_typesize {1UL};
 
 constexpr uint32_t AliasAlias_max_cdr_typesize {8UL};
-constexpr uint32_t AliasAlias_max_key_cdr_typesize {0UL};
+constexpr uint32_t AliasAlias_max_key_cdr_typesize {4UL};
 
 
 constexpr uint32_t AliasArray_max_cdr_typesize {8UL};
-constexpr uint32_t AliasArray_max_key_cdr_typesize {0UL};
+constexpr uint32_t AliasArray_max_key_cdr_typesize {4UL};
 
 constexpr uint32_t AliasUint16_max_cdr_typesize {6UL};
-constexpr uint32_t AliasUint16_max_key_cdr_typesize {0UL};
+constexpr uint32_t AliasUint16_max_key_cdr_typesize {2UL};
 
 constexpr uint32_t AliasString16_max_cdr_typesize {518UL};
-constexpr uint32_t AliasString16_max_key_cdr_typesize {0UL};
+constexpr uint32_t AliasString16_max_key_cdr_typesize {514UL};
 
 
 
 constexpr uint32_t AliasInt32_max_cdr_typesize {8UL};
-constexpr uint32_t AliasInt32_max_key_cdr_typesize {0UL};
+constexpr uint32_t AliasInt32_max_key_cdr_typesize {4UL};
 
 
 constexpr uint32_t AliasString8_max_cdr_typesize {264UL};
-constexpr uint32_t AliasString8_max_key_cdr_typesize {0UL};
+constexpr uint32_t AliasString8_max_key_cdr_typesize {260UL};
 
 
 
 constexpr uint32_t AliasStruct_max_cdr_typesize {16UL};
-constexpr uint32_t AliasStruct_max_key_cdr_typesize {0UL};
+constexpr uint32_t AliasStruct_max_key_cdr_typesize {8UL};
 
 
 
@@ -87,23 +87,23 @@ constexpr uint32_t AliasStruct_max_key_cdr_typesize {0UL};
 
 
 constexpr uint32_t AliasFloat32_max_cdr_typesize {8UL};
-constexpr uint32_t AliasFloat32_max_key_cdr_typesize {0UL};
+constexpr uint32_t AliasFloat32_max_key_cdr_typesize {4UL};
 
 
 constexpr uint32_t AliasBitmask_max_cdr_typesize {8UL};
-constexpr uint32_t AliasBitmask_max_key_cdr_typesize {0UL};
+constexpr uint32_t AliasBitmask_max_key_cdr_typesize {4UL};
 
 constexpr uint32_t AliasUnion_max_cdr_typesize {16UL};
-constexpr uint32_t AliasUnion_max_key_cdr_typesize {0UL};
+constexpr uint32_t AliasUnion_max_key_cdr_typesize {12UL};
 
 constexpr uint32_t AliasMultiArray_max_cdr_typesize {12UL};
-constexpr uint32_t AliasMultiArray_max_key_cdr_typesize {0UL};
+constexpr uint32_t AliasMultiArray_max_key_cdr_typesize {8UL};
 
 constexpr uint32_t AliasUInt32_max_cdr_typesize {8UL};
-constexpr uint32_t AliasUInt32_max_key_cdr_typesize {0UL};
+constexpr uint32_t AliasUInt32_max_key_cdr_typesize {4UL};
 
 constexpr uint32_t AliasChar16_max_cdr_typesize {6UL};
-constexpr uint32_t AliasChar16_max_key_cdr_typesize {0UL};
+constexpr uint32_t AliasChar16_max_key_cdr_typesize {2UL};
 
 
 
@@ -111,16 +111,16 @@ constexpr uint32_t AliasChar16_max_key_cdr_typesize {0UL};
 
 
 constexpr uint32_t AliasChar8_max_cdr_typesize {5UL};
-constexpr uint32_t AliasChar8_max_key_cdr_typesize {0UL};
+constexpr uint32_t AliasChar8_max_key_cdr_typesize {1UL};
 
 constexpr uint32_t AliasUInt64_max_cdr_typesize {16UL};
-constexpr uint32_t AliasUInt64_max_key_cdr_typesize {0UL};
+constexpr uint32_t AliasUInt64_max_key_cdr_typesize {8UL};
 
 
 
 
 constexpr uint32_t AliasSequence_max_cdr_typesize {8UL};
-constexpr uint32_t AliasSequence_max_key_cdr_typesize {0UL};
+constexpr uint32_t AliasSequence_max_key_cdr_typesize {4UL};
 
 
 
@@ -129,11 +129,11 @@ constexpr uint32_t AliasSequence_max_key_cdr_typesize {0UL};
 
 
 constexpr uint32_t AliasBool_max_cdr_typesize {5UL};
-constexpr uint32_t AliasBool_max_key_cdr_typesize {0UL};
+constexpr uint32_t AliasBool_max_key_cdr_typesize {1UL};
 
 
 constexpr uint32_t AliasBitset_max_cdr_typesize {16UL};
-constexpr uint32_t AliasBitset_max_key_cdr_typesize {0UL};
+constexpr uint32_t AliasBitset_max_key_cdr_typesize {8UL};
 
 
 

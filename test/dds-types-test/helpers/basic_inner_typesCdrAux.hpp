@@ -25,7 +25,7 @@
 #include "basic_inner_types.hpp"
 
 constexpr uint32_t InnerStructureHelper_max_cdr_typesize {12UL};
-constexpr uint32_t InnerStructureHelper_max_key_cdr_typesize {0UL};
+constexpr uint32_t InnerStructureHelper_max_key_cdr_typesize {8UL};
 
 
 constexpr uint32_t InnerEmptyStructureHelper_max_cdr_typesize {4UL};

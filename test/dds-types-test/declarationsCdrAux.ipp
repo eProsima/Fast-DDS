@@ -133,13 +133,17 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_RecursiveUnboundedSeqForwardStruct();
+    scdr << data.var_RecursiveUnboundedSeqForwardStruct();
 
-                        scdr << data.var_RecursiveBoundedSeqForwardStruct();
 
-                        scdr << data.var_RecursiveUnboundedSeqForwardUnion();
+    scdr << data.var_RecursiveBoundedSeqForwardStruct();
 
-                        scdr << data.var_RecursiveBoundedSeqForwardUnion();
+
+    scdr << data.var_RecursiveUnboundedSeqForwardUnion();
+
+
+    scdr << data.var_RecursiveBoundedSeqForwardUnion();
+
 
 }
 
@@ -361,9 +365,11 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_short();
+    scdr << data.var_short();
 
-                        scdr << data.var_long();
+
+    scdr << data.var_long();
+
 
 }
 
@@ -452,7 +458,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_u_long_long();
+    scdr << data.var_u_long_long();
+
 
 }
 
@@ -556,13 +563,17 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_ModuledRecursiveUnboundedSeqForwardStruct();
+    scdr << data.var_ModuledRecursiveUnboundedSeqForwardStruct();
 
-                        scdr << data.var_ModuledRecursiveBoundedSeqForwardStruct();
 
-                        scdr << data.var_ModuledRecursiveUnboundedSeqForwardUnion();
+    scdr << data.var_ModuledRecursiveBoundedSeqForwardStruct();
 
-                        scdr << data.var_ModuledRecursiveBoundedSeqForwardUnion();
+
+    scdr << data.var_ModuledRecursiveUnboundedSeqForwardUnion();
+
+
+    scdr << data.var_ModuledRecursiveBoundedSeqForwardUnion();
+
 
 }
 
@@ -661,9 +672,11 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_short();
+    scdr << data.var_short();
 
-                        scdr << data.var_long();
+
+    scdr << data.var_long();
+
 
 }
 
@@ -895,9 +908,11 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        serialize_key(scdr, data.global_struct());
+    serialize_key(scdr, data.global_struct());
 
-                        serialize_key(scdr, data.namespaced_struct());
+
+    serialize_key(scdr, data.namespaced_struct());
+
 
 }
 

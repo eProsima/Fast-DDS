@@ -25,7 +25,7 @@
 #include "map_struct.hpp"
 
 constexpr uint32_t ValueStruct_max_cdr_typesize {5UL};
-constexpr uint32_t ValueStruct_max_key_cdr_typesize {0UL};
+constexpr uint32_t ValueStruct_max_key_cdr_typesize {1UL};
 
 constexpr uint32_t MapStruct_max_cdr_typesize {3657UL};
 constexpr uint32_t MapStruct_max_key_cdr_typesize {0UL};

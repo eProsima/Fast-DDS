@@ -150,13 +150,17 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.content();
+    scdr << data.content();
 
-                        serialize_key(scdr, data.var_type1());
 
-                        serialize_key(scdr, data.var_type2());
+    serialize_key(scdr, data.var_type1());
 
-                        serialize_key(scdr, data.var_type3());
+
+    serialize_key(scdr, data.var_type2());
+
+
+    serialize_key(scdr, data.var_type3());
+
 
 }
 

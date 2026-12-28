@@ -121,7 +121,7 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.key_short();
+    scdr << data.key_short();
 
 
 }
@@ -214,7 +214,7 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.key_ushort();
+    scdr << data.key_ushort();
 
 
 }
@@ -307,7 +307,7 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.key_long();
+    scdr << data.key_long();
 
 
 }
@@ -400,7 +400,7 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.key_ulong();
+    scdr << data.key_ulong();
 
 
 }
@@ -493,7 +493,7 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.key_longlong();
+    scdr << data.key_longlong();
 
 
 }
@@ -586,7 +586,7 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.key_ulonglong();
+    scdr << data.key_ulonglong();
 
 
 }
@@ -679,7 +679,7 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.key_float();
+    scdr << data.key_float();
 
 
 }
@@ -772,7 +772,7 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.key_double();
+    scdr << data.key_double();
 
 
 }
@@ -865,7 +865,7 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.key_longdouble();
+    scdr << data.key_longdouble();
 
 
 }
@@ -958,7 +958,7 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.key_boolean();
+    scdr << data.key_boolean();
 
 
 }
@@ -1051,7 +1051,7 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.key_octet();
+    scdr << data.key_octet();
 
 
 }
@@ -1144,7 +1144,7 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.key_char8();
+    scdr << data.key_char8();
 
 
 }
@@ -1237,7 +1237,7 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.key_char16();
+    scdr << data.key_char16();
 
 
 }
@@ -1320,7 +1320,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.key_short();
+    scdr << data.key_short();
+
 
 }
 
@@ -1419,10 +1420,12 @@ void serialize_key(
         eprosima::fastcdr::Cdr& scdr,
         const KeyedEmptyInheritanceStruct& data)
 {
-    extern void serialize_key(
-            Cdr& scdr,
-            const KeyedEmptyStruct& data);
-    serialize_key(scdr, static_cast<const KeyedEmptyStruct&>(data));
+
+    static_cast<void>(scdr);
+    static_cast<void>(data);
+    scdr << data.key_short();
+
+
 }
 
 
@@ -1530,10 +1533,12 @@ void serialize_key(
         eprosima::fastcdr::Cdr& scdr,
         const KeyedInheritanceStruct& data)
 {
-    extern void serialize_key(
-            Cdr& scdr,
-            const KeyedShortStruct& data);
-    serialize_key(scdr, static_cast<const KeyedShortStruct&>(data));
+
+    static_cast<void>(scdr);
+    static_cast<void>(data);
+    scdr << data.key_short();
+
+
 }
 
 
@@ -1621,10 +1626,12 @@ void serialize_key(
         eprosima::fastcdr::Cdr& scdr,
         const InheritanceKeyedEmptyStruct& data)
 {
-    extern void serialize_key(
-            Cdr& scdr,
-            const KeyedShortStruct& data);
-    serialize_key(scdr, static_cast<const KeyedShortStruct&>(data));
+
+    static_cast<void>(scdr);
+    static_cast<void>(data);
+    scdr << data.key_short();
+
+
 }
 
 
@@ -1725,11 +1732,14 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.key_string();
+    scdr << data.key_string();
 
-                        scdr << data.key_short();
 
-                        scdr << data.key_long();
+    scdr << data.key_short();
+
+
+    scdr << data.key_long();
+
 
 }
 
@@ -1831,11 +1841,14 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.key_string();
+    scdr << data.key_string();
 
-                        scdr << data.key_short();
 
-                        scdr << data.key_long();
+    scdr << data.key_short();
+
+
+    scdr << data.key_long();
+
 
 }
 
@@ -1937,11 +1950,14 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.key_string();
+    scdr << data.key_string();
 
-                        scdr << data.key_short();
 
-                        scdr << data.key_long();
+    scdr << data.key_short();
+
+
+    scdr << data.key_long();
+
 
 }
 

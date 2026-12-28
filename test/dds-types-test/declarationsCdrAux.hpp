@@ -25,29 +25,29 @@
 #include "declarations.hpp"
 
 constexpr uint32_t ModuledCommonNameStructure_max_cdr_typesize {32UL};
-constexpr uint32_t ModuledCommonNameStructure_max_key_cdr_typesize {0UL};
+constexpr uint32_t ModuledCommonNameStructure_max_key_cdr_typesize {16UL};
 
 constexpr uint32_t ForwardStruct_max_cdr_typesize {12UL};
-constexpr uint32_t ForwardStruct_max_key_cdr_typesize {0UL};
+constexpr uint32_t ForwardStruct_max_key_cdr_typesize {8UL};
 
 constexpr uint32_t declarations_module_ForwardStruct_max_cdr_typesize {16UL};
-constexpr uint32_t declarations_module_ForwardStruct_max_key_cdr_typesize {0UL};
+constexpr uint32_t declarations_module_ForwardStruct_max_key_cdr_typesize {8UL};
 
 
 
 
 constexpr uint32_t ModuledForwardDeclarationsRecursiveStruct_max_cdr_typesize {276UL};
-constexpr uint32_t ModuledForwardDeclarationsRecursiveStruct_max_key_cdr_typesize {0UL};
+constexpr uint32_t ModuledForwardDeclarationsRecursiveStruct_max_key_cdr_typesize {272UL};
 
 
 
 constexpr uint32_t ForwardDeclarationsRecursiveStruct_max_cdr_typesize {276UL};
-constexpr uint32_t ForwardDeclarationsRecursiveStruct_max_key_cdr_typesize {0UL};
+constexpr uint32_t ForwardDeclarationsRecursiveStruct_max_key_cdr_typesize {272UL};
 
 
 
 constexpr uint32_t declarations_module_ModuledForwardStruct_max_cdr_typesize {12UL};
-constexpr uint32_t declarations_module_ModuledForwardStruct_max_key_cdr_typesize {0UL};
+constexpr uint32_t declarations_module_ModuledForwardStruct_max_key_cdr_typesize {8UL};
 
 
 namespace eprosima {

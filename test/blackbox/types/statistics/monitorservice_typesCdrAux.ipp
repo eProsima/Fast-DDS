@@ -151,13 +151,17 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.mode();
+    scdr << data.mode();
 
-                        serialize_key(scdr, data.guid());
 
-                        scdr << data.announced_locators();
+    serialize_key(scdr, data.guid());
 
-                        scdr << data.used_locators();
+
+    scdr << data.announced_locators();
+
+
+    scdr << data.used_locators();
+
 
 }
 
@@ -256,9 +260,11 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.policy_id();
+    scdr << data.policy_id();
 
-                        scdr << data.count();
+
+    scdr << data.count();
+
 
 }
 
@@ -347,7 +353,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.total_count();
+    scdr << data.total_count();
+
 
 }
 
@@ -455,11 +462,14 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.total_count();
+    scdr << data.total_count();
 
-                        scdr << data.last_policy_id();
 
-                        scdr << data.policies();
+    scdr << data.last_policy_id();
+
+
+    scdr << data.policies();
+
 
 }
 
@@ -568,11 +578,14 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.alive_count();
+    scdr << data.alive_count();
 
-                        scdr << data.not_alive_count();
 
-                        scdr << data.last_publication_handle();
+    scdr << data.not_alive_count();
+
+
+    scdr << data.last_publication_handle();
+
 
 }
 
@@ -671,9 +684,11 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.total_count();
+    scdr << data.total_count();
 
-                        scdr << data.last_instance_handle();
+
+    scdr << data.last_instance_handle();
+
 
 }
 
@@ -773,9 +788,11 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        serialize_key(scdr, data.remote_guid());
+    serialize_key(scdr, data.remote_guid());
 
-                        scdr << data.current_incompatible_policies();
+
+    scdr << data.current_incompatible_policies();
+
 
 }
 
@@ -1188,12 +1205,12 @@ void serialize_key(
 
 
 
-
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        serialize_key(scdr, data.local_entity());
+    serialize_key(scdr, data.local_entity());
 
-                        scdr << data.status_kind();
+
+    scdr << data.status_kind();
 
 
 }

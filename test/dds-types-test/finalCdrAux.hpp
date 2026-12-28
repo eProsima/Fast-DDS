@@ -25,49 +25,49 @@
 #include "final.hpp"
 
 constexpr uint32_t FinalLongStruct_max_cdr_typesize {4UL};
-constexpr uint32_t FinalLongStruct_max_key_cdr_typesize {0UL};
+constexpr uint32_t FinalLongStruct_max_key_cdr_typesize {4UL};
 
 constexpr uint32_t FinalEmptyInheritanceStruct_max_cdr_typesize {260UL};
-constexpr uint32_t FinalEmptyInheritanceStruct_max_key_cdr_typesize {0UL};
+constexpr uint32_t FinalEmptyInheritanceStruct_max_key_cdr_typesize {260UL};
 
 constexpr uint32_t FinalULongLongStruct_max_cdr_typesize {8UL};
-constexpr uint32_t FinalULongLongStruct_max_key_cdr_typesize {0UL};
+constexpr uint32_t FinalULongLongStruct_max_key_cdr_typesize {8UL};
 
 constexpr uint32_t FinalFloatStruct_max_cdr_typesize {4UL};
-constexpr uint32_t FinalFloatStruct_max_key_cdr_typesize {0UL};
+constexpr uint32_t FinalFloatStruct_max_key_cdr_typesize {4UL};
 
 constexpr uint32_t FinalUnionStruct_max_cdr_typesize {12UL};
-constexpr uint32_t FinalUnionStruct_max_key_cdr_typesize {0UL};
+constexpr uint32_t FinalUnionStruct_max_key_cdr_typesize {12UL};
 
 constexpr uint32_t FinalLongLongStruct_max_cdr_typesize {8UL};
-constexpr uint32_t FinalLongLongStruct_max_key_cdr_typesize {0UL};
+constexpr uint32_t FinalLongLongStruct_max_key_cdr_typesize {8UL};
 
 constexpr uint32_t InheritanceEmptyStruct_max_cdr_typesize {2UL};
-constexpr uint32_t InheritanceEmptyStruct_max_key_cdr_typesize {0UL};
+constexpr uint32_t InheritanceEmptyStruct_max_key_cdr_typesize {2UL};
 
 constexpr uint32_t FinalExtensibilityInheritance_max_cdr_typesize {8UL};
-constexpr uint32_t FinalExtensibilityInheritance_max_key_cdr_typesize {0UL};
+constexpr uint32_t FinalExtensibilityInheritance_max_key_cdr_typesize {8UL};
 
 constexpr uint32_t FinalULongStruct_max_cdr_typesize {4UL};
-constexpr uint32_t FinalULongStruct_max_key_cdr_typesize {0UL};
+constexpr uint32_t FinalULongStruct_max_key_cdr_typesize {4UL};
 
 
 constexpr uint32_t FinalLongDoubleStruct_max_cdr_typesize {16UL};
-constexpr uint32_t FinalLongDoubleStruct_max_key_cdr_typesize {0UL};
+constexpr uint32_t FinalLongDoubleStruct_max_key_cdr_typesize {16UL};
 
 constexpr uint32_t FinalInheritanceStruct_max_cdr_typesize {264UL};
-constexpr uint32_t FinalInheritanceStruct_max_key_cdr_typesize {0UL};
+constexpr uint32_t FinalInheritanceStruct_max_key_cdr_typesize {264UL};
 
 
 constexpr uint32_t FinalCharStruct_max_cdr_typesize {1UL};
-constexpr uint32_t FinalCharStruct_max_key_cdr_typesize {0UL};
+constexpr uint32_t FinalCharStruct_max_key_cdr_typesize {1UL};
 
 constexpr uint32_t FinalUShortStruct_max_cdr_typesize {2UL};
-constexpr uint32_t FinalUShortStruct_max_key_cdr_typesize {0UL};
+constexpr uint32_t FinalUShortStruct_max_key_cdr_typesize {2UL};
 
 
 constexpr uint32_t FinalOctetStruct_max_cdr_typesize {1UL};
-constexpr uint32_t FinalOctetStruct_max_key_cdr_typesize {0UL};
+constexpr uint32_t FinalOctetStruct_max_key_cdr_typesize {1UL};
 
 
 
@@ -75,17 +75,17 @@ constexpr uint32_t FinalOctetStruct_max_key_cdr_typesize {0UL};
 
 
 constexpr uint32_t FinalDoubleStruct_max_cdr_typesize {8UL};
-constexpr uint32_t FinalDoubleStruct_max_key_cdr_typesize {0UL};
+constexpr uint32_t FinalDoubleStruct_max_key_cdr_typesize {8UL};
 
 
 constexpr uint32_t FinalBooleanStruct_max_cdr_typesize {1UL};
-constexpr uint32_t FinalBooleanStruct_max_key_cdr_typesize {0UL};
+constexpr uint32_t FinalBooleanStruct_max_key_cdr_typesize {1UL};
 
 constexpr uint32_t FinalWCharStruct_max_cdr_typesize {2UL};
-constexpr uint32_t FinalWCharStruct_max_key_cdr_typesize {0UL};
+constexpr uint32_t FinalWCharStruct_max_key_cdr_typesize {2UL};
 
 constexpr uint32_t FinalShortStruct_max_cdr_typesize {2UL};
-constexpr uint32_t FinalShortStruct_max_key_cdr_typesize {0UL};
+constexpr uint32_t FinalShortStruct_max_key_cdr_typesize {2UL};
 
 
 

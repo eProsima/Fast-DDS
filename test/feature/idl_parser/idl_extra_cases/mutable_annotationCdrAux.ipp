@@ -111,7 +111,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.first();
+    scdr << data.first();
+
 
 }
 
@@ -193,7 +194,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.first();
+    scdr << data.first();
+
 
 }
 
@@ -275,7 +277,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.first();
+    scdr << data.first();
+
 
 }
 

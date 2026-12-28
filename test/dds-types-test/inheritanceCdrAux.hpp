@@ -25,34 +25,34 @@
 #include "inheritance.hpp"
 
 constexpr uint32_t InnerStructureHelperChild_max_cdr_typesize {32UL};
-constexpr uint32_t InnerStructureHelperChild_max_key_cdr_typesize {0UL};
+constexpr uint32_t InnerStructureHelperChild_max_key_cdr_typesize {24UL};
 
 constexpr uint32_t InnerStructureHelperEmptyChild_max_cdr_typesize {12UL};
-constexpr uint32_t InnerStructureHelperEmptyChild_max_key_cdr_typesize {0UL};
+constexpr uint32_t InnerStructureHelperEmptyChild_max_key_cdr_typesize {8UL};
 
 constexpr uint32_t InnerEmptyStructureHelperChild_max_cdr_typesize {24UL};
-constexpr uint32_t InnerEmptyStructureHelperChild_max_key_cdr_typesize {0UL};
+constexpr uint32_t InnerEmptyStructureHelperChild_max_key_cdr_typesize {16UL};
 
 
 constexpr uint32_t InnerStructureHelperChildChild_max_cdr_typesize {48UL};
-constexpr uint32_t InnerStructureHelperChildChild_max_key_cdr_typesize {0UL};
+constexpr uint32_t InnerStructureHelperChildChild_max_key_cdr_typesize {40UL};
 
 
 constexpr uint32_t InnerStructureHelperEmptyChildChild_max_cdr_typesize {13UL};
-constexpr uint32_t InnerStructureHelperEmptyChildChild_max_key_cdr_typesize {0UL};
+constexpr uint32_t InnerStructureHelperEmptyChildChild_max_key_cdr_typesize {9UL};
 
 
 
 
 
 constexpr uint32_t StructuresInheritanceStruct_max_cdr_typesize {142UL};
-constexpr uint32_t StructuresInheritanceStruct_max_key_cdr_typesize {0UL};
+constexpr uint32_t StructuresInheritanceStruct_max_key_cdr_typesize {114UL};
 
 
 
 
 constexpr uint32_t BitsetsChildInheritanceStruct_max_cdr_typesize {32UL};
-constexpr uint32_t BitsetsChildInheritanceStruct_max_key_cdr_typesize {0UL};
+constexpr uint32_t BitsetsChildInheritanceStruct_max_key_cdr_typesize {24UL};
 
 
 
@@ -63,7 +63,7 @@ constexpr uint32_t BitsetsChildInheritanceStruct_max_key_cdr_typesize {0UL};
 
 
 constexpr uint32_t StructAliasInheritanceStruct_max_cdr_typesize {14UL};
-constexpr uint32_t StructAliasInheritanceStruct_max_key_cdr_typesize {0UL};
+constexpr uint32_t StructAliasInheritanceStruct_max_key_cdr_typesize {10UL};
 
 
 namespace eprosima {

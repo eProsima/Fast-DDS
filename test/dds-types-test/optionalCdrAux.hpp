@@ -25,262 +25,262 @@
 #include "optional.hpp"
 
 constexpr uint32_t ushort_optional_max_cdr_typesize {10UL};
-constexpr uint32_t ushort_optional_max_key_cdr_typesize {0UL};
+constexpr uint32_t ushort_optional_max_key_cdr_typesize {2UL};
 
 constexpr uint32_t boolean_align_2_optional_max_cdr_typesize {13UL};
-constexpr uint32_t boolean_align_2_optional_max_key_cdr_typesize {0UL};
+constexpr uint32_t boolean_align_2_optional_max_key_cdr_typesize {3UL};
 
 
 constexpr uint32_t double_align_2_optional_max_cdr_typesize {32UL};
-constexpr uint32_t double_align_2_optional_max_key_cdr_typesize {0UL};
+constexpr uint32_t double_align_2_optional_max_key_cdr_typesize {16UL};
 
 constexpr uint32_t ulong_align_4_optional_max_cdr_typesize {16UL};
-constexpr uint32_t ulong_align_4_optional_max_key_cdr_typesize {0UL};
+constexpr uint32_t ulong_align_4_optional_max_key_cdr_typesize {8UL};
 
 constexpr uint32_t char_align_4_optional_max_cdr_typesize {13UL};
-constexpr uint32_t char_align_4_optional_max_key_cdr_typesize {0UL};
+constexpr uint32_t char_align_4_optional_max_key_cdr_typesize {5UL};
 
 constexpr uint32_t map_short_align_1_optional_max_cdr_typesize {24UL};
-constexpr uint32_t map_short_align_1_optional_max_key_cdr_typesize {0UL};
+constexpr uint32_t map_short_align_1_optional_max_key_cdr_typesize {1UL};
 
 constexpr uint32_t float_align_4_optional_max_cdr_typesize {16UL};
-constexpr uint32_t float_align_4_optional_max_key_cdr_typesize {0UL};
+constexpr uint32_t float_align_4_optional_max_key_cdr_typesize {8UL};
 
 constexpr uint32_t struct_optional_max_cdr_typesize {28UL};
-constexpr uint32_t struct_optional_max_key_cdr_typesize {0UL};
+constexpr uint32_t struct_optional_max_key_cdr_typesize {8UL};
 
 constexpr uint32_t opt_struct_align_2_optional_max_cdr_typesize {36UL};
-constexpr uint32_t opt_struct_align_2_optional_max_key_cdr_typesize {0UL};
+constexpr uint32_t opt_struct_align_2_optional_max_key_cdr_typesize {8UL};
 
 constexpr uint32_t short_align_2_optional_max_cdr_typesize {14UL};
-constexpr uint32_t short_align_2_optional_max_key_cdr_typesize {0UL};
+constexpr uint32_t short_align_2_optional_max_key_cdr_typesize {4UL};
 
 constexpr uint32_t long_optional_max_cdr_typesize {12UL};
-constexpr uint32_t long_optional_max_key_cdr_typesize {0UL};
+constexpr uint32_t long_optional_max_key_cdr_typesize {4UL};
 
 constexpr uint32_t ushort_align_2_optional_max_cdr_typesize {14UL};
-constexpr uint32_t ushort_align_2_optional_max_key_cdr_typesize {0UL};
+constexpr uint32_t ushort_align_2_optional_max_key_cdr_typesize {4UL};
 
 constexpr uint32_t float_align_1_optional_max_cdr_typesize {16UL};
-constexpr uint32_t float_align_1_optional_max_key_cdr_typesize {0UL};
+constexpr uint32_t float_align_1_optional_max_key_cdr_typesize {8UL};
 
 constexpr uint32_t ulong_align_1_optional_max_cdr_typesize {16UL};
-constexpr uint32_t ulong_align_1_optional_max_key_cdr_typesize {0UL};
+constexpr uint32_t ulong_align_1_optional_max_key_cdr_typesize {8UL};
 
 constexpr uint32_t map_short_align_4_optional_max_cdr_typesize {24UL};
-constexpr uint32_t map_short_align_4_optional_max_key_cdr_typesize {0UL};
+constexpr uint32_t map_short_align_4_optional_max_key_cdr_typesize {4UL};
 
 constexpr uint32_t long_align_1_optional_max_cdr_typesize {16UL};
-constexpr uint32_t long_align_1_optional_max_key_cdr_typesize {0UL};
+constexpr uint32_t long_align_1_optional_max_key_cdr_typesize {8UL};
 
 constexpr uint32_t ulonglong_optional_max_cdr_typesize {24UL};
-constexpr uint32_t ulonglong_optional_max_key_cdr_typesize {0UL};
+constexpr uint32_t ulonglong_optional_max_key_cdr_typesize {8UL};
 
 constexpr uint32_t char_align_1_optional_max_cdr_typesize {13UL};
-constexpr uint32_t char_align_1_optional_max_key_cdr_typesize {0UL};
+constexpr uint32_t char_align_1_optional_max_key_cdr_typesize {2UL};
 
 constexpr uint32_t long_align_4_optional_max_cdr_typesize {16UL};
-constexpr uint32_t long_align_4_optional_max_key_cdr_typesize {0UL};
+constexpr uint32_t long_align_4_optional_max_key_cdr_typesize {8UL};
 
 constexpr uint32_t struct_align_1_optional_max_cdr_typesize {32UL};
-constexpr uint32_t struct_align_1_optional_max_key_cdr_typesize {0UL};
+constexpr uint32_t struct_align_1_optional_max_key_cdr_typesize {12UL};
 
 constexpr uint32_t ulonglong_align_1_optional_max_cdr_typesize {32UL};
-constexpr uint32_t ulonglong_align_1_optional_max_key_cdr_typesize {0UL};
+constexpr uint32_t ulonglong_align_1_optional_max_key_cdr_typesize {16UL};
 
 constexpr uint32_t octet_align_2_optional_max_cdr_typesize {13UL};
-constexpr uint32_t octet_align_2_optional_max_key_cdr_typesize {0UL};
+constexpr uint32_t octet_align_2_optional_max_key_cdr_typesize {3UL};
 
 constexpr uint32_t sequence_short_align_1_optional_max_cdr_typesize {24UL};
-constexpr uint32_t sequence_short_align_1_optional_max_key_cdr_typesize {0UL};
+constexpr uint32_t sequence_short_align_1_optional_max_key_cdr_typesize {8UL};
 
 constexpr uint32_t opt_struct_align_4_optional_max_cdr_typesize {36UL};
-constexpr uint32_t opt_struct_align_4_optional_max_key_cdr_typesize {0UL};
+constexpr uint32_t opt_struct_align_4_optional_max_key_cdr_typesize {12UL};
 
 
 constexpr uint32_t float_align_2_optional_max_cdr_typesize {16UL};
-constexpr uint32_t float_align_2_optional_max_key_cdr_typesize {0UL};
+constexpr uint32_t float_align_2_optional_max_key_cdr_typesize {8UL};
 
 constexpr uint32_t longdouble_optional_max_cdr_typesize {32UL};
-constexpr uint32_t longdouble_optional_max_key_cdr_typesize {0UL};
+constexpr uint32_t longdouble_optional_max_key_cdr_typesize {16UL};
 
 constexpr uint32_t char_align_2_optional_max_cdr_typesize {13UL};
-constexpr uint32_t char_align_2_optional_max_key_cdr_typesize {0UL};
+constexpr uint32_t char_align_2_optional_max_key_cdr_typesize {3UL};
 
 constexpr uint32_t wchar_align_2_optional_max_cdr_typesize {14UL};
-constexpr uint32_t wchar_align_2_optional_max_key_cdr_typesize {0UL};
+constexpr uint32_t wchar_align_2_optional_max_key_cdr_typesize {4UL};
 
 constexpr uint32_t float_optional_max_cdr_typesize {12UL};
-constexpr uint32_t float_optional_max_key_cdr_typesize {0UL};
+constexpr uint32_t float_optional_max_key_cdr_typesize {4UL};
 
 constexpr uint32_t string_unbounded_align_1_optional_max_cdr_typesize {280UL};
-constexpr uint32_t string_unbounded_align_1_optional_max_key_cdr_typesize {0UL};
+constexpr uint32_t string_unbounded_align_1_optional_max_key_cdr_typesize {264UL};
 
 
 
 constexpr uint32_t longdouble_align_1_optional_max_cdr_typesize {40UL};
-constexpr uint32_t longdouble_align_1_optional_max_key_cdr_typesize {0UL};
+constexpr uint32_t longdouble_align_1_optional_max_key_cdr_typesize {24UL};
 
 constexpr uint32_t boolean_align_4_optional_max_cdr_typesize {13UL};
-constexpr uint32_t boolean_align_4_optional_max_key_cdr_typesize {0UL};
+constexpr uint32_t boolean_align_4_optional_max_key_cdr_typesize {5UL};
 
 constexpr uint32_t double_align_4_optional_max_cdr_typesize {32UL};
-constexpr uint32_t double_align_4_optional_max_key_cdr_typesize {0UL};
+constexpr uint32_t double_align_4_optional_max_key_cdr_typesize {16UL};
 
 constexpr uint32_t array_short_align_4_optional_max_cdr_typesize {40UL};
-constexpr uint32_t array_short_align_4_optional_max_key_cdr_typesize {0UL};
+constexpr uint32_t array_short_align_4_optional_max_key_cdr_typesize {24UL};
 
 constexpr uint32_t opt_struct_optional_max_cdr_typesize {32UL};
-constexpr uint32_t opt_struct_optional_max_key_cdr_typesize {0UL};
+constexpr uint32_t opt_struct_optional_max_key_cdr_typesize {8UL};
 
 constexpr uint32_t string_unbounded_align_2_optional_max_cdr_typesize {280UL};
-constexpr uint32_t string_unbounded_align_2_optional_max_key_cdr_typesize {0UL};
+constexpr uint32_t string_unbounded_align_2_optional_max_key_cdr_typesize {264UL};
 
 
 constexpr uint32_t longdouble_align_2_optional_max_cdr_typesize {40UL};
-constexpr uint32_t longdouble_align_2_optional_max_key_cdr_typesize {0UL};
+constexpr uint32_t longdouble_align_2_optional_max_key_cdr_typesize {24UL};
 
 constexpr uint32_t ulonglong_align_2_optional_max_cdr_typesize {32UL};
-constexpr uint32_t ulonglong_align_2_optional_max_key_cdr_typesize {0UL};
+constexpr uint32_t ulonglong_align_2_optional_max_key_cdr_typesize {16UL};
 
 
 
 constexpr uint32_t longlong_align_2_optional_max_cdr_typesize {32UL};
-constexpr uint32_t longlong_align_2_optional_max_key_cdr_typesize {0UL};
+constexpr uint32_t longlong_align_2_optional_max_key_cdr_typesize {16UL};
 
 
 constexpr uint32_t string_bounded_optional_max_cdr_typesize {29UL};
-constexpr uint32_t string_bounded_optional_max_key_cdr_typesize {0UL};
+constexpr uint32_t string_bounded_optional_max_key_cdr_typesize {13UL};
 
 constexpr uint32_t ulong_optional_max_cdr_typesize {12UL};
-constexpr uint32_t ulong_optional_max_key_cdr_typesize {0UL};
+constexpr uint32_t ulong_optional_max_key_cdr_typesize {4UL};
 
 constexpr uint32_t wchar_align_4_optional_max_cdr_typesize {14UL};
-constexpr uint32_t wchar_align_4_optional_max_key_cdr_typesize {0UL};
+constexpr uint32_t wchar_align_4_optional_max_key_cdr_typesize {6UL};
 
 constexpr uint32_t ushort_align_1_optional_max_cdr_typesize {14UL};
-constexpr uint32_t ushort_align_1_optional_max_key_cdr_typesize {0UL};
+constexpr uint32_t ushort_align_1_optional_max_key_cdr_typesize {4UL};
 
 constexpr uint32_t string_bounded_align_1_optional_max_cdr_typesize {33UL};
-constexpr uint32_t string_bounded_align_1_optional_max_key_cdr_typesize {0UL};
+constexpr uint32_t string_bounded_align_1_optional_max_key_cdr_typesize {17UL};
 
 constexpr uint32_t longlong_align_1_optional_max_cdr_typesize {32UL};
-constexpr uint32_t longlong_align_1_optional_max_key_cdr_typesize {0UL};
+constexpr uint32_t longlong_align_1_optional_max_key_cdr_typesize {16UL};
 
 constexpr uint32_t sequence_short_optional_max_cdr_typesize {20UL};
-constexpr uint32_t sequence_short_optional_max_key_cdr_typesize {0UL};
+constexpr uint32_t sequence_short_optional_max_key_cdr_typesize {4UL};
 
 constexpr uint32_t char_optional_max_cdr_typesize {9UL};
-constexpr uint32_t char_optional_max_key_cdr_typesize {0UL};
+constexpr uint32_t char_optional_max_key_cdr_typesize {1UL};
 
 constexpr uint32_t struct_align_2_optional_max_cdr_typesize {32UL};
-constexpr uint32_t struct_align_2_optional_max_key_cdr_typesize {0UL};
+constexpr uint32_t struct_align_2_optional_max_key_cdr_typesize {12UL};
 
 constexpr uint32_t long_align_2_optional_max_cdr_typesize {16UL};
-constexpr uint32_t long_align_2_optional_max_key_cdr_typesize {0UL};
+constexpr uint32_t long_align_2_optional_max_key_cdr_typesize {8UL};
 
 constexpr uint32_t longlong_align_4_optional_max_cdr_typesize {32UL};
-constexpr uint32_t longlong_align_4_optional_max_key_cdr_typesize {0UL};
+constexpr uint32_t longlong_align_4_optional_max_key_cdr_typesize {16UL};
 
 constexpr uint32_t wchar_align_1_optional_max_cdr_typesize {14UL};
-constexpr uint32_t wchar_align_1_optional_max_key_cdr_typesize {0UL};
+constexpr uint32_t wchar_align_1_optional_max_key_cdr_typesize {4UL};
 
 constexpr uint32_t short_align_4_optional_max_cdr_typesize {14UL};
-constexpr uint32_t short_align_4_optional_max_key_cdr_typesize {0UL};
+constexpr uint32_t short_align_4_optional_max_key_cdr_typesize {6UL};
 
 constexpr uint32_t InnerStructOptional_max_cdr_typesize {16UL};
-constexpr uint32_t InnerStructOptional_max_key_cdr_typesize {0UL};
+constexpr uint32_t InnerStructOptional_max_key_cdr_typesize {8UL};
 
 constexpr uint32_t octet_align_4_optional_max_cdr_typesize {13UL};
-constexpr uint32_t octet_align_4_optional_max_key_cdr_typesize {0UL};
+constexpr uint32_t octet_align_4_optional_max_key_cdr_typesize {5UL};
 
 constexpr uint32_t octet_align_1_optional_max_cdr_typesize {13UL};
-constexpr uint32_t octet_align_1_optional_max_key_cdr_typesize {0UL};
+constexpr uint32_t octet_align_1_optional_max_key_cdr_typesize {2UL};
 
 constexpr uint32_t array_short_align_1_optional_max_cdr_typesize {40UL};
-constexpr uint32_t array_short_align_1_optional_max_key_cdr_typesize {0UL};
+constexpr uint32_t array_short_align_1_optional_max_key_cdr_typesize {22UL};
 
 constexpr uint32_t octet_optional_max_cdr_typesize {9UL};
-constexpr uint32_t octet_optional_max_key_cdr_typesize {0UL};
+constexpr uint32_t octet_optional_max_key_cdr_typesize {1UL};
 
 constexpr uint32_t ulong_align_2_optional_max_cdr_typesize {16UL};
-constexpr uint32_t ulong_align_2_optional_max_key_cdr_typesize {0UL};
+constexpr uint32_t ulong_align_2_optional_max_key_cdr_typesize {8UL};
 
 constexpr uint32_t short_align_1_optional_max_cdr_typesize {14UL};
-constexpr uint32_t short_align_1_optional_max_key_cdr_typesize {0UL};
+constexpr uint32_t short_align_1_optional_max_key_cdr_typesize {4UL};
 
 constexpr uint32_t string_bounded_align_4_optional_max_cdr_typesize {33UL};
-constexpr uint32_t string_bounded_align_4_optional_max_key_cdr_typesize {0UL};
+constexpr uint32_t string_bounded_align_4_optional_max_key_cdr_typesize {17UL};
 
 constexpr uint32_t sequence_short_align_2_optional_max_cdr_typesize {24UL};
-constexpr uint32_t sequence_short_align_2_optional_max_key_cdr_typesize {0UL};
+constexpr uint32_t sequence_short_align_2_optional_max_key_cdr_typesize {8UL};
 
 constexpr uint32_t struct_align_4_optional_max_cdr_typesize {32UL};
-constexpr uint32_t struct_align_4_optional_max_key_cdr_typesize {0UL};
+constexpr uint32_t struct_align_4_optional_max_key_cdr_typesize {12UL};
 
 
 constexpr uint32_t ulonglong_align_4_optional_max_cdr_typesize {32UL};
-constexpr uint32_t ulonglong_align_4_optional_max_key_cdr_typesize {0UL};
+constexpr uint32_t ulonglong_align_4_optional_max_key_cdr_typesize {16UL};
 
 constexpr uint32_t sequence_short_align_4_optional_max_cdr_typesize {24UL};
-constexpr uint32_t sequence_short_align_4_optional_max_key_cdr_typesize {0UL};
+constexpr uint32_t sequence_short_align_4_optional_max_key_cdr_typesize {8UL};
 
 constexpr uint32_t opt_struct_align_1_optional_max_cdr_typesize {36UL};
-constexpr uint32_t opt_struct_align_1_optional_max_key_cdr_typesize {0UL};
+constexpr uint32_t opt_struct_align_1_optional_max_key_cdr_typesize {8UL};
 
 constexpr uint32_t longdouble_align_4_optional_max_cdr_typesize {40UL};
-constexpr uint32_t longdouble_align_4_optional_max_key_cdr_typesize {0UL};
+constexpr uint32_t longdouble_align_4_optional_max_key_cdr_typesize {24UL};
 
 constexpr uint32_t double_optional_max_cdr_typesize {24UL};
-constexpr uint32_t double_optional_max_key_cdr_typesize {0UL};
+constexpr uint32_t double_optional_max_key_cdr_typesize {8UL};
 
 constexpr uint32_t wchar_optional_max_cdr_typesize {10UL};
-constexpr uint32_t wchar_optional_max_key_cdr_typesize {0UL};
+constexpr uint32_t wchar_optional_max_key_cdr_typesize {2UL};
 
 
 constexpr uint32_t boolean_align_1_optional_max_cdr_typesize {13UL};
-constexpr uint32_t boolean_align_1_optional_max_key_cdr_typesize {0UL};
+constexpr uint32_t boolean_align_1_optional_max_key_cdr_typesize {2UL};
 
 constexpr uint32_t string_bounded_align_2_optional_max_cdr_typesize {33UL};
-constexpr uint32_t string_bounded_align_2_optional_max_key_cdr_typesize {0UL};
+constexpr uint32_t string_bounded_align_2_optional_max_key_cdr_typesize {17UL};
 
 constexpr uint32_t map_short_optional_max_cdr_typesize {20UL};
 constexpr uint32_t map_short_optional_max_key_cdr_typesize {0UL};
 
 
 constexpr uint32_t boolean_optional_max_cdr_typesize {9UL};
-constexpr uint32_t boolean_optional_max_key_cdr_typesize {0UL};
+constexpr uint32_t boolean_optional_max_key_cdr_typesize {1UL};
 
 constexpr uint32_t double_align_1_optional_max_cdr_typesize {32UL};
-constexpr uint32_t double_align_1_optional_max_key_cdr_typesize {0UL};
+constexpr uint32_t double_align_1_optional_max_key_cdr_typesize {16UL};
 
 constexpr uint32_t short_optional_max_cdr_typesize {10UL};
-constexpr uint32_t short_optional_max_key_cdr_typesize {0UL};
+constexpr uint32_t short_optional_max_key_cdr_typesize {2UL};
 
 
 
 constexpr uint32_t ushort_align_4_optional_max_cdr_typesize {14UL};
-constexpr uint32_t ushort_align_4_optional_max_key_cdr_typesize {0UL};
+constexpr uint32_t ushort_align_4_optional_max_key_cdr_typesize {6UL};
 
 constexpr uint32_t string_unbounded_align_4_optional_max_cdr_typesize {280UL};
-constexpr uint32_t string_unbounded_align_4_optional_max_key_cdr_typesize {0UL};
+constexpr uint32_t string_unbounded_align_4_optional_max_key_cdr_typesize {264UL};
 
 constexpr uint32_t array_short_align_2_optional_max_cdr_typesize {40UL};
-constexpr uint32_t array_short_align_2_optional_max_key_cdr_typesize {0UL};
+constexpr uint32_t array_short_align_2_optional_max_key_cdr_typesize {22UL};
 
 constexpr uint32_t array_short_optional_max_cdr_typesize {36UL};
-constexpr uint32_t array_short_optional_max_key_cdr_typesize {0UL};
+constexpr uint32_t array_short_optional_max_key_cdr_typesize {20UL};
 
 constexpr uint32_t longlong_optional_max_cdr_typesize {24UL};
-constexpr uint32_t longlong_optional_max_key_cdr_typesize {0UL};
+constexpr uint32_t longlong_optional_max_key_cdr_typesize {8UL};
 
 constexpr uint32_t string_unbounded_optional_max_cdr_typesize {276UL};
-constexpr uint32_t string_unbounded_optional_max_key_cdr_typesize {0UL};
+constexpr uint32_t string_unbounded_optional_max_key_cdr_typesize {260UL};
 
 
 
 constexpr uint32_t map_short_align_2_optional_max_cdr_typesize {24UL};
-constexpr uint32_t map_short_align_2_optional_max_key_cdr_typesize {0UL};
+constexpr uint32_t map_short_align_2_optional_max_key_cdr_typesize {2UL};
 
 
 namespace eprosima {

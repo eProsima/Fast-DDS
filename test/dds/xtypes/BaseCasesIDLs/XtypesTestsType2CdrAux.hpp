@@ -25,7 +25,7 @@
 #include "XtypesTestsType2.hpp"
 
 constexpr uint32_t Type2_max_cdr_typesize {264UL};
-constexpr uint32_t Type2_max_key_cdr_typesize {0UL};
+constexpr uint32_t Type2_max_key_cdr_typesize {260UL};
 
 
 namespace eprosima {

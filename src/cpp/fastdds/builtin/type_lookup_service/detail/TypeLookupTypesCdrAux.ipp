@@ -116,7 +116,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.type_ids();
+    scdr << data.type_ids();
+
 
 }
 
@@ -211,9 +212,11 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.types();
+    scdr << data.types();
 
-                        scdr << data.complete_to_minimal();
+
+    scdr << data.complete_to_minimal();
+
 
 }
 
@@ -423,9 +426,11 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.continuation_point();
+    scdr << data.continuation_point();
 
-                        scdr << data.type_ids();
+
+    scdr << data.type_ids();
+
 
 }
 
@@ -520,9 +525,11 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.continuation_point();
+    scdr << data.continuation_point();
 
-                        scdr << data.dependent_typeids();
+
+    scdr << data.dependent_typeids();
+
 
 }
 
@@ -873,9 +880,11 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        serialize_key(scdr, data.header());
+    serialize_key(scdr, data.header());
 
-                        scdr << data.data();
+
+    scdr << data.data();
+
 
 }
 
@@ -1111,9 +1120,11 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        serialize_key(scdr, data.header());
+    serialize_key(scdr, data.header());
 
-                        scdr << data.return_value();
+
+    scdr << data.return_value();
+
 
 }
 

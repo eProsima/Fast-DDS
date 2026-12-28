@@ -111,7 +111,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_array_short();
+    scdr << data.var_array_short();
+
 
 }
 
@@ -193,7 +194,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_array_ushort();
+    scdr << data.var_array_ushort();
+
 
 }
 
@@ -275,7 +277,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_array_long();
+    scdr << data.var_array_long();
+
 
 }
 
@@ -357,7 +360,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_array_ulong();
+    scdr << data.var_array_ulong();
+
 
 }
 
@@ -439,7 +443,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_array_longlong();
+    scdr << data.var_array_longlong();
+
 
 }
 
@@ -521,7 +526,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_array_ulonglong();
+    scdr << data.var_array_ulonglong();
+
 
 }
 
@@ -603,7 +609,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_array_float();
+    scdr << data.var_array_float();
+
 
 }
 
@@ -685,7 +692,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_array_double();
+    scdr << data.var_array_double();
+
 
 }
 
@@ -767,7 +775,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_array_longdouble();
+    scdr << data.var_array_longdouble();
+
 
 }
 
@@ -849,7 +858,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_array_boolean();
+    scdr << data.var_array_boolean();
+
 
 }
 
@@ -931,7 +941,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_array_octet();
+    scdr << data.var_array_octet();
+
 
 }
 
@@ -1013,7 +1024,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_array_uint8();
+    scdr << data.var_array_uint8();
+
 
 }
 
@@ -1095,7 +1107,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_array_char();
+    scdr << data.var_array_char();
+
 
 }
 
@@ -1177,7 +1190,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_array_wchar();
+    scdr << data.var_array_wchar();
+
 
 }
 
@@ -1257,7 +1271,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_array_string();
+    scdr << data.var_array_string();
+
 
 }
 
@@ -1337,7 +1352,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_array_wstring();
+    scdr << data.var_array_wstring();
+
 
 }
 
@@ -1417,7 +1433,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_array_bounded_string();
+    scdr << data.var_array_bounded_string();
+
 
 }
 
@@ -1497,7 +1514,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_array_bounded_wstring();
+    scdr << data.var_array_bounded_wstring();
+
 
 }
 
@@ -1579,7 +1597,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_array_enum();
+    scdr << data.var_array_enum();
+
 
 }
 
@@ -1661,7 +1680,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_array_bitmask();
+    scdr << data.var_array_bitmask();
+
 
 }
 
@@ -1743,7 +1763,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_array_alias();
+    scdr << data.var_array_alias();
+
 
 }
 
@@ -1825,7 +1846,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_array_short_array();
+    scdr << data.var_array_short_array();
+
 
 }
 
@@ -1905,7 +1927,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_array_sequence();
+    scdr << data.var_array_sequence();
+
 
 }
 
@@ -1985,7 +2008,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_array_map();
+    scdr << data.var_array_map();
+
 
 }
 
@@ -2065,7 +2089,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_array_union();
+    scdr << data.var_array_union();
+
 
 }
 
@@ -2145,7 +2170,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_array_structure();
+    scdr << data.var_array_structure();
+
 
 }
 
@@ -2225,7 +2251,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_array_bitset();
+    scdr << data.var_array_bitset();
+
 
 }
 
@@ -2307,7 +2334,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_array_short();
+    scdr << data.var_array_short();
+
 
 }
 
@@ -2389,7 +2417,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_array_ushort();
+    scdr << data.var_array_ushort();
+
 
 }
 
@@ -2471,7 +2500,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_array_long();
+    scdr << data.var_array_long();
+
 
 }
 
@@ -2553,7 +2583,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_array_ulong();
+    scdr << data.var_array_ulong();
+
 
 }
 
@@ -2635,7 +2666,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_array_longlong();
+    scdr << data.var_array_longlong();
+
 
 }
 
@@ -2717,7 +2749,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_array_ulonglong();
+    scdr << data.var_array_ulonglong();
+
 
 }
 
@@ -2799,7 +2832,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_array_float();
+    scdr << data.var_array_float();
+
 
 }
 
@@ -2881,7 +2915,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_array_double();
+    scdr << data.var_array_double();
+
 
 }
 
@@ -2963,7 +2998,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_array_longdouble();
+    scdr << data.var_array_longdouble();
+
 
 }
 
@@ -3045,7 +3081,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_array_boolean();
+    scdr << data.var_array_boolean();
+
 
 }
 
@@ -3127,7 +3164,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_array_octet();
+    scdr << data.var_array_octet();
+
 
 }
 
@@ -3209,7 +3247,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_array_char();
+    scdr << data.var_array_char();
+
 
 }
 
@@ -3291,7 +3330,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_array_wchar();
+    scdr << data.var_array_wchar();
+
 
 }
 
@@ -3371,7 +3411,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_array_string();
+    scdr << data.var_array_string();
+
 
 }
 
@@ -3451,7 +3492,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_array_wstring();
+    scdr << data.var_array_wstring();
+
 
 }
 
@@ -3531,7 +3573,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_array_bounded_string();
+    scdr << data.var_array_bounded_string();
+
 
 }
 
@@ -3611,7 +3654,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_array_bounded_wstring();
+    scdr << data.var_array_bounded_wstring();
+
 
 }
 
@@ -3693,7 +3737,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_array_enum();
+    scdr << data.var_array_enum();
+
 
 }
 
@@ -3775,7 +3820,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_array_bitmask();
+    scdr << data.var_array_bitmask();
+
 
 }
 
@@ -3857,7 +3903,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_array_alias();
+    scdr << data.var_array_alias();
+
 
 }
 
@@ -3937,7 +3984,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_array_sequence();
+    scdr << data.var_array_sequence();
+
 
 }
 
@@ -4017,7 +4065,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_array_map();
+    scdr << data.var_array_map();
+
 
 }
 
@@ -4097,7 +4146,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_array_union();
+    scdr << data.var_array_union();
+
 
 }
 
@@ -4177,7 +4227,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_array_structure();
+    scdr << data.var_array_structure();
+
 
 }
 
@@ -4257,7 +4308,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_array_bitset();
+    scdr << data.var_array_bitset();
+
 
 }
 
@@ -4339,7 +4391,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_array_short();
+    scdr << data.var_array_short();
+
 
 }
 
@@ -4421,7 +4474,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_array_ushort();
+    scdr << data.var_array_ushort();
+
 
 }
 
@@ -4503,7 +4557,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_array_long();
+    scdr << data.var_array_long();
+
 
 }
 
@@ -4585,7 +4640,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_array_ulong();
+    scdr << data.var_array_ulong();
+
 
 }
 
@@ -4667,7 +4723,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_array_longlong();
+    scdr << data.var_array_longlong();
+
 
 }
 
@@ -4749,7 +4806,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_array_ulonglong();
+    scdr << data.var_array_ulonglong();
+
 
 }
 
@@ -4831,7 +4889,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_array_float();
+    scdr << data.var_array_float();
+
 
 }
 
@@ -4913,7 +4972,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_array_double();
+    scdr << data.var_array_double();
+
 
 }
 
@@ -4995,7 +5055,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_array_longdouble();
+    scdr << data.var_array_longdouble();
+
 
 }
 
@@ -5077,7 +5138,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_array_boolean();
+    scdr << data.var_array_boolean();
+
 
 }
 
@@ -5159,7 +5221,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_array_octet();
+    scdr << data.var_array_octet();
+
 
 }
 
@@ -5241,7 +5304,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_array_char();
+    scdr << data.var_array_char();
+
 
 }
 
@@ -5323,7 +5387,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_array_wchar();
+    scdr << data.var_array_wchar();
+
 
 }
 
@@ -5403,7 +5468,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_array_string();
+    scdr << data.var_array_string();
+
 
 }
 
@@ -5483,7 +5549,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_array_wstring();
+    scdr << data.var_array_wstring();
+
 
 }
 
@@ -5563,7 +5630,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_array_bounded_string();
+    scdr << data.var_array_bounded_string();
+
 
 }
 
@@ -5643,7 +5711,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_array_bounded_wstring();
+    scdr << data.var_array_bounded_wstring();
+
 
 }
 
@@ -5725,7 +5794,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_array_enum();
+    scdr << data.var_array_enum();
+
 
 }
 
@@ -5807,7 +5877,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_array_bitmask();
+    scdr << data.var_array_bitmask();
+
 
 }
 
@@ -5889,7 +5960,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_array_alias();
+    scdr << data.var_array_alias();
+
 
 }
 
@@ -5971,7 +6043,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_array_short_array();
+    scdr << data.var_array_short_array();
+
 
 }
 
@@ -6051,7 +6124,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_array_sequence();
+    scdr << data.var_array_sequence();
+
 
 }
 
@@ -6131,7 +6205,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_array_map();
+    scdr << data.var_array_map();
+
 
 }
 
@@ -6211,7 +6286,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_array_union();
+    scdr << data.var_array_union();
+
 
 }
 
@@ -6291,7 +6367,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_array_structure();
+    scdr << data.var_array_structure();
+
 
 }
 
@@ -6371,7 +6448,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_array_bitset();
+    scdr << data.var_array_bitset();
+
 
 }
 
@@ -6453,7 +6531,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_array_short();
+    scdr << data.var_array_short();
+
 
 }
 
@@ -6535,7 +6614,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_array_ushort();
+    scdr << data.var_array_ushort();
+
 
 }
 
@@ -6617,7 +6697,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_array_long();
+    scdr << data.var_array_long();
+
 
 }
 
@@ -6699,7 +6780,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_array_ulong();
+    scdr << data.var_array_ulong();
+
 
 }
 
@@ -6781,7 +6863,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_array_longlong();
+    scdr << data.var_array_longlong();
+
 
 }
 
@@ -6863,7 +6946,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_array_ulonglong();
+    scdr << data.var_array_ulonglong();
+
 
 }
 
@@ -6945,7 +7029,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_array_float();
+    scdr << data.var_array_float();
+
 
 }
 
@@ -7027,7 +7112,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_array_double();
+    scdr << data.var_array_double();
+
 
 }
 
@@ -7109,7 +7195,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_array_longdouble();
+    scdr << data.var_array_longdouble();
+
 
 }
 
@@ -7191,7 +7278,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_array_boolean();
+    scdr << data.var_array_boolean();
+
 
 }
 
@@ -7273,7 +7361,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_array_octet();
+    scdr << data.var_array_octet();
+
 
 }
 
@@ -7355,7 +7444,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_array_char();
+    scdr << data.var_array_char();
+
 
 }
 
@@ -7437,7 +7527,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_array_wchar();
+    scdr << data.var_array_wchar();
+
 
 }
 
@@ -7517,7 +7608,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_array_string();
+    scdr << data.var_array_string();
+
 
 }
 
@@ -7597,7 +7689,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_array_wstring();
+    scdr << data.var_array_wstring();
+
 
 }
 
@@ -7677,7 +7770,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_array_bounded_string();
+    scdr << data.var_array_bounded_string();
+
 
 }
 
@@ -7757,7 +7851,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_array_bounded_wstring();
+    scdr << data.var_array_bounded_wstring();
+
 
 }
 
@@ -7839,7 +7934,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_array_enum();
+    scdr << data.var_array_enum();
+
 
 }
 
@@ -7921,7 +8017,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_array_bitmask();
+    scdr << data.var_array_bitmask();
+
 
 }
 
@@ -8003,7 +8100,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_array_alias();
+    scdr << data.var_array_alias();
+
 
 }
 
@@ -8083,7 +8181,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_array_sequence();
+    scdr << data.var_array_sequence();
+
 
 }
 
@@ -8163,7 +8262,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_array_map();
+    scdr << data.var_array_map();
+
 
 }
 
@@ -8243,7 +8343,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_array_union();
+    scdr << data.var_array_union();
+
 
 }
 
@@ -8323,7 +8424,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_array_structure();
+    scdr << data.var_array_structure();
+
 
 }
 
@@ -8403,7 +8505,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_array_bitset();
+    scdr << data.var_array_bitset();
+
 
 }
 
@@ -8485,7 +8588,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_array_small();
+    scdr << data.var_array_small();
+
 
 }
 
@@ -8567,7 +8671,8 @@ void serialize_key(
 
     static_cast<void>(scdr);
     static_cast<void>(data);
-                        scdr << data.var_array_big();
+    scdr << data.var_array_big();
+
 
 }
 
