@@ -457,8 +457,8 @@ private:
     LocatorSelectorEntry locators_entry_;
     //! Is the writer datasharing
     bool is_datasharing_writer_;
-    //! Wether at least one heartbeat was recevied.
-    bool received_at_least_one_heartbeat_;
+    //! Whether at least one heartbeat was received.
+    std::atomic<bool> received_at_least_one_heartbeat_;
     //! Current state of this Writer Proxy
     std::atomic<StateCode> state_;
 

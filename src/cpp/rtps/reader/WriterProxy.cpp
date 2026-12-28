@@ -162,7 +162,7 @@ void WriterProxy::start(
     state_.store(StateCode::IDLE);
     initial_acknack_->restart_timer();
     loaded_from_storage(initial_sequence);
-    received_at_least_one_heartbeat_ = false;
+    received_at_least_one_heartbeat_.store(false, std::memory_order_release);
 }
 
 void WriterProxy::update(
@@ -208,6 +208,7 @@ void WriterProxy::clear()
     locators_entry_.multicast.clear();
     locators_entry_.remote_guid = c_Guid_Unknown;
     last_heartbeat_count_ = 0;
+    received_at_least_one_heartbeat_.store(false, std::memory_order_release);
     heartbeat_final_flag_.store(false);
     guid_as_vector_.clear();
     guid_prefix_as_vector_.clear();
@@ -550,7 +551,7 @@ bool WriterProxy::perform_initial_ack_nack()
         }
         else
         {
-            if (0 == last_heartbeat_count_)
+            if (!received_at_least_one_heartbeat_.load(std::memory_order_acquire))
             {
                 reader_->send_acknack(this, sns, this, false);
                 double time_ms = initial_acknack_->getIntervalMilliSec();
@@ -600,7 +601,12 @@ bool WriterProxy::process_heartbeat(
 #endif // SHOULD_DEBUG_LINUX
 
     assert_liveliness = false;
-    if (state_ != StateCode::STOPPED && last_heartbeat_count_ < count)
+    const uint32_t last = last_heartbeat_count_.load(std::memory_order_relaxed);
+    const bool is_first = !received_at_least_one_heartbeat_.load(std::memory_order_relaxed);
+    constexpr uint32_t half_range = 0x80000000u;
+    const uint32_t diff = count - last;
+    const bool is_newer = is_first || (diff != 0u && diff < half_range);
+    if (state_ != StateCode::STOPPED && is_newer)
     {
         // If it is the first heartbeat message, we can try to cancel initial ack.
         // TODO: This timer cancelling should be checked if needed with the liveliness implementation.
@@ -608,7 +614,7 @@ bool WriterProxy::process_heartbeat(
         // This is now commented to avoid issues #457 and #155
         // initial_acknack_->cancel_timer();
 
-        last_heartbeat_count_ = count;
+        last_heartbeat_count_.store(count, std::memory_order_relaxed);
         current_sample_lost = lost_changes_update(first_seq);
         missing_changes_update(last_seq);
         heartbeat_final_flag_.store(final_flag);
@@ -640,10 +646,10 @@ bool WriterProxy::process_heartbeat(
             assert_liveliness = liveliness_flag;
         }
 
-        if (!received_at_least_one_heartbeat_)
+        if (is_first)
         {
             current_sample_lost = 0;
-            received_at_least_one_heartbeat_ = true;
+            received_at_least_one_heartbeat_.store(true, std::memory_order_release);
         }
 
         return true;
