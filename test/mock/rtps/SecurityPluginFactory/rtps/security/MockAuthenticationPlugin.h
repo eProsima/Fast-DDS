@@ -176,6 +176,9 @@ public:
         return true;
     }
 
+    MOCK_METHOD(GUID_t, get_participant_guid, (
+                const IdentityHandle&), (const, override));
+
 };
 
 } // namespace security

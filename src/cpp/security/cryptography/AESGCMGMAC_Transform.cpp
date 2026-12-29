@@ -25,6 +25,7 @@
 #include <openssl/aes.h>
 #include <openssl/evp.h>
 #include <openssl/rand.h>
+#include <chrono>
 #include <cstring>
 
 #if OPENSSL_VERSION_NUMBER >= 0x10100000L
@@ -52,25 +53,6 @@ using namespace eprosima::fastrtps::rtps::security;
 
 constexpr int initialization_vector_suffix_length = 8;
 
-static KeyMaterial_AES_GCM_GMAC* find_key(
-        KeyMaterial_AES_GCM_GMAC_Seq& keys,
-        const CryptoTransformIdentifier& id)
-{
-    for (auto& it : keys)
-    {
-        if (it.transformation_kind == id.transformation_kind)
-        {
-            if ((it.sender_key_id == id.transformation_key_id) ||
-                    (it.receiver_specific_key_id == id.transformation_key_id))
-            {
-                return &it;
-            }
-        }
-    }
-
-    return nullptr;
-}
-
 static const KeyMaterial_AES_GCM_GMAC* find_key(
         const KeyMaterial_AES_GCM_GMAC_Seq& keys,
         const CryptoTransformIdentifier& id)
@@ -79,8 +61,9 @@ static const KeyMaterial_AES_GCM_GMAC* find_key(
     {
         if (it.transformation_kind == id.transformation_kind)
         {
-            if ((it.sender_key_id == id.transformation_key_id) ||
-                    (it.receiver_specific_key_id == id.transformation_key_id))
+            if (((it.sender_key_id == id.transformation_key_id) ||
+                    (it.receiver_specific_key_id == id.transformation_key_id)) &&
+                    std::chrono::steady_clock::now() < it.expiration)
             {
                 return &it;
             }
@@ -714,9 +697,15 @@ bool AESGCMGMAC_Transform::decode_rtps_message(
         return false;
     }
 
-    if (sending_participant->RemoteParticipant2ParticipantKeyMaterial.size() == 0)
+    // The key material is revised by other threads
+    std::mutex& sending_mutex = const_cast<std::mutex&>(sending_participant->mutex_);
+
     {
-        return false;
+        std::lock_guard<std::mutex> lock(sending_mutex);
+        if (sending_participant->RemoteParticipant2ParticipantKeyMaterial.empty())
+        {
+            return false;
+        }
     }
 
     const uint32_t input_buffer_size = encoded_buffer.length - encoded_buffer.pos;
@@ -776,18 +765,23 @@ bool AESGCMGMAC_Transform::decode_rtps_message(
     uint32_t session_id;
     memcpy(&session_id, header.session_id.data(), 4);
 
-    const KeyMaterial_AES_GCM_GMAC* key_mat =
-            find_key(sending_participant->RemoteParticipant2ParticipantKeyMaterial,
-                    header.transform_identifier);
-    if (key_mat == nullptr)
+    KeyMaterial_AES_GCM_GMAC key_mat;
     {
-        EPROSIMA_LOG_WARNING(SECURITY_CRYPTO, "Key material not found in ring for decode_rtps_message");
-        return false;
+        std::lock_guard<std::mutex> lock(sending_mutex);
+        const KeyMaterial_AES_GCM_GMAC* found =
+                find_key(sending_participant->RemoteParticipant2ParticipantKeyMaterial,
+                        header.transform_identifier);
+        if (found == nullptr)
+        {
+            EPROSIMA_LOG_WARNING(SECURITY_CRYPTO, "Key material not found in ring for decode_rtps_message");
+            return false;
+        }
+        key_mat = *found;
     }
 
     //Sessionkey
     std::array<uint8_t, 32> session_key{};
-    compute_sessionkey(session_key, *key_mat, session_id);
+    compute_sessionkey(session_key, key_mat, session_id);
     //IV
     std::array<uint8_t, 12> initialization_vector{};
     memcpy(initialization_vector.data(), header.session_id.data(), 4);
@@ -882,10 +876,10 @@ bool AESGCMGMAC_Transform::decode_rtps_message(
         SecurityException exception;
 
         if (!deserialize_SecureDataTag(decoder, tag,
-                key_mat->transformation_kind,
-                key_mat->receiver_specific_key_id,
-                key_mat->master_receiver_specific_key,
-                key_mat->master_salt,
+                key_mat.transformation_kind,
+                key_mat.receiver_specific_key_id,
+                key_mat.master_receiver_specific_key,
+                key_mat.master_salt,
                 initialization_vector, session_id, exception))
         {
             return false;
@@ -911,7 +905,7 @@ bool AESGCMGMAC_Transform::decode_rtps_message(
     uint32_t length = plain_buffer.max_size - plain_buffer.pos;
     if (!deserialize_SecureDataBody(decoder, is_encrypted ? body_state : protected_body_state, tag,
             is_encrypted ? body_length : body_length + 4, input_buffer_size,
-            key_mat->transformation_kind,
+            key_mat.transformation_kind,
             session_key, initialization_vector,
             &plain_buffer.buffer[plain_buffer.pos], length))
     {
@@ -2051,6 +2045,13 @@ bool AESGCMGMAC_Transform::serialize_SecureDataTag(
             continue;
         }
 
+        // The local participant is already locked, and may be one of the receivers
+        std::unique_lock<std::mutex> remote_lock(remote_participant->mutex_, std::defer_lock);
+        if (*remote_participant != *local_participant)
+        {
+            remote_lock.lock();
+        }
+
         if (remote_participant->Participant2ParticipantKeyMaterial.size() == 0)
         {
             EPROSIMA_LOG_WARNING(SECURITY_CRYPTO, "No key material yet");
@@ -2321,6 +2322,15 @@ bool AESGCMGMAC_Transform::deserialize_SecureDataTag(
 
     uint32_t sequence_length = 0;
     decoder.deserialize(sequence_length, eprosima::fastcdr::Cdr::Endianness::BIG_ENDIANNESS);
+
+    if (sequence_length == 0 && receiver_specific_key_id != c_transformKeyIdZero)
+    {
+        EPROSIMA_LOG_WARNING(SECURITY_CRYPTO,
+                "Unable to authenticate the message: message does not contain a receiver specific MAC");
+        exception = SecurityException(
+            "Message does not contain the specific MAC required for the receiving Participant");
+        return false;
+    }
 
     if (sequence_length > 0)
     {

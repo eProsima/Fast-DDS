@@ -254,6 +254,15 @@ std::shared_ptr<ParticipantCryptoHandle> AESGCMGMAC_KeyFactory::register_matched
     bool is_origin_auth =
             (plugin_attrs & PLUGIN_PARTICIPANT_SECURITY_ATTRIBUTES_FLAG_IS_RTPS_ORIGIN_AUTHENTICATED) != 0;
 
+    // The local key may be revised by other threads
+    KeyMaterial_AES_GCM_GMAC local_key;
+    uint32_t local_session_id = 0;
+    {
+        std::lock_guard<std::mutex> lock(const_cast<std::mutex&>(local_participant_handle->mutex_));
+        local_key = local_participant_handle->ParticipantKeyMaterial;
+        local_session_id = local_participant_handle->Session.session_id;
+    }
+
     // Remote Participant CryptoHandle, to be returned at the end of the function
     std::shared_ptr<AESGCMGMAC_ParticipantCryptoHandle> RPCrypto;
 
@@ -271,10 +280,10 @@ std::shared_ptr<ParticipantCryptoHandle> AESGCMGMAC_KeyFactory::register_matched
         KeyMaterial_AES_GCM_GMAC buffer;  //Buffer = Participant2ParticipantKeyMaterial
 
         //These values must match the ones in ParticipantKeymaterial
-        buffer.transformation_kind = local_participant_handle->ParticipantKeyMaterial.transformation_kind;
-        buffer.master_salt = local_participant_handle->ParticipantKeyMaterial.master_salt;
-        buffer.master_sender_key = local_participant_handle->ParticipantKeyMaterial.master_sender_key;
-        buffer.sender_key_id = local_participant_handle->ParticipantKeyMaterial.sender_key_id;
+        buffer.transformation_kind = local_key.transformation_kind;
+        buffer.master_salt = local_key.master_salt;
+        buffer.master_sender_key = local_key.master_sender_key;
+        buffer.sender_key_id = local_key.sender_key_id;
         //Generation of remainder values (Remote specific key)
         buffer.master_receiver_specific_key.fill(0);
         buffer.receiver_specific_key_id = c_transformKeyIdZero;
@@ -315,7 +324,7 @@ std::shared_ptr<ParticipantCryptoHandle> AESGCMGMAC_KeyFactory::register_matched
         (*RPCrypto)->max_blocks_per_session = local_participant_handle->max_blocks_per_session;
         (*RPCrypto)->Session.session_block_counter = local_participant_handle->max_blocks_per_session + 1;
         (*RPCrypto)->Session.session_id = (std::numeric_limits<uint32_t>::max)();
-        if ((*RPCrypto)->Session.session_id == local_participant_handle->Session.session_id)
+        if ((*RPCrypto)->Session.session_id == local_session_id)
         {
             (*RPCrypto)->Session.session_id -= 1;
         }
@@ -821,22 +830,12 @@ bool AESGCMGMAC_KeyFactory::unregister_participant(
         return false;
     }
 
-    // Associate the exception object
-    AESGCMGMAC_ParticipantCryptoHandle& handle =
-            AESGCMGMAC_ParticipantCryptoHandle::narrow(*participant_crypto_handle);
-
-    // must not be nil and deleter_ associated on construction
-    assert(nullptr == handle->exception_);
-    handle->exception_ = &exception;
-
     // Release this copy and check outstanding ones
-    // the exception argument will be populated here
     std::weak_ptr<ParticipantCryptoHandle> wp(participant_crypto_handle);
     participant_crypto_handle.reset();
     if (!wp.expired())
     {
         exception = SecurityException("Outstanding works on the crypto handle");
-        handle->exception_ = nullptr;
         return false;
     }
 
@@ -902,6 +901,15 @@ bool AESGCMGMAC_KeyFactory::unregister_datawriter(
         }
     }
 
+    {
+        std::lock_guard<std::mutex> _((*datawriter)->mutex_);
+        for (const CryptoTransformKeyId& retired_id : (*datawriter)->retired_sender_key_ids)
+        {
+            release_key_id(retired_id);
+        }
+        (*datawriter)->retired_sender_key_ids.clear();
+    }
+
     // This should be the last reference
     datawriter_crypto_handle.reset();
 
@@ -939,6 +947,15 @@ bool AESGCMGMAC_KeyFactory::unregister_datareader(
         {
             exception = SecurityException("DataWriter missing from Participant handle");
         }
+    }
+
+    {
+        std::lock_guard<std::mutex> _((*datareader)->mutex_);
+        for (const CryptoTransformKeyId& retired_id : (*datareader)->retired_sender_key_ids)
+        {
+            release_key_id(retired_id);
+        }
+        (*datareader)->retired_sender_key_ids.clear();
     }
 
     // This should be the last reference
@@ -1029,6 +1046,56 @@ bool AESGCMGMAC_KeyFactory::regenerate_local_participant_key(
     RAND_bytes(reinterpret_cast<unsigned char*>(&local_participant->Session.session_id),
             sizeof(uint32_t));
 
+    auto writers = local_participant->Writers;
+    auto readers = local_participant->Readers;
+    lock.unlock();
+
+    auto revise_entity = [this](AESGCMGMAC_EntityCryptoHandle& entity)
+            {
+                std::unique_lock<std::mutex> entity_lock(entity->mutex_);
+                for (size_t i = 0; i < entity->EntityKeyMaterial.size(); ++i)
+                {
+                    KeyMaterial_AES_GCM_GMAC& key = entity->EntityKeyMaterial[i];
+                    const CryptoTransformKeyId previous_key_id = key.sender_key_id;
+                    entity->retired_sender_key_ids.push_back(previous_key_id);
+                    create_key(key,
+                            key.transformation_kind == c_transfrom_kind_aes128_gcm ||
+                            key.transformation_kind == c_transfrom_kind_aes256_gcm,
+                            key.transformation_kind == c_transfrom_kind_aes256_gcm ||
+                            key.transformation_kind == c_transfrom_kind_aes256_gmac);
+
+                    for (KeyMaterial_AES_GCM_GMAC& copy : entity->Entity2RemoteKeyMaterial)
+                    {
+                        if (copy.sender_key_id == previous_key_id)
+                        {
+                            copy.transformation_kind = key.transformation_kind;
+                            copy.master_salt = key.master_salt;
+                            copy.master_sender_key = key.master_sender_key;
+                            copy.sender_key_id = key.sender_key_id;
+                        }
+                    }
+
+                    entity->Sessions[i].session_block_counter = entity->max_blocks_per_session + 1;
+                }
+
+                while (entity->retired_sender_key_ids.size() >
+                        KEY_MATERIAL_RING_SIZE * entity->EntityKeyMaterial.size())
+                {
+                    release_key_id(entity->retired_sender_key_ids.front());
+                    entity->retired_sender_key_ids.pop_front();
+                }
+            };
+
+    for (auto& writer : writers)
+    {
+        revise_entity(AESGCMGMAC_WriterCryptoHandle::narrow(*writer));
+    }
+
+    for (auto& reader : readers)
+    {
+        revise_entity(AESGCMGMAC_ReaderCryptoHandle::narrow(*reader));
+    }
+
     return true;
 }
 
@@ -1037,6 +1104,7 @@ CryptoTransformKeyId AESGCMGMAC_KeyFactory::make_unique_KeyId()
     CryptoTransformKeyId buffer{{0, 0, 0, 0}};
     bool unique = false;
 
+    std::lock_guard<std::mutex> _(m_CryptoTransformKeyIds_mutex);
     while (!unique)
     {
         RAND_bytes(buffer.data(), 4);
@@ -1053,6 +1121,7 @@ CryptoTransformKeyId AESGCMGMAC_KeyFactory::make_unique_KeyId()
 void AESGCMGMAC_KeyFactory::release_key_id(
         CryptoTransformKeyId key)
 {
+    std::lock_guard<std::mutex> _(m_CryptoTransformKeyIds_mutex);
     std::vector<CryptoTransformKeyId>::iterator it;
     it = std::find(m_CryptoTransformKeyIds.begin(), m_CryptoTransformKeyIds.end(), key);
     if (it != m_CryptoTransformKeyIds.end())
