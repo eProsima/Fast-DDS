@@ -320,6 +320,49 @@ TEST_F(IPLocatorTests, setIPv6_from_string_std)
 }
 
 /*
+ * Check to create IPv6 by string when the address has a zone identifier
+ * The zone identifier is not part of the address, even if it contains ':'
+ */
+TEST_F(IPLocatorTests, setIPv6_from_string_with_zone_id)
+{
+    const std::vector<std::string> addresses
+    {
+        "::",
+        "::1",
+        "::2:3:4:5:6:7:8",
+        "fe80::",
+        "1:2:3:4:5:6:7::",
+        "fe80::1",
+        "1:2::7:8",
+        "1:2:3:4:5:6:7:8"
+    };
+    const std::vector<std::string> zone_ids
+    {
+        "%",
+        "%interface",
+        "%:",
+        "%eth0:1",
+        "%a:b:c:d:e:f:g:h:i",
+        "%::1"
+    };
+
+    for (const std::string& address : addresses)
+    {
+        Locator_t expected;
+        expected.kind = LOCATOR_KIND_UDPv6;
+        ASSERT_TRUE(IPLocator::setIPv6(expected, address));
+
+        for (const std::string& zone_id : zone_ids)
+        {
+            Locator_t locator;
+            locator.kind = LOCATOR_KIND_UDPv6;
+            ASSERT_TRUE(IPLocator::setIPv6(locator, address + zone_id)) << address << zone_id;
+            ASSERT_EQ(locator, expected) << address << zone_id;
+        }
+    }
+}
+
+/*
  * Check to create invalid IPv6 by string
  * All the tests of ipv6 depends on the correct functionality setIPv6
  */

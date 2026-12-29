@@ -387,6 +387,10 @@ bool IPLocator::setIPv6(
         }
     }
 
+    // The zone identifier, as in 'fe80::1%eth0', is not part of the address. It is not checked by isIPv6 and can
+    // contain ':', so it must be removed before the number of ':' is used to calculate the size of the zero block.
+    s = s.substr(0, s.find('%'));
+
     LOCATOR_ADDRESS_INVALID(locator.address);
     uint16_t count = (uint16_t) std::count_if( s.begin(), s.end(), []( char c )
                     {
