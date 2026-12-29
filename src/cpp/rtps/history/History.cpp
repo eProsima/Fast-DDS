@@ -63,7 +63,12 @@ History::const_iterator History::find_change_nts(
         return lb;
     }
 
-    return changesEnd();
+    // The history may not be sorted according to history_order_cmp when the system clock of a writer stepped
+    // backwards, so the binary search can miss a stored change.
+    return std::find_if(changesBegin(), changesEnd(), [this, ch](const CacheChange_t* other)
+                   {
+                       return matches_change(other, ch);
+                   });
 }
 
 bool History::matches_change(

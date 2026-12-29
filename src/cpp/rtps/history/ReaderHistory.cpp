@@ -25,10 +25,12 @@
 
 #include <rtps/common/ChangeComparison.hpp>
 #include <rtps/reader/BaseReader.hpp>
-#include <utils/collections/sorted_vector_insert.hpp>
 #include <utils/Semaphore.hpp>
 
+#include <algorithm>
+#include <iterator>
 #include <mutex>
+#include <vector>
 
 namespace eprosima {
 namespace fastdds {
@@ -97,6 +99,53 @@ bool ReaderHistory::received_change(
     return add_change(change);
 }
 
+/**
+ * Find where to insert a change: by source timestamp, but always keeping the changes of each writer in sequence
+ * number order.
+ *
+ * history_order_cmp is not enough for this. It compares changes of the same writer by sequence number and changes of
+ * different writers by source timestamp. When the system clock of a writer steps backwards, both criteria contradict
+ * each other, and a change could be inserted before an older one of its writer. That older change would be skipped by
+ * the searches in History::get_change_nts, which expect the changes of a writer to be in order.
+ */
+static std::vector<CacheChange_t*>::iterator find_insert_position(
+        std::vector<CacheChange_t*>& changes,
+        const CacheChange_t* change)
+{
+    // Insert at the end by default
+    auto position = changes.end();
+    if (!changes.empty() && history_order_cmp(change, changes.back()))
+    {
+        position = std::lower_bound(changes.begin(), changes.end(), change, history_order_cmp);
+    }
+
+    // Move after the older changes of the same writer
+    for (auto it = changes.end(); it != position; --it)
+    {
+        const CacheChange_t* other = *std::prev(it);
+        if (other->writerGUID == change->writerGUID && other->sequenceNumber < change->sequenceNumber)
+        {
+            return it;
+        }
+    }
+
+    // Move before the newer changes of the same writer
+    for (auto it = position; it != changes.begin(); --it)
+    {
+        const CacheChange_t* other = *std::prev(it);
+        if (other->writerGUID == change->writerGUID)
+        {
+            if (other->sequenceNumber < change->sequenceNumber)
+            {
+                break;
+            }
+            position = std::prev(it);
+        }
+    }
+
+    return position;
+}
+
 bool ReaderHistory::add_change(
         CacheChange_t* a_change)
 {
@@ -122,7 +171,7 @@ bool ReaderHistory::add_change(
         EPROSIMA_LOG_ERROR(RTPS_READER_HISTORY, "The Writer GUID_t must be defined");
     }
 
-    eprosima::utilities::collections::sorted_vector_insert(m_changes, a_change, fastdds::rtps::history_order_cmp);
+    m_changes.insert(find_insert_position(m_changes, a_change), a_change);
     EPROSIMA_LOG_INFO(RTPS_READER_HISTORY,
             "Change " << a_change->sequenceNumber << " added with " << a_change->serializedPayload.length << " bytes");
 
