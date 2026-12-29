@@ -82,6 +82,10 @@ public:
                 const SecretHandle&,
                 SecurityException &));
 
+    MOCK_METHOD2(regenerate_local_participant_key, bool (
+                ParticipantCryptoHandle&,
+                SecurityException &));
+
     MOCK_METHOD2(unregister_participant, bool (
                 std::shared_ptr<ParticipantCryptoHandle>&,
                 SecurityException &));

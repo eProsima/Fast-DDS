@@ -52,7 +52,6 @@
 #include <rtps/security/accesscontrol/SecurityMaskUtilities.h>
 #include <rtps/security/authentication/Authentication.h>
 #include <rtps/security/exceptions/SecurityException.h>
-#include <security/cryptography/AESGCMGMAC_Types.h>
 #include <rtps/writer/StatefulWriter.hpp>
 #include <rtps/writer/StatelessWriter.hpp>
 #include <security/OpenSSLInit.hpp>
@@ -2482,9 +2481,9 @@ void SecurityManager::process_participant_volatile_message_secure(
                 else if (has_room_for_pending_message(remote_reader_pending_messages_,
                         message.source_endpoint_key(), max_remote_readers_))
                 {
-                    remote_reader_pending_messages_.emplace(std::make_pair(message.source_endpoint_key(),
-                            message.destination_endpoint_key()),
-                            std::move(message.message_data()));
+                    // Replace the tokens already waiting, as they may carry an older revision of the keys
+                    remote_reader_pending_messages_[std::make_pair(message.source_endpoint_key(),
+                            message.destination_endpoint_key())] = std::move(message.message_data());
                 }
                 else if (pending_messages_limit_warned_.insert(message.source_endpoint_key().guidPrefix).second)
                 {
@@ -2576,9 +2575,9 @@ void SecurityManager::process_participant_volatile_message_secure(
                 else if (has_room_for_pending_message(remote_writer_pending_messages_,
                         message.source_endpoint_key(), max_remote_writers_))
                 {
-                    remote_writer_pending_messages_.emplace(std::make_pair(message.source_endpoint_key(),
-                            message.destination_endpoint_key()),
-                            std::move(message.message_data()));
+                    // Replace the tokens already waiting, as they may carry an older revision of the keys
+                    remote_writer_pending_messages_[std::make_pair(message.source_endpoint_key(),
+                            message.destination_endpoint_key())] = std::move(message.message_data());
                 }
                 else if (pending_messages_limit_warned_.insert(message.source_endpoint_key().guidPrefix).second)
                 {
@@ -2942,21 +2941,34 @@ bool SecurityManager::exchange_participant_crypto(
         std::shared_ptr<ParticipantCryptoHandle> remote_participant_crypto,
         const GUID_t& remote_participant_guid)
 {
-    SecurityException exception;
+    uint32_t key_revision = 0;
 
-    ParticipantCryptoTokenSeq local_participant_crypto_tokens;
-    if (!crypto_plugin_->cryptokeyexchange()->create_local_participant_crypto_tokens(
-                local_participant_crypto_tokens,
-                *local_participant_crypto_handle_, *remote_participant_crypto, exception))
+    do
     {
-        EPROSIMA_LOG_ERROR(SECURITY, "Error generating crypto token. (" << exception.what() << ")");
-        return false;
+        key_revision = key_revision_;
+
+        SecurityException exception;
+
+        ParticipantCryptoTokenSeq local_participant_crypto_tokens;
+        if (!crypto_plugin_->cryptokeyexchange()->create_local_participant_crypto_tokens(
+                    local_participant_crypto_tokens,
+                    *local_participant_crypto_handle_, *remote_participant_crypto, exception))
+        {
+            EPROSIMA_LOG_ERROR(SECURITY, "Error generating crypto token. (" << exception.what() << ")");
+            return false;
+        }
+
+        ParticipantGenericMessage message = generate_participant_crypto_token_message(remote_participant_guid,
+                        local_participant_crypto_tokens);
+
+        if (!send_token_message(message))
+        {
+            return false;
+        }
     }
+    while (key_revision != key_revision_);
 
-    ParticipantGenericMessage message = generate_participant_crypto_token_message(remote_participant_guid,
-                    local_participant_crypto_tokens);
-
-    return send_token_message(message);
+    return true;
 }
 
 bool SecurityManager::exchange_writer_endpoint_crypto(
@@ -2966,21 +2978,74 @@ bool SecurityManager::exchange_writer_endpoint_crypto(
         const GUID_t& remote_reader_guid,
         DatareaderCryptoHandle& reader_handle)
 {
-    SecurityException exception;
+    const bool is_local_participant = remote_participant_guid == participant_->getGuid();
+    uint32_t key_revision = 0;
 
-    DatawriterCryptoTokenSeq tokens;
-    if (!crypto_plugin_->cryptokeyexchange()->create_local_datawriter_crypto_tokens(
-                tokens, writer_handle, reader_handle, exception))
+    do
     {
-        EPROSIMA_LOG_ERROR(SECURITY, "Error generating writer crypto token for reader "
-                << remote_reader_guid << ": " << exception.what());
-        return false;
+        key_revision = key_revision_;
+
+        // Decoding reads with shared access the key material set between endpoints of the same participant
+        std::unique_lock<shared_mutex> lock(mutex_, std::defer_lock);
+        if (is_local_participant)
+        {
+            lock.lock();
+        }
+
+        SecurityException exception;
+
+        DatawriterCryptoTokenSeq tokens;
+        if (!crypto_plugin_->cryptokeyexchange()->create_local_datawriter_crypto_tokens(
+                    tokens, writer_handle, reader_handle, exception))
+        {
+            EPROSIMA_LOG_ERROR(SECURITY, "Error generating writer crypto token for reader "
+                    << remote_reader_guid << ": " << exception.what());
+            return false;
+        }
+
+        if (is_local_participant)
+        {
+            auto local_reader = reader_handles_.find(remote_reader_guid);
+            if (local_reader == reader_handles_.end())
+            {
+                return true;
+            }
+
+            auto remote_writer = local_reader->second.associated_writers.find(local_writer_guid);
+            if (remote_writer == local_reader->second.associated_writers.end())
+            {
+                // Replace the tokens waiting for the match, if any
+                auto pending = remote_writer_pending_messages_.find(
+                    std::make_pair(local_writer_guid, remote_reader_guid));
+                if (pending != remote_writer_pending_messages_.end())
+                {
+                    pending->second = std::move(tokens);
+                }
+                return true;
+            }
+
+            if (!crypto_plugin_->cryptokeyexchange()->set_remote_datawriter_crypto_tokens(
+                        *local_reader->second.reader_handle, *std::get<1>(remote_writer->second), tokens, exception))
+            {
+                EPROSIMA_LOG_ERROR(SECURITY, "Cannot set local reader crypto tokens ("
+                        << remote_reader_guid << ") - (" << exception.what() << ")");
+                return false;
+            }
+
+            return true;
+        }
+
+        ParticipantGenericMessage message = generate_writer_crypto_token_message(
+            remote_participant_guid, remote_reader_guid, local_writer_guid, tokens);
+
+        if (!send_token_message(message))
+        {
+            return false;
+        }
     }
+    while (key_revision != key_revision_);
 
-    ParticipantGenericMessage message = generate_writer_crypto_token_message(
-        remote_participant_guid, remote_reader_guid, local_writer_guid, tokens);
-
-    return send_token_message(message);
+    return true;
 }
 
 bool SecurityManager::exchange_reader_endpoint_crypto(
@@ -2990,21 +3055,136 @@ bool SecurityManager::exchange_reader_endpoint_crypto(
         const GUID_t& remote_writer_guid,
         DatawriterCryptoHandle& writer_handle)
 {
-    SecurityException exception;
+    const bool is_local_participant = remote_participant_guid == participant_->getGuid();
+    uint32_t key_revision = 0;
 
-    DatareaderCryptoTokenSeq tokens;
-    if (!crypto_plugin_->cryptokeyexchange()->create_local_datareader_crypto_tokens(
-                tokens, reader_handle, writer_handle, exception))
+    do
     {
-        EPROSIMA_LOG_ERROR(SECURITY, "Error generating reader crypto token for writer "
-                << remote_writer_guid << ": " << exception.what());
-        return false;
+        key_revision = key_revision_;
+
+        // Decoding reads with shared access the key material set between endpoints of the same participant
+        std::unique_lock<shared_mutex> lock(mutex_, std::defer_lock);
+        if (is_local_participant)
+        {
+            lock.lock();
+        }
+
+        SecurityException exception;
+
+        DatareaderCryptoTokenSeq tokens;
+        if (!crypto_plugin_->cryptokeyexchange()->create_local_datareader_crypto_tokens(
+                    tokens, reader_handle, writer_handle, exception))
+        {
+            EPROSIMA_LOG_ERROR(SECURITY, "Error generating reader crypto token for writer "
+                    << remote_writer_guid << ": " << exception.what());
+            return false;
+        }
+
+        if (is_local_participant)
+        {
+            auto local_writer = writer_handles_.find(remote_writer_guid);
+            if (local_writer == writer_handles_.end())
+            {
+                return true;
+            }
+
+            auto remote_reader = local_writer->second.associated_readers.find(local_reader_guid);
+            if (remote_reader == local_writer->second.associated_readers.end())
+            {
+                // Replace the tokens waiting for the match, if any
+                auto pending = remote_reader_pending_messages_.find(
+                    std::make_pair(local_reader_guid, remote_writer_guid));
+                if (pending != remote_reader_pending_messages_.end())
+                {
+                    pending->second = std::move(tokens);
+                }
+                return true;
+            }
+
+            if (!crypto_plugin_->cryptokeyexchange()->set_remote_datareader_crypto_tokens(
+                        *local_writer->second.writer_handle, *std::get<1>(remote_reader->second), tokens, exception))
+            {
+                EPROSIMA_LOG_ERROR(SECURITY, "Cannot set local writer crypto tokens ("
+                        << remote_writer_guid << ") - (" << exception.what() << ")");
+                return false;
+            }
+
+            return true;
+        }
+
+        ParticipantGenericMessage message = generate_reader_crypto_token_message(
+            remote_participant_guid, remote_writer_guid, local_reader_guid, tokens);
+
+        if (!send_token_message(message))
+        {
+            return false;
+        }
+    }
+    while (key_revision != key_revision_);
+
+    return true;
+}
+
+void SecurityManager::resend_writer_crypto_tokens(
+        const GUID_t& local_writer_guid,
+        const GUID_t& remote_participant_guid,
+        const GUID_t& remote_reader_guid)
+{
+    std::shared_ptr<DatawriterCryptoHandle> writer_handle;
+    std::shared_ptr<DatareaderCryptoHandle> reader_handle;
+
+    {
+        shared_lock<shared_mutex> _(mutex_);
+
+        auto local_writer = writer_handles_.find(local_writer_guid);
+        if (local_writer == writer_handles_.end())
+        {
+            return;
+        }
+
+        auto remote_reader = local_writer->second.associated_readers.find(remote_reader_guid);
+        if (remote_reader == local_writer->second.associated_readers.end())
+        {
+            return;
+        }
+
+        writer_handle = local_writer->second.writer_handle->shared_from_this();
+        reader_handle = std::get<1>(remote_reader->second)->shared_from_this();
     }
 
-    ParticipantGenericMessage message = generate_reader_crypto_token_message(
-        remote_participant_guid, remote_writer_guid, local_reader_guid, tokens);
+    exchange_writer_endpoint_crypto(local_writer_guid, *writer_handle, remote_participant_guid, remote_reader_guid,
+            *reader_handle);
+}
 
-    return send_token_message(message);
+void SecurityManager::resend_reader_crypto_tokens(
+        const GUID_t& local_reader_guid,
+        const GUID_t& remote_participant_guid,
+        const GUID_t& remote_writer_guid)
+{
+    std::shared_ptr<DatareaderCryptoHandle> reader_handle;
+    std::shared_ptr<DatawriterCryptoHandle> writer_handle;
+
+    {
+        shared_lock<shared_mutex> _(mutex_);
+
+        auto local_reader = reader_handles_.find(local_reader_guid);
+        if (local_reader == reader_handles_.end())
+        {
+            return;
+        }
+
+        auto remote_writer = local_reader->second.associated_writers.find(remote_writer_guid);
+        if (remote_writer == local_reader->second.associated_writers.end())
+        {
+            return;
+        }
+
+        reader_handle = local_reader->second.reader_handle->shared_from_this();
+        writer_handle = std::get<1>(remote_writer->second)->shared_from_this();
+    }
+
+    exchange_reader_endpoint_crypto(local_reader_guid, *reader_handle, remote_participant_guid, remote_writer_guid,
+            *writer_handle);
 }
 
 // TODO (Ricardo) Change participant_data
@@ -3697,12 +3877,20 @@ bool SecurityManager::discovered_reader(
 
         if (local_writer != writer_handles_.end())
         {
-            if (remote_participant_crypto_handle != nullptr && shared_secret_handle != nullptr)
+            const bool is_local_participant = remote_participant_key == participant_->getGuid();
+            if (remote_participant_crypto_handle != nullptr &&
+                    (shared_secret_handle != nullptr || is_local_participant))
             {
+                NilHandle nil_secret;
+                const SecretHandle& secret = shared_secret_handle ? *shared_secret_handle : nil_secret;
+                // A reader discovered again keeps its handle, which is the one used to protect the data sent to it
+                auto associated_reader = local_writer->second.associated_readers.find(remote_reader_data.guid);
                 DatareaderCryptoHandle* remote_reader_handle =
+                        associated_reader != local_writer->second.associated_readers.end() ?
+                        std::get<1>(associated_reader->second) :
                         crypto_plugin_->cryptokeyfactory()->register_matched_remote_datareader(
                     *local_writer->second.writer_handle, *remote_participant_crypto_handle,
-                    *shared_secret_handle, relay_only, exception);
+                    secret, relay_only, exception);
 
                 if (remote_reader_handle != nullptr && !remote_reader_handle->nil())
                 {
@@ -3746,6 +3934,7 @@ bool SecurityManager::discovered_reader(
                         WriterProxyData* writer_data = nullptr;
 
                         // Get local writer crypto tokens.
+                        const uint32_t key_revision = key_revision_;
                         DatawriterCryptoTokenSeq local_writer_crypto_tokens;
                         if (crypto_plugin_->cryptokeyexchange()->create_local_datawriter_crypto_tokens(
                                     local_writer_crypto_tokens,
@@ -3787,9 +3976,8 @@ bool SecurityManager::discovered_reader(
                                     else
                                     {
                                         // Store in pendings.
-                                        remote_writer_pending_messages_.emplace(
-                                            std::make_pair(writer_guid, local_reader->first),
-                                            std::move(local_writer_crypto_tokens));
+                                        remote_writer_pending_messages_[std::make_pair(writer_guid,
+                                                local_reader->first)] = std::move(local_writer_crypto_tokens);
                                     }
                                 }
                                 else
@@ -3854,6 +4042,13 @@ bool SecurityManager::discovered_reader(
                                 else
                                 {
                                     EPROSIMA_LOG_ERROR(SECURITY, "WriterHistory cannot retrieve a CacheChange_t");
+                                }
+
+                                // The revised tokens may have been sent before the ones created here
+                                if (key_revision != key_revision_)
+                                {
+                                    resend_writer_crypto_tokens(writer_guid, remote_participant_key,
+                                            remote_reader_data.guid);
                                 }
                             }
                         }
@@ -4078,12 +4273,20 @@ bool SecurityManager::discovered_writer(
 
         if (local_reader != reader_handles_.end())
         {
-            if (remote_participant_crypto_handle != nullptr && shared_secret_handle != nullptr)
+            const bool is_local_participant = remote_participant_key == participant_->getGuid();
+            if (remote_participant_crypto_handle != nullptr &&
+                    (shared_secret_handle != nullptr || is_local_participant))
             {
+                NilHandle nil_secret;
+                const SecretHandle& secret = shared_secret_handle ? *shared_secret_handle : nil_secret;
+                // A writer discovered again keeps its handle, which is the one used to protect the data sent to it
+                auto associated_writer = local_reader->second.associated_writers.find(remote_writer_data.guid);
                 DatawriterCryptoHandle* remote_writer_handle =
+                        associated_writer != local_reader->second.associated_writers.end() ?
+                        std::get<1>(associated_writer->second) :
                         crypto_plugin_->cryptokeyfactory()->register_matched_remote_datawriter(
                     *local_reader->second.reader_handle, *remote_participant_crypto_handle,
-                    *shared_secret_handle, exception);
+                    secret, exception);
 
                 if (remote_writer_handle != nullptr && !remote_writer_handle->nil())
                 {
@@ -4127,6 +4330,7 @@ bool SecurityManager::discovered_writer(
                         ReaderProxyData* reader_data = nullptr;
 
                         // Get local reader crypto tokens.
+                        const uint32_t key_revision = key_revision_;
                         DatareaderCryptoTokenSeq local_reader_crypto_tokens;
                         if (crypto_plugin_->cryptokeyexchange()->create_local_datareader_crypto_tokens(
                                     local_reader_crypto_tokens,
@@ -4169,9 +4373,8 @@ bool SecurityManager::discovered_writer(
                                     else
                                     {
                                         // Store in pendings.
-                                        remote_reader_pending_messages_.emplace(
-                                            std::make_pair(reader_guid, local_writer->first),
-                                            std::move(local_reader_crypto_tokens));
+                                        remote_reader_pending_messages_[std::make_pair(reader_guid,
+                                                local_writer->first)] = std::move(local_reader_crypto_tokens);
                                     }
                                 }
                                 else
@@ -4238,6 +4441,12 @@ bool SecurityManager::discovered_writer(
                                     EPROSIMA_LOG_ERROR(SECURITY, "WriterHistory cannot retrieve a CacheChange_t");
                                 }
 
+                                // The revised tokens may have been sent before the ones created here
+                                if (key_revision != key_revision_)
+                                {
+                                    resend_reader_crypto_tokens(reader_guid, remote_participant_key,
+                                            remote_writer_data.guid);
+                                }
                             }
                         }
                         else
@@ -5419,6 +5628,9 @@ bool SecurityManager::revoke_remote_participant(
         return false;
     }
 
+    // Tokens created before this point have to be sent again
+    ++key_revision_;
+
     bool redistribution_ok = true;
     {
         shared_lock<shared_mutex> sl(mutex_);
@@ -5482,57 +5694,24 @@ bool SecurityManager::revoke_remote_participant(
                 }
 
                 GUID_t remote_participant_guid(rd_it.first.guidPrefix, c_EntityId_RTPSParticipant);
-                auto dp_it = discovered_participants_.find(remote_participant_guid);
-                if (dp_it == discovered_participants_.end())
+                if (remote_participant_guid != participant_->getGuid())
                 {
-                    continue;
-                }
-                auto remote_crypto = dp_it->second->get_participant_crypto();
-                if (!remote_crypto)
-                {
-                    continue;
-                }
-                auto* remote_crypto_impl = dynamic_cast<AESGCMGMAC_ParticipantCryptoHandle*>(
-                    remote_crypto.get());
-                if (!remote_crypto_impl || remote_crypto_impl->nil())
-                {
-                    continue;
-                }
-
-                DatareaderCryptoHandle* raw_reader = std::get<1>(rd_it.second);
-                std::shared_ptr<DatareaderCryptoHandle> remote_reader_sp;
-                for (auto& rdr : (*remote_crypto_impl)->Readers)
-                {
-                    if (rdr.get() == raw_reader)
+                    auto dp_it = discovered_participants_.find(remote_participant_guid);
+                    if (dp_it == discovered_participants_.end())
                     {
-                        remote_reader_sp = rdr;
-                        break;
+                        continue;
+                    }
+                    if (!dp_it->second->get_participant_crypto())
+                    {
+                        continue;
                     }
                 }
-                if (!remote_reader_sp)
-                {
-                    continue;
-                }
 
-                DatawriterCryptoHandle* raw_writer = wr_it.second.writer_handle;
-                std::shared_ptr<DatawriterCryptoHandle> local_writer_sp;
-                for (auto& wtr : (*remote_crypto_impl)->Writers)
-                {
-                    if (wtr.get() == raw_writer)
-                    {
-                        local_writer_sp = wtr;
-                        break;
-                    }
-                }
-                if (!local_writer_sp)
-                {
-                    continue;
-                }
                 writer_entries.push_back({wr_it.first,
-                                          local_writer_sp,
+                                          wr_it.second.writer_handle->shared_from_this(),
                                           remote_participant_guid,
                                           rd_it.first,
-                                          remote_reader_sp});
+                                          std::get<1>(rd_it.second)->shared_from_this()});
             }
         }
 
@@ -5545,55 +5724,24 @@ bool SecurityManager::revoke_remote_participant(
                     continue;
                 }
                 GUID_t remote_participant_guid(wr_it.first.guidPrefix, c_EntityId_RTPSParticipant);
-                auto dp_it = discovered_participants_.find(remote_participant_guid);
-                if (dp_it == discovered_participants_.end())
+                if (remote_participant_guid != participant_->getGuid())
                 {
-                    continue;
-                }
-                auto remote_crypto = dp_it->second->get_participant_crypto();
-                if (!remote_crypto)
-                {
-                    continue;
-                }
-                auto* remote_crypto_impl = dynamic_cast<AESGCMGMAC_ParticipantCryptoHandle*>(
-                    remote_crypto.get());
-                if (!remote_crypto_impl || remote_crypto_impl->nil())
-                {
-                    continue;
-                }
-                DatawriterCryptoHandle* raw_writer = std::get<1>(wr_it.second);
-                std::shared_ptr<DatawriterCryptoHandle> remote_writer_sp;
-                for (auto& wtr : (*remote_crypto_impl)->Writers)
-                {
-                    if (wtr.get() == raw_writer)
+                    auto dp_it = discovered_participants_.find(remote_participant_guid);
+                    if (dp_it == discovered_participants_.end())
                     {
-                        remote_writer_sp = wtr;
-                        break;
+                        continue;
+                    }
+                    if (!dp_it->second->get_participant_crypto())
+                    {
+                        continue;
                     }
                 }
-                if (!remote_writer_sp)
-                {
-                    continue;
-                }
-                DatareaderCryptoHandle* raw_reader = rr_it.second.reader_handle;
-                std::shared_ptr<DatareaderCryptoHandle> local_reader_sp;
-                for (auto& rdr : (*remote_crypto_impl)->Readers)
-                {
-                    if (rdr.get() == raw_reader)
-                    {
-                        local_reader_sp = rdr;
-                        break;
-                    }
-                }
-                if (!local_reader_sp)
-                {
-                    continue;
-                }
+
                 reader_entries.push_back({rr_it.first,
-                                          local_reader_sp,
+                                          rr_it.second.reader_handle->shared_from_this(),
                                           remote_participant_guid,
                                           wr_it.first,
-                                          remote_writer_sp});
+                                          std::get<1>(wr_it.second)->shared_from_this()});
             }
         }
     }

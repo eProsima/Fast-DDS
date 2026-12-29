@@ -945,6 +945,12 @@ private:
     bool send_token_message(
             ParticipantGenericMessage& message);
 
+    /**
+     * Send the crypto tokens of a local writer to a reader, or set them if it belongs to the same participant.
+     * They are sent again if the key material is revised meanwhile, so the last ones sent are always current.
+     *
+     * @pre SecurityManager mutex shouldn't have been taken.
+     */
     bool exchange_writer_endpoint_crypto(
             const GUID_t& local_writer_guid,
             DatawriterCryptoHandle& writer_handle,
@@ -952,12 +958,33 @@ private:
             const GUID_t& remote_reader_guid,
             DatareaderCryptoHandle& reader_handle);
 
+    //! @copydoc exchange_writer_endpoint_crypto
     bool exchange_reader_endpoint_crypto(
             const GUID_t& local_reader_guid,
             DatareaderCryptoHandle& reader_handle,
             const GUID_t& remote_participant_guid,
             const GUID_t& remote_writer_guid,
             DatawriterCryptoHandle& writer_handle);
+
+    /**
+     * Send again the crypto tokens of a local writer to a remote reader, if they are still associated.
+     *
+     * @pre SecurityManager mutex shouldn't have been taken.
+     */
+    void resend_writer_crypto_tokens(
+            const GUID_t& local_writer_guid,
+            const GUID_t& remote_participant_guid,
+            const GUID_t& remote_reader_guid);
+
+    /**
+     * Send again the crypto tokens of a local reader to a remote writer, if they are still associated.
+     *
+     * @pre SecurityManager mutex shouldn't have been taken.
+     */
+    void resend_reader_crypto_tokens(
+            const GUID_t& local_reader_guid,
+            const GUID_t& remote_participant_guid,
+            const GUID_t& remote_writer_guid);
 
     void process_participant_stateless_message(
             const CacheChange_t* const change);
@@ -1155,6 +1182,9 @@ private:
     std::shared_ptr<bool> ready_state_;
 
     std::atomic<bool> local_revoked_ {false};
+
+    //! Number of times the local key material has been revised
+    std::atomic<uint32_t> key_revision_ {0};
 
     mutable shared_mutex mutex_;
 
