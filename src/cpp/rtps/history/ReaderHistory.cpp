@@ -99,27 +99,16 @@ bool ReaderHistory::received_change(
     return add_change(change);
 }
 
-/**
- * Find where to insert a change: by source timestamp, but always keeping the changes of each writer in sequence
- * number order.
- *
- * history_order_cmp is not enough for this. It compares changes of the same writer by sequence number and changes of
- * different writers by source timestamp. When the system clock of a writer steps backwards, both criteria contradict
- * each other, and a change could be inserted before an older one of its writer. That older change would be skipped by
- * the searches in History::get_change_nts, which expect the changes of a writer to be in order.
- */
 static std::vector<CacheChange_t*>::iterator find_insert_position(
         std::vector<CacheChange_t*>& changes,
         const CacheChange_t* change)
 {
-    // Insert at the end by default
     auto position = changes.end();
     if (!changes.empty() && history_order_cmp(change, changes.back()))
     {
         position = std::lower_bound(changes.begin(), changes.end(), change, history_order_cmp);
     }
 
-    // Move after the older changes of the same writer
     for (auto it = changes.end(); it != position; --it)
     {
         const CacheChange_t* other = *std::prev(it);
@@ -129,7 +118,6 @@ static std::vector<CacheChange_t*>::iterator find_insert_position(
         }
     }
 
-    // Move before the newer changes of the same writer
     for (auto it = position; it != changes.begin(); --it)
     {
         const CacheChange_t* other = *std::prev(it);

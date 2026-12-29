@@ -116,11 +116,6 @@ TEST(StatefulReaderTests, RTPSCorrectGAPProcessing)
 }
 
 /* Regression test: all the changes of a writer must be notified when the system clock steps backwards.
-
-   The first change of a writer is received after the next two, and the clock stepped back between those two.
-   Changes from other writers are also waiting in the history of the reader. Some changes used to be skipped. As they
-   had already been acknowledged, they were lost. On the builtin discovery readers, this meant that remote endpoints
-   were never matched.
  */
 TEST(StatefulReaderTests, AllChangesNotifiedWhenClockStepsBack)
 {
@@ -191,10 +186,8 @@ TEST(StatefulReaderTests, AllChangesNotifiedWhenClockStepsBack)
     receive(3, 1, 9700);
     receive(0, 2, 10000);
     receive(4, 1, 11000);
-    // The clock steps back
     receive(0, 3, 9000);
     EXPECT_TRUE(listener.received[writers[0]->getGuid()].empty());
-    // The missing change arrives
     receive(0, 1, 9990);
 
     EXPECT_EQ(listener.received[writers[0]->getGuid()], (std::vector<uint64_t>{1, 2, 3}));

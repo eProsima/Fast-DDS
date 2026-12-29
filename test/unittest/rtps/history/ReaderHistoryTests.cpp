@@ -180,12 +180,6 @@ TEST_F(ReaderHistoryTests, get_change)
     }
 }
 
-/*
- * Regression test for changes of one writer being skipped when the system clock steps backwards.
- *
- * The changes of each writer arrive in order, but the clock stepped back between the two changes of writer 1,
- * so its second change has an older source timestamp than the first one.
- */
 TEST_F(ReaderHistoryTests, writer_order_kept_when_clock_steps_back)
 {
     auto add = [this](uint32_t writer, uint32_t sequence, int32_t timestamp_ms)
@@ -213,9 +207,6 @@ TEST_F(ReaderHistoryTests, writer_order_kept_when_clock_steps_back)
     EXPECT_EQ(found, after_step);
 }
 
-/*
- * Same as above with many writers, random timing and changes that arrive late, as after a retransmission.
- */
 TEST_F(ReaderHistoryTests, writer_order_kept_when_clock_steps_back_random)
 {
     constexpr uint32_t n_writers = 8;
@@ -230,7 +221,6 @@ TEST_F(ReaderHistoryTests, writer_order_kept_when_clock_steps_back_random)
         ReaderHistory reader_history(attr);
         TestStatefulReader reader(&reader_history);
 
-        // Write the changes at 10 ms intervals. The clock steps back by 300 ms half way.
         std::vector<std::unique_ptr<CacheChange_t>> changes;
         std::vector<uint32_t> written(n_writers, 0);
         std::vector<uint32_t> turns;
@@ -249,7 +239,6 @@ TEST_F(ReaderHistoryTests, writer_order_kept_when_clock_steps_back_random)
             changes.push_back(std::move(ch));
         }
 
-        // Some changes are received late
         for (uint32_t i = 0; i + 5 < total; i += 7)
         {
             std::swap(changes[i], changes[i + rng() % 5]);
