@@ -18,6 +18,8 @@
 
 #include "AESGCMGMAC_KeyExchange.h"
 
+#include <algorithm>
+#include <chrono>
 #include <cstring>
 #include <sstream>
 
@@ -35,6 +37,120 @@
 #endif // ifdef WIN32
 
 using namespace eprosima::fastrtps::rtps::security;
+
+static void refresh_revised_key_material(
+        AESGCMGMAC_EntityCryptoHandle& local_entity,
+        AESGCMGMAC_EntityCryptoHandle& remote_entity)
+{
+    std::unique_lock<std::mutex> local_lock(local_entity->mutex_);
+    std::unique_lock<std::mutex> remote_lock(remote_entity->mutex_);
+
+    const KeyMaterial_AES_GCM_GMAC_Seq& current_keys = local_entity->EntityKeyMaterial;
+    size_t count = (std::min)(current_keys.size(), remote_entity->Remote2EntityKeyMaterial.size());
+    for (size_t i = 0; i < count; ++i)
+    {
+        KeyMaterial_AES_GCM_GMAC& copy = remote_entity->Remote2EntityKeyMaterial[i];
+        if (copy.sender_key_id != current_keys[i].sender_key_id)
+        {
+            copy.transformation_kind = current_keys[i].transformation_kind;
+            copy.master_salt = current_keys[i].master_salt;
+            copy.master_sender_key = current_keys[i].master_sender_key;
+            copy.sender_key_id = current_keys[i].sender_key_id;
+
+            // Force the receiver specific session key to be computed again
+            remote_entity->Sessions[i].session_id = local_entity->Sessions[i].session_id + 1;
+        }
+    }
+}
+
+static bool is_same_key(
+        const KeyMaterial_AES_GCM_GMAC& lhs,
+        const KeyMaterial_AES_GCM_GMAC& rhs)
+{
+    return lhs.sender_key_id == rhs.sender_key_id && lhs.master_sender_key == rhs.master_sender_key;
+}
+
+static bool contains_key(
+        const KeyMaterial_AES_GCM_GMAC_Seq& key_material,
+        const KeyMaterial_AES_GCM_GMAC& key)
+{
+    return std::any_of(key_material.begin(), key_material.end(),
+                   [&key](const KeyMaterial_AES_GCM_GMAC& other)
+                   {
+                       return is_same_key(key, other);
+                   });
+}
+
+/**
+ * Update the keys accepted from a remote entity with the last ones received from it.
+ * The keys they replace expire after a grace period. Receiving the current keys again has no effect.
+ *
+ * @param [in, out] key_material  Keys accepted from the remote entity.
+ * @param [in]      received      Last keys received from the remote entity.
+ * @param [out]     added         Received keys that were not in @c key_material.
+ * @param [out]     dropped       Keys removed from @c key_material.
+ */
+static void update_received_key_material(
+        KeyMaterial_AES_GCM_GMAC_Seq& key_material,
+        const KeyMaterial_AES_GCM_GMAC_Seq& received,
+        KeyMaterial_AES_GCM_GMAC_Seq& added,
+        KeyMaterial_AES_GCM_GMAC_Seq& dropped)
+{
+    const auto never = (std::chrono::steady_clock::time_point::max)();
+    const auto now = std::chrono::steady_clock::now();
+
+    for (auto it = key_material.begin(); it != key_material.end();)
+    {
+        if (contains_key(received, *it))
+        {
+            it->expiration = never;
+        }
+        else if (it->expiration == never)
+        {
+            it->expiration = now + KEY_MATERIAL_GRACE_PERIOD;
+        }
+        else if (it->expiration <= now)
+        {
+            dropped.push_back(*it);
+            it = key_material.erase(it);
+            continue;
+        }
+        ++it;
+    }
+
+    for (const KeyMaterial_AES_GCM_GMAC& key : received)
+    {
+        if (!contains_key(key_material, key))
+        {
+            key_material.push_back(key);
+            added.push_back(key);
+        }
+    }
+
+    while (key_material.size() > KEY_MATERIAL_RING_SIZE * received.size())
+    {
+        dropped.push_back(key_material.front());
+        key_material.erase(key_material.begin());
+    }
+}
+
+static void remove_key_material(
+        KeyMaterial_AES_GCM_GMAC_Seq& key_material,
+        const KeyMaterial_AES_GCM_GMAC_Seq& to_remove)
+{
+    for (const KeyMaterial_AES_GCM_GMAC& removed : to_remove)
+    {
+        auto it = std::find_if(key_material.begin(), key_material.end(),
+                        [&removed](const KeyMaterial_AES_GCM_GMAC& key)
+                        {
+                            return is_same_key(key, removed);
+                        });
+        if (it != key_material.end())
+        {
+            key_material.erase(it);
+        }
+    }
+}
 
 AESGCMGMAC_KeyExchange::AESGCMGMAC_KeyExchange()
 {
@@ -65,39 +181,35 @@ bool AESGCMGMAC_KeyExchange::create_local_participant_crypto_tokens(
     //Flush previously present CryptoTokens
     local_participant_crypto_tokens.clear();
 
+    // Always lock the local participant first, as done when encoding
+    std::lock_guard<std::mutex> local_lock(const_cast<std::mutex&>(local_participant->mutex_));
+    std::lock_guard<std::mutex> remote_lock(remote_participant->mutex_);
+
     //Participant2ParticipantKeyMaterial will be come RemoteParticipant2ParticipantKeyMaterial on the other side
     {
+        const KeyMaterial_AES_GCM_GMAC& live = local_participant->ParticipantKeyMaterial;
+
+        if (!remote_participant->Participant2ParticipantKeyMaterial.empty() &&
+                remote_participant->Participant2ParticipantKeyMaterial.back().sender_key_id
+                != live.sender_key_id)
         {
-            KeyMaterial_AES_GCM_GMAC live;
+            const KeyMaterial_AES_GCM_GMAC& current =
+                    remote_participant->Participant2ParticipantKeyMaterial.back();
+
+            KeyMaterial_AES_GCM_GMAC updated;
+            updated.transformation_kind          = live.transformation_kind;
+            updated.master_salt                  = live.master_salt;
+            updated.master_sender_key            = live.master_sender_key;
+            updated.sender_key_id                = live.sender_key_id;
+            updated.receiver_specific_key_id     = current.receiver_specific_key_id;
+            updated.master_receiver_specific_key = current.master_receiver_specific_key;
+
+            remote_participant->Participant2ParticipantKeyMaterial.push_back(updated);
+
+            while (remote_participant->Participant2ParticipantKeyMaterial.size() > KEY_MATERIAL_RING_SIZE)
             {
-                std::unique_lock<std::mutex> local_lock(const_cast<std::mutex&>(local_participant->mutex_));
-                live = local_participant->ParticipantKeyMaterial;
-            }
-
-            std::unique_lock<std::mutex> remote_lock(remote_participant->mutex_);
-
-            if (!remote_participant->Participant2ParticipantKeyMaterial.empty() &&
-                    remote_participant->Participant2ParticipantKeyMaterial.back().sender_key_id
-                    != live.sender_key_id)
-            {
-                const KeyMaterial_AES_GCM_GMAC& current =
-                        remote_participant->Participant2ParticipantKeyMaterial.back();
-
-                KeyMaterial_AES_GCM_GMAC updated;
-                updated.transformation_kind          = live.transformation_kind;
-                updated.master_salt                  = live.master_salt;
-                updated.master_sender_key            = live.master_sender_key;
-                updated.sender_key_id                = live.sender_key_id;
-                updated.receiver_specific_key_id     = current.receiver_specific_key_id;
-                updated.master_receiver_specific_key = current.master_receiver_specific_key;
-
-                remote_participant->Participant2ParticipantKeyMaterial.push_back(updated);
-
-                while (remote_participant->Participant2ParticipantKeyMaterial.size() > KEY_MATERIAL_RING_SIZE)
-                {
-                    remote_participant->Participant2ParticipantKeyMaterial.erase(
-                        remote_participant->Participant2ParticipantKeyMaterial.begin());
-                }
+                remote_participant->Participant2ParticipantKeyMaterial.erase(
+                    remote_participant->Participant2ParticipantKeyMaterial.begin());
             }
         }
 
@@ -183,13 +295,11 @@ bool AESGCMGMAC_KeyExchange::set_remote_participant_crypto_tokens(
         return false;
     }
 
-    auto& ring = remote_participant->RemoteParticipant2ParticipantKeyMaterial;
-    ring.push_back(keymat);
-
-    while (ring.size() > KEY_MATERIAL_RING_SIZE)
-    {
-        ring.erase(ring.begin());
-    }
+    KeyMaterial_AES_GCM_GMAC_Seq added;
+    KeyMaterial_AES_GCM_GMAC_Seq dropped;
+    std::lock_guard<std::mutex> remote_lock(remote_participant->mutex_);
+    update_received_key_material(remote_participant->RemoteParticipant2ParticipantKeyMaterial, {keymat}, added,
+            dropped);
 
     return true;
 }
@@ -209,6 +319,8 @@ bool AESGCMGMAC_KeyExchange::create_local_datawriter_crypto_tokens(
         logWarning(SECURITY_CRYPTO, "Invalid CryptoHandle received");
         return false;
     }
+
+    refresh_revised_key_material(local_writer, remote_reader);
 
     std::unique_lock<std::mutex> lock(remote_reader->mutex_);
 
@@ -252,6 +364,8 @@ bool AESGCMGMAC_KeyExchange::create_local_datareader_crypto_tokens(
         logWarning(SECURITY_CRYPTO, "Invalid CryptoHandle received");
         return false;
     }
+
+    refresh_revised_key_material(local_reader, remote_writer);
 
     std::unique_lock<std::mutex> lock(remote_writer->mutex_);
 
@@ -302,6 +416,7 @@ bool AESGCMGMAC_KeyExchange::set_remote_datareader_crypto_tokens(
         exception = SecurityException("Incorrect remote CryptoSequence length");
         return false;
     }
+    KeyMaterial_AES_GCM_GMAC_Seq received;
     for (size_t i = 0; i < nTokens; i++)
     {
         if (remote_datareader_tokens.at(i).class_id() != "DDS:Crypto:AES_GCM_GMAC")
@@ -320,8 +435,6 @@ bool AESGCMGMAC_KeyExchange::set_remote_datareader_crypto_tokens(
             return false;
         }
 
-        std::unique_lock<std::mutex> remote_reader_lock(remote_reader->mutex_);
-
         //Valid CryptoToken, we can decrypt and push the resulting KeyMaterial in as a RemoteParticipant2ParticipantKeyMaterial
         std::vector<uint8_t> plaintext = remote_datareader_tokens.at(i).binary_properties().at(0).value();
         // std::vector<uint8_t> plaintext = aes_128_gcm_decrypt(remote_datareader_tokens.at(i).binary_properties().at(0).value(),
@@ -338,14 +451,21 @@ bool AESGCMGMAC_KeyExchange::set_remote_datareader_crypto_tokens(
             exception = SecurityException("Malformed KeyMaterial in CryptoToken");
             return false;
         }
-        remote_reader->Entity2RemoteKeyMaterial.push_back(keymat);
-
-        remote_reader_lock.unlock();
-
-        std::unique_lock<std::mutex> local_writer_lock(local_writer->mutex_);
-
-        local_writer->Remote2EntityKeyMaterial.push_back(keymat);
+        received.push_back(keymat);
     }
+
+    KeyMaterial_AES_GCM_GMAC_Seq added;
+    KeyMaterial_AES_GCM_GMAC_Seq dropped;
+    {
+        std::lock_guard<std::mutex> remote_lock(remote_reader->mutex_);
+        update_received_key_material(remote_reader->Entity2RemoteKeyMaterial, received, added, dropped);
+    }
+
+    // The local entity holds the keys of all its remote entities, to find the receiver of a submessage
+    std::lock_guard<std::mutex> local_lock(local_writer->mutex_);
+    KeyMaterial_AES_GCM_GMAC_Seq& local_keys = local_writer->Remote2EntityKeyMaterial;
+    local_keys.insert(local_keys.end(), added.begin(), added.end());
+    remove_key_material(local_keys, dropped);
 
     return true;
 }
@@ -374,6 +494,7 @@ bool AESGCMGMAC_KeyExchange::set_remote_datawriter_crypto_tokens(
         return false;
     }
 
+    KeyMaterial_AES_GCM_GMAC_Seq received;
     for (size_t i = 0; i < nTokens; i++)
     {
         if (remote_datawriter_tokens.at(i).class_id() != "DDS:Crypto:AES_GCM_GMAC")
@@ -392,8 +513,6 @@ bool AESGCMGMAC_KeyExchange::set_remote_datawriter_crypto_tokens(
             return false;
         }
 
-        std::unique_lock<std::mutex> remote_writer_lock(remote_writer->mutex_);
-
         //Valid CryptoToken, we can decrypt and push the resulting KeyMaterial in as a RemoteParticipant2ParticipantKeyMaterial
         std::vector<uint8_t> plaintext = remote_datawriter_tokens.at(i).binary_properties().at(0).value();
         // std::vector<uint8_t> plaintext = aes_128_gcm_decrypt(remote_datawriter_tokens.at(i).binary_properties().at(0).value(),
@@ -410,16 +529,21 @@ bool AESGCMGMAC_KeyExchange::set_remote_datawriter_crypto_tokens(
             exception = SecurityException("Malformed KeyMaterial in CryptoToken");
             return false;
         }
-
-        remote_writer->Entity2RemoteKeyMaterial.push_back(keymat);
-
-        remote_writer_lock.unlock();
-
-        std::unique_lock<std::mutex> local_writer_lock(local_reader->mutex_);
-
-        //TODO(Ricardo) Why?
-        local_reader->Remote2EntityKeyMaterial.push_back(keymat);
+        received.push_back(keymat);
     }
+
+    KeyMaterial_AES_GCM_GMAC_Seq added;
+    KeyMaterial_AES_GCM_GMAC_Seq dropped;
+    {
+        std::lock_guard<std::mutex> remote_lock(remote_writer->mutex_);
+        update_received_key_material(remote_writer->Entity2RemoteKeyMaterial, received, added, dropped);
+    }
+
+    // The local entity holds the keys of all its remote entities, to find the receiver of a submessage
+    std::lock_guard<std::mutex> local_lock(local_reader->mutex_);
+    KeyMaterial_AES_GCM_GMAC_Seq& local_keys = local_reader->Remote2EntityKeyMaterial;
+    local_keys.insert(local_keys.end(), added.begin(), added.end());
+    remove_key_material(local_keys, dropped);
 
     return true;
 }

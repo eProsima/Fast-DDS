@@ -147,6 +147,7 @@ private:
 
     //Storage for KeyIds in use
     std::vector<CryptoTransformKeyId> m_CryptoTransformKeyIds;
+    std::mutex m_CryptoTransformKeyIds_mutex;
 };
 
 } //namespace security

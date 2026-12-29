@@ -27,6 +27,7 @@
 #include <fastdds/rtps/security/accesscontrol/EndpointSecurityAttributes.h>
 
 #include <cassert>
+#include <chrono>
 #include <deque>
 #include <functional>
 #include <limits>
@@ -86,6 +87,9 @@ struct KeyMaterial_AES_GCM_GMAC
 
     CryptoTransformKeyId receiver_specific_key_id = c_transfrom_kind_none;
     std::array<uint8_t, 32> master_receiver_specific_key = c_empty_key_material;
+
+    //Local time from which the key is no longer accepted. Only set on received keys that have been replaced.
+    std::chrono::steady_clock::time_point expiration = (std::chrono::steady_clock::time_point::max)();
 };
 
 typedef std::vector<KeyMaterial_AES_GCM_GMAC> KeyMaterial_AES_GCM_GMAC_Seq;
@@ -168,6 +172,7 @@ struct EntityKeyHandle
     //Data used to store the current session keys and to determine when it has to be updated
     KeySessionData Sessions[2];
     uint64_t max_blocks_per_session = 0;
+    std::deque<CryptoTransformKeyId> retired_sender_key_ids;
     std::mutex mutex_;
 };
 
@@ -177,7 +182,11 @@ typedef HandleImpl<EntityKeyHandle, AESGCMGMAC_KeyFactory> AESGCMGMAC_WriterCryp
 typedef HandleImpl<EntityKeyHandle, AESGCMGMAC_KeyFactory> AESGCMGMAC_ReaderCryptoHandle;
 typedef HandleImpl<EntityKeyHandle, AESGCMGMAC_KeyFactory> AESGCMGMAC_EntityCryptoHandle;
 
+// Maximum number of revisions kept of each key
 static constexpr size_t KEY_MATERIAL_RING_SIZE = 8;
+
+// Time a received key is still accepted after being replaced, so data in flight can be decoded
+static constexpr std::chrono::seconds KEY_MATERIAL_GRACE_PERIOD{5};
 
 struct ParticipantKeyHandle
 {

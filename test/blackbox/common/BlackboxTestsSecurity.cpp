@@ -502,6 +502,38 @@ TEST_P(Security, BuiltinAuthenticationPlugin_PKIDH_validation_fail)
     }
 }
 
+/**
+ * @test A writer and a reader of the same participant match and communicate on an encrypted topic.
+ */
+TEST(Security, SecurityPlugins_encrypted_topic_same_participant)
+{
+    PubSubWriterReader<HelloWorldPubSubType> wreader("HelloWorldTopic_" + TEST_TOPIC_NAME);
+
+    PropertyPolicy property_policy;
+
+    fill_pub_auth(property_policy);
+    fill_access(property_policy, "governance_helloworld_all_enable.smime", "permissions_expiration_two_topics.smime");
+    fill_crypto(property_policy);
+
+    wreader.sub_history_depth(10).sub_reliability(eprosima::fastdds::dds::RELIABLE_RELIABILITY_QOS);
+    wreader.pub_history_depth(10);
+    wreader.property_policy(property_policy).init();
+
+    ASSERT_TRUE(wreader.isInitialized());
+
+    wreader.wait_discovery(1, std::chrono::seconds(10));
+    ASSERT_EQ(1u, wreader.get_publication_matched());
+    ASSERT_EQ(1u, wreader.get_subscription_matched());
+
+    auto data = default_helloworld_data_generator();
+    const size_t expected = data.size();
+
+    wreader.startReception(data);
+    wreader.send(data);
+    ASSERT_TRUE(data.empty());
+    EXPECT_EQ(expected, wreader.block_for_all(std::chrono::seconds(10)));
+}
+
 TEST_P(Security, BuiltinAuthenticationPlugin_PKIDH_lossy_conditions)
 {
     PubSubReader<Data1mbPubSubType> reader(TEST_TOPIC_NAME);
