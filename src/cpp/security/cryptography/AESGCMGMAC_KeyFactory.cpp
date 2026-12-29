@@ -108,6 +108,19 @@ namespace rtps {
 
 using namespace security;
 
+namespace {
+
+int key_size_from_transformation_kind(
+        const CryptoTransformKind& transformation_kind)
+{
+    const bool use_256_bits =
+            (transformation_kind == c_transfrom_kind_aes256_gcm ||
+            transformation_kind == c_transfrom_kind_aes256_gmac);
+    return use_256_bits ? 32 : 16;
+}
+
+} // namespace
+
 ParticipantCryptoHandleDeleter::ParticipantCryptoHandleDeleter(
         AESGCMGMAC_KeyFactory& factory)
 {
@@ -284,7 +297,8 @@ std::shared_ptr<ParticipantCryptoHandle> AESGCMGMAC_KeyFactory::register_matched
         if (is_origin_auth)
         {
             buffer.receiver_specific_key_id = make_unique_KeyId();
-            RAND_bytes(buffer.master_receiver_specific_key.data(), 32);
+            RAND_bytes(buffer.master_receiver_specific_key.data(),
+                    key_size_from_transformation_kind(buffer.transformation_kind));
         }
         //Attach to both local and remote CryptoHandles
         (*RPCrypto)->Participant2ParticipantKeyMaterial.push_back(buffer);
@@ -519,7 +533,8 @@ DatareaderCryptoHandle* AESGCMGMAC_KeyFactory::register_matched_remote_datareade
         if (is_origin_auth)
         {
             buffer.receiver_specific_key_id = make_unique_KeyId();
-            RAND_bytes(buffer.master_receiver_specific_key.data(), 16);
+            RAND_bytes(buffer.master_receiver_specific_key.data(),
+                    key_size_from_transformation_kind(buffer.transformation_kind));
         }
 
         //Attach to both local and remote CryptoHandles
@@ -721,7 +736,8 @@ DatawriterCryptoHandle* AESGCMGMAC_KeyFactory::register_matched_remote_datawrite
         if (is_origin_auth)
         {
             buffer.receiver_specific_key_id = make_unique_KeyId();
-            RAND_bytes(buffer.master_receiver_specific_key.data(), 16);
+            RAND_bytes(buffer.master_receiver_specific_key.data(),
+                    key_size_from_transformation_kind(buffer.transformation_kind));
         }
 
         //Attach to both local and remote CryptoHandles
