@@ -868,6 +868,11 @@ public:
             return global_port_->port_has_listeners();
         }
 
+        bool is_port_ok() const
+        {
+            return global_port_->is_port_ok();
+        }
+
         /**
          * Try to enqueue a buffer in the port.
          * @param [in, out] buffer reference to the SHM buffer to push to
