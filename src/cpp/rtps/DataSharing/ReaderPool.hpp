@@ -24,6 +24,7 @@
 #include <fastdds/dds/log/Log.hpp>
 #include <rtps/DataSharing/DataSharingPayloadPool.hpp>
 
+#include <chrono>
 #include <memory>
 
 namespace eprosima {
@@ -163,18 +164,42 @@ public:
         }
     }
 
-    void get_next_unread_payload(
+    bool get_next_unread_payload(
             CacheChange_t& cache_change,
             SequenceNumber_t& last_sequence_number)
     {
-        get_next_unread_payload(cache_change, last_sequence_number, end());
+        return get_next_unread_payload(cache_change, last_sequence_number, end());
     }
 
-    void get_next_unread_payload(
+    /**
+     * When the reader will stop waiting on its stale slots, and skip them.
+     * Only meaningful after @ref get_next_unread_payload returned true.
+     */
+    std::chrono::steady_clock::time_point stale_until() const
+    {
+        return stale_until_;
+    }
+
+    /**
+     * Gets the next unread payload, up to @c until.
+     *
+     * On a stale slot (one holding a sample older than the last one read), it stops reading and stays on that slot,
+     * expecting the writer to refill it soon. If the reader has been stopped on stale slots for longer than
+     * a short timeout, it skips them instead, so it reaches @c until even if the writer stopped writing.
+     *
+     * @return true if reading stopped early on a stale slot, with no payload returned, and should be retried
+     *         (see @ref stale_until).
+     *         false otherwise (a payload was returned, or there is nothing else to read up to @c until).
+     */
+    bool get_next_unread_payload(
             CacheChange_t& cache_change,
             SequenceNumber_t& last_sequence_number,
             uint64_t until)
     {
+        // How long to wait on a stale slot for the writer to refill it, before skipping it
+        constexpr std::chrono::milliseconds stale_slot_timeout{10};
+
+        bool retry = false;
         last_sequence_number = last_sn_;
 
         while (next_payload_ < until)
@@ -199,8 +224,31 @@ public:
 
             if (last_sn_ != c_SequenceNumber_Unknown && last_sn_ >= cache_change.sequenceNumber)
             {
+<<<<<<< HEAD
                 // Sequence number went backwards, it was most probably overriden.
                 continue;
+=======
+                // Sequence number went backwards: a payload we read earlier was a recycled node already
+                // holding a newer sample.
+                auto now = std::chrono::steady_clock::now();
+                if (!stopped_on_stale_)
+                {
+                    stopped_on_stale_ = true;
+                    stale_until_ = now + stale_slot_timeout;
+                }
+
+                if (now >= stale_until_)
+                {
+                    // The writer did not refill it in time, it may have stopped writing.
+                    // Skip this slot, so the reader always makes progress.
+                    advance(next_payload_);
+                    continue;
+                }
+
+                // Stop reading and let the writer progress. The caller should retry later.
+                retry = true;
+                break;
+>>>>>>> ceccd91 (Avoid losing samples being overwritten in datasharing (#6705))
             }
 
             if (!ensure_reading_reference_is_in_bounds())
@@ -210,14 +258,26 @@ public:
             }
 
             last_sn_ = cache_change.sequenceNumber;
+            stopped_on_stale_ = false;
 
-            return;
+            return false;
+        }
+
+        if (!retry)
+        {
+            // Nothing else to read up to until
+            stopped_on_stale_ = false;
         }
 
         // Reset the data (may cause errors later on)
         cache_change.sequenceNumber = c_SequenceNumber_Unknown;
         cache_change.serializedPayload.data = nullptr;
+<<<<<<< HEAD
         cache_change.payload_owner(nullptr);
+=======
+        cache_change.serializedPayload.payload_owner = nullptr;
+        return retry;
+>>>>>>> ceccd91 (Avoid losing samples being overwritten in datasharing (#6705))
     }
 
     bool read_from_shared_history(
@@ -267,18 +327,16 @@ protected:
 
     bool ensure_reading_reference_is_in_bounds()
     {
+        constexpr std::uint64_t loop_overlap = static_cast<std::uint64_t>(1) << 32;
         auto notified_end = end();
-        auto notified_end_high = notified_end >> 32;
-        auto next_payload_high = next_payload_ >> 32;
-        if (next_payload_high + 1 < notified_end_high ||
-                (next_payload_high < notified_end_high &&
-                static_cast<uint32_t>(next_payload_) <= static_cast<uint32_t>(notified_end)))
+        // Check if the next payload is too far behind, which means we have been overrun by the writer
+        if (next_payload_ + loop_overlap <= notified_end)
         {
             logWarning(RTPS_READER, "Writer " << writer() << " overtook reader in datasharing pool."
                                               << " Some changes will be missing.");
 
-            // lower part is the index, upper part is the loop counter
-            next_payload_ = ((notified_end_high - 1) << 32) + static_cast<uint32_t>(notified_end);
+            // Point the next payload one loop behind the writer, so we can continue reading from there
+            next_payload_ = notified_end - loop_overlap;
             advance(next_payload_);
             return false;
         }
@@ -292,6 +350,8 @@ private:
     bool is_volatile_;              //< Whether the reader is volatile or not
     uint64_t next_payload_;         //< Index of the next history position to read
     SequenceNumber_t last_sn_;      //< Sequence number of the last read payload
+    bool stopped_on_stale_ = false; //< Whether reading is stopped on stale slots
+    std::chrono::steady_clock::time_point stale_until_; //< Until when to stop on stale slots before skipping them
 };
 
 }  // namespace rtps

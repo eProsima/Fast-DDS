@@ -19,6 +19,14 @@
 #ifndef RTPS_DATASHARING_DATASHARINGLISTENER_HPP
 #define RTPS_DATASHARING_DATASHARINGLISTENER_HPP
 
+<<<<<<< HEAD
+=======
+#include <atomic>
+#include <chrono>
+#include <map>
+#include <memory>
+
+>>>>>>> ceccd91 (Avoid losing samples being overwritten in datasharing (#6705))
 #include <fastdds/dds/log/Log.hpp>
 #include <rtps/DataSharing/IDataSharingListener.hpp>
 #include <rtps/DataSharing/DataSharingNotification.hpp>
@@ -89,8 +97,15 @@ protected:
 
     /**
      * Processes a notification
+     *
+     * @param [out] retry_deadline  When true is returned, the earliest time at which a pool that stopped on a
+     *                              stale slot will skip it (see ReaderPool::stale_until).
+     *
+     * @return true if some pool stopped reading on a stale slot, and should be read again later
+     *         (see ReaderPool::get_next_unread_payload).
      */
-    void process_new_data();
+    bool process_new_data(
+            std::chrono::steady_clock::time_point& retry_deadline);
 
     struct WriterInfo
     {
