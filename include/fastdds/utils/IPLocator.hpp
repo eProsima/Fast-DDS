@@ -136,7 +136,7 @@ public:
             uint16_t group6,
             uint16_t group7);
 
-    //! Sets locator's IPv6.
+    //! Sets locator's IPv6. A zone identifier, as in 'fe80::1%eth0', is ignored.
     FASTDDS_EXPORTED_API static bool setIPv6(
             Locator_t& locator,
             const std::string& ipv6);
