@@ -68,4 +68,20 @@ target_link_libraries(PDPTests
 
 gtest_discover_tests(PDPTests)
 
+#DISCOVERY SERVER DISPOSAL TESTS
+
+get_property(fastdds_include_directories TARGET ${PROJECT_NAME} PROPERTY INCLUDE_DIRECTORIES)
+
+set(DISCOVERYSERVERDISPOSALTESTS_SOURCE DiscoveryServerDisposalTests.cpp)
+
+add_executable(DiscoveryServerDisposalTests ${DISCOVERYSERVERDISPOSALTESTS_SOURCE})
+target_link_units(DiscoveryServerDisposalTests UNITS core)
+target_include_directories(DiscoveryServerDisposalTests PRIVATE
+    ${fastdds_include_directories}
+    )
+target_link_libraries(DiscoveryServerDisposalTests
+    GTest::gmock
+    )
+gtest_discover_tests(DiscoveryServerDisposalTests)
+
 #TOPIC INTEREST PAYLOAD TESTS

@@ -359,6 +359,11 @@ public:
             fastdds::rtps::WriterHistory* writer_history,
             const fastdds::rtps::GuidPrefix_t& entity_guid_prefix);
 
+    // Removes all the changes whose original entity was entity_guid from writer_history
+    void remove_related_alive_from_history_nts(
+            fastdds::rtps::WriterHistory* writer_history,
+            const fastdds::rtps::GUID_t& entity_guid);
+
 protected:
 
     // Change a cacheChange by update or new disposal

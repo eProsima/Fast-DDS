@@ -431,6 +431,7 @@ bool EDPServer::process_disposal(
         fastdds::rtps::GuidPrefix_t& change_guid_prefix,
         bool should_publish_disposal)
 {
+    static_cast<void>(change_guid_prefix);
     bool ret_val = false;
     eprosima::fastdds::rtps::WriteParams wp = disposal_change->write_params;
 
@@ -448,8 +449,9 @@ bool EDPServer::process_disposal(
             // Lock EDP writer
             std::unique_lock<fastdds::RecursiveTimedMutex> lock(builtin_pair.first->getMutex());
 
-            // Remove all DATA(w/r) with the same sample identity as the DATA(Uw/Ur) from EDP PUBs/Subs writer's history
-            discovery_db.remove_related_alive_from_history_nts(builtin_pair.second, change_guid_prefix);
+            // Remove all DATA(w/r) with the same endpoint GUID as the DATA(Uw/Ur) from EDP PUBs/Subs writer's history
+            const fastdds::rtps::GUID_t entity_guid = discovery_db.guid_from_change(disposal_change);
+            discovery_db.remove_related_alive_from_history_nts(builtin_pair.second, entity_guid);
 
             if (should_publish_disposal)
             {
