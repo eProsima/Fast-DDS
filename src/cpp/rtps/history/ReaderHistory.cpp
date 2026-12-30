@@ -25,10 +25,12 @@
 
 #include <rtps/common/ChangeComparison.hpp>
 #include <rtps/reader/BaseReader.hpp>
-#include <utils/collections/sorted_vector_insert.hpp>
 #include <utils/Semaphore.hpp>
 
+#include <algorithm>
+#include <iterator>
 #include <mutex>
+#include <vector>
 
 namespace eprosima {
 namespace fastdds {
@@ -97,6 +99,41 @@ bool ReaderHistory::received_change(
     return add_change(change);
 }
 
+static std::vector<CacheChange_t*>::iterator find_insert_position(
+        std::vector<CacheChange_t*>& changes,
+        const CacheChange_t* change)
+{
+    auto position = changes.end();
+    if (!changes.empty() && history_order_cmp(change, changes.back()))
+    {
+        position = std::lower_bound(changes.begin(), changes.end(), change, history_order_cmp);
+    }
+
+    for (auto it = changes.end(); it != position; --it)
+    {
+        const CacheChange_t* other = *std::prev(it);
+        if (other->writerGUID == change->writerGUID && other->sequenceNumber < change->sequenceNumber)
+        {
+            return it;
+        }
+    }
+
+    for (auto it = position; it != changes.begin(); --it)
+    {
+        const CacheChange_t* other = *std::prev(it);
+        if (other->writerGUID == change->writerGUID)
+        {
+            if (other->sequenceNumber < change->sequenceNumber)
+            {
+                break;
+            }
+            position = std::prev(it);
+        }
+    }
+
+    return position;
+}
+
 bool ReaderHistory::add_change(
         CacheChange_t* a_change)
 {
@@ -122,7 +159,7 @@ bool ReaderHistory::add_change(
         EPROSIMA_LOG_ERROR(RTPS_READER_HISTORY, "The Writer GUID_t must be defined");
     }
 
-    eprosima::utilities::collections::sorted_vector_insert(m_changes, a_change, fastdds::rtps::history_order_cmp);
+    m_changes.insert(find_insert_position(m_changes, a_change), a_change);
     EPROSIMA_LOG_INFO(RTPS_READER_HISTORY,
             "Change " << a_change->sequenceNumber << " added with " << a_change->serializedPayload.length << " bytes");
 

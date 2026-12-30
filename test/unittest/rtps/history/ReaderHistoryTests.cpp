@@ -15,6 +15,8 @@
 #include <algorithm>
 #include <cstddef>
 #include <limits>
+#include <map>
+#include <memory>
 #include <random>
 #include <vector>
 
@@ -174,6 +176,93 @@ TEST_F(ReaderHistoryTests, get_change)
             ASSERT_TRUE(history->get_change(seq_number, writer_guid, &ch));
             ASSERT_EQ(ch->writerGUID, writer_guid);
             ASSERT_EQ(ch->sequenceNumber, seq_number);
+        }
+    }
+}
+
+TEST_F(ReaderHistoryTests, writer_order_kept_when_clock_steps_back)
+{
+    auto add = [this](uint32_t writer, uint32_t sequence, int32_t timestamp_ms)
+            {
+                CacheChange_t* ch = new CacheChange_t(0);
+                ch->writerGUID = GUID_t(GuidPrefix_t::unknown(), writer);
+                ch->sequenceNumber = SequenceNumber_t(0, sequence);
+                ch->sourceTimestamp = rtps::Time_t(timestamp_ms / 1000, (timestamp_ms % 1000) * 1000000u);
+                changes_list.push_back(ch);
+                EXPECT_TRUE(history->add_change(ch));
+                return ch;
+            };
+
+    add(2, 1, 9500);
+    add(3, 1, 9600);
+    add(4, 1, 9700);
+    CacheChange_t* before_step = add(1, 1, 10000);
+    add(5, 1, 11000);
+    CacheChange_t* after_step = add(1, 2, 9000);
+
+    CacheChange_t* found = nullptr;
+    EXPECT_TRUE(history->get_change(before_step->sequenceNumber, before_step->writerGUID, &found));
+    EXPECT_EQ(found, before_step);
+    EXPECT_TRUE(history->get_change(after_step->sequenceNumber, after_step->writerGUID, &found));
+    EXPECT_EQ(found, after_step);
+}
+
+TEST_F(ReaderHistoryTests, writer_order_kept_when_clock_steps_back_random)
+{
+    constexpr uint32_t n_writers = 8;
+    constexpr uint32_t n_changes = 12;
+    constexpr uint32_t total = n_writers * n_changes;
+
+    for (uint32_t seed = 0; seed < 200; ++seed)
+    {
+        std::mt19937 rng(seed);
+        HistoryAttributes attr = history_attr;
+        attr.maximumReservedCaches = static_cast<int32_t>(total);
+        ReaderHistory reader_history(attr);
+        TestStatefulReader reader(&reader_history);
+
+        std::vector<std::unique_ptr<CacheChange_t>> changes;
+        std::vector<uint32_t> written(n_writers, 0);
+        std::vector<uint32_t> turns;
+        for (uint32_t i = 0; i < total; ++i)
+        {
+            turns.push_back(i % n_writers);
+        }
+        std::shuffle(turns.begin(), turns.end(), rng);
+        for (uint32_t i = 0; i < total; ++i)
+        {
+            uint32_t ms = 1000 + i * 10 - (i >= total / 2 ? 300 : 0);
+            std::unique_ptr<CacheChange_t> ch(new CacheChange_t(0));
+            ch->writerGUID = GUID_t(GuidPrefix_t::unknown(), turns[i] + 1);
+            ch->sequenceNumber = SequenceNumber_t(0, ++written[turns[i]]);
+            ch->sourceTimestamp = rtps::Time_t(static_cast<int32_t>(ms / 1000), (ms % 1000) * 1000000u);
+            changes.push_back(std::move(ch));
+        }
+
+        for (uint32_t i = 0; i + 5 < total; i += 7)
+        {
+            std::swap(changes[i], changes[i + rng() % 5]);
+        }
+
+        for (auto& ch : changes)
+        {
+            ASSERT_TRUE(reader_history.add_change(ch.get()));
+        }
+
+        std::map<GUID_t, SequenceNumber_t> last;
+        for (auto it = reader_history.changesBegin(); it != reader_history.changesEnd(); ++it)
+        {
+            EXPECT_LT(last[(*it)->writerGUID], (*it)->sequenceNumber) << "seed " << seed;
+            last[(*it)->writerGUID] = (*it)->sequenceNumber;
+        }
+        for (auto& ch : changes)
+        {
+            CacheChange_t* found = nullptr;
+            EXPECT_TRUE(reader_history.get_change(ch->sequenceNumber, ch->writerGUID, &found)) << "seed " << seed;
+            EXPECT_EQ(found, ch.get()) << "seed " << seed;
+            auto it = reader_history.find_change(ch.get());
+            ASSERT_NE(it, reader_history.changesEnd()) << "seed " << seed;
+            EXPECT_EQ(*it, ch.get()) << "seed " << seed;
         }
     }
 }

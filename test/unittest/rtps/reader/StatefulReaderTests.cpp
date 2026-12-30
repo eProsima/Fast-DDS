@@ -18,7 +18,10 @@
 #include <chrono>
 #include <iostream>
 #include <limits>
+#include <map>
+#include <memory>
 #include <thread>
+#include <vector>
 
 // Header for the unit we are testing
 #include <rtps/reader/StatefulReader.hpp>
@@ -38,6 +41,7 @@
 #include <fastdds/rtps/history/ReaderHistory.hpp>
 #include <fastdds/rtps/history/WriterHistory.hpp>
 #include <fastdds/rtps/participant/RTPSParticipant.hpp>
+#include <fastdds/rtps/reader/ReaderListener.hpp>
 #include <fastdds/rtps/reader/RTPSReader.hpp>
 #include <fastdds/rtps/writer/RTPSWriter.hpp>
 
@@ -109,6 +113,91 @@ TEST(StatefulReaderTests, RTPSCorrectGAPProcessing)
 
     // Destroy the reader
     RTPSDomain::removeRTPSReader(reader);
+}
+
+/* Regression test: all the changes of a writer must be notified when the system clock steps backwards.
+ */
+TEST(StatefulReaderTests, AllChangesNotifiedWhenClockStepsBack)
+{
+    struct Listener : public ReaderListener
+    {
+        void on_new_cache_change_added(
+                RTPSReader*,
+                const CacheChange_t* const change) override
+        {
+            received[change->writerGUID].push_back(change->sequenceNumber.to64long());
+        }
+
+        std::map<GUID_t, std::vector<uint64_t>> received;
+    };
+
+    RTPSParticipantAttributes part_attrs;
+    RTPSParticipant* part = RTPSDomain::createParticipant(0, false, part_attrs, nullptr);
+    ASSERT_NE(part, nullptr);
+
+    HistoryAttributes hatt{};
+    ReaderHistory reader_history(hatt);
+    Listener listener;
+
+    ReaderAttributes reader_att{};
+    reader_att.endpoint.endpointKind = READER;
+    reader_att.endpoint.reliabilityKind = RELIABLE;
+    reader_att.endpoint.durabilityKind = TRANSIENT_LOCAL;
+
+    RTPSReader* reader = RTPSDomain::createRTPSReader(part, reader_att, &reader_history, &listener);
+    StatefulReader* uut = dynamic_cast<StatefulReader*>(reader);
+    ASSERT_NE(uut, nullptr);
+
+    TopicDescription topic_desc;
+    topic_desc.type_name = "string";
+    topic_desc.topic_name = "topic";
+    part->register_reader(reader, topic_desc, fastdds::dds::ReaderQos());
+
+    constexpr size_t n_writers = 5;
+    std::vector<std::unique_ptr<WriterHistory>> writer_histories;
+    std::vector<RTPSWriter*> writers;
+    for (size_t i = 0; i < n_writers; ++i)
+    {
+        WriterAttributes writer_att{};
+        writer_att.endpoint.endpointKind = WRITER;
+        writer_att.endpoint.reliabilityKind = RELIABLE;
+        writer_att.endpoint.durabilityKind = TRANSIENT_LOCAL;
+        writer_histories.emplace_back(new WriterHistory(hatt));
+        writers.push_back(RTPSDomain::createRTPSWriter(part, writer_att, writer_histories.back().get(), nullptr));
+        ASSERT_NE(writers.back(), nullptr);
+        part->register_writer(writers.back(), topic_desc, fastdds::dds::WriterQos());
+        ASSERT_TRUE(uut->matched_writer_is_matched(writers.back()->getGuid()));
+    }
+
+    auto receive = [&](size_t writer, uint32_t sequence, int32_t timestamp_ms)
+            {
+                CacheChange_t change(4);
+                change.kind = ChangeKind_t::ALIVE;
+                change.writerGUID = writers[writer]->getGuid();
+                change.sequenceNumber = SequenceNumber_t(0, sequence);
+                change.sourceTimestamp = rtps::Time_t(timestamp_ms / 1000, (timestamp_ms % 1000) * 1000000u);
+                change.instanceHandle.value[0] = 1;
+                change.serializedPayload.length = 4;
+                EXPECT_TRUE(uut->process_data_msg(&change));
+            };
+
+    receive(1, 1, 9500);
+    receive(2, 1, 9600);
+    receive(3, 1, 9700);
+    receive(0, 2, 10000);
+    receive(4, 1, 11000);
+    receive(0, 3, 9000);
+    EXPECT_TRUE(listener.received[writers[0]->getGuid()].empty());
+    receive(0, 1, 9990);
+
+    EXPECT_EQ(listener.received[writers[0]->getGuid()], (std::vector<uint64_t>{1, 2, 3}));
+
+    for (RTPSWriter* writer : writers)
+    {
+        RTPSDomain::removeRTPSWriter(writer);
+    }
+    RTPSDomain::removeRTPSReader(reader);
+    RTPSDomain::removeRTPSParticipant(part);
 }
 
 /* Regression test for: https://github.com/eProsima/Fast-DDS/pull/6217
