@@ -27,6 +27,7 @@
 
 #include <atomic>
 #include <functional>
+#include <mutex>
 
 namespace eprosima {
 namespace fastdds {
@@ -126,6 +127,13 @@ public:
     bool go_cancel();
 
     /*!
+     * @brief Cancels the event as go_cancel(), but first waits for its callback to finish if it is being called.
+     * It doesn't wait for the callbacks of other events. When called from the callback itself, it doesn't wait.
+     * @return true if the event was scheduled.
+     */
+    bool wait_and_cancel();
+
+    /*!
      * @brief It updates the timer depending on the state of the TimedEventImpl object.
      * @warning This method has to be called from ResourceEvent's internal thread.
      * @return false if the event was canceled, true otherwise.
@@ -156,6 +164,9 @@ private:
 
     //! Current state of this event
     std::atomic<StateCode> state_;
+
+    //! Held while the event is being triggered. Recursive, so the callback can call wait_and_cancel().
+    std::recursive_mutex trigger_mutex_;
 };
 
 } // namespace rtps

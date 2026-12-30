@@ -184,19 +184,13 @@ void WriterProxy::update(
 
 void WriterProxy::stop()
 {
-    StateCode prev_code;
-    if ((prev_code = state_.exchange(StateCode::STOPPED)) == StateCode::BUSY)
-    {
-        // TimedEvent being performed, wait for it to finish.
-        // It does not matter which of the two events is the one on execution, but we must wait on initial_acknack_ as
-        // it could be restarted if only cancelled while its callback is being triggered.
-        initial_acknack_->recreate_timer();
-    }
-    else
-    {
-        initial_acknack_->cancel_timer();
-    }
-    heartbeat_response_->cancel_timer();
+    state_.store(StateCode::STOPPED);
+
+    // Any of the two events may be being performed, and each call only waits for its own. Just cancelling is not
+    // enough, whatever the previous state was: initial_acknack_ is scheduled again after its callback has set the state
+    // to IDLE.
+    initial_acknack_->recreate_timer();
+    heartbeat_response_->recreate_timer();
 
     clear();
 }

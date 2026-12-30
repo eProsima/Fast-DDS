@@ -145,8 +145,8 @@ public:
             const std::chrono::steady_clock::time_point& timeout);
 
     /*!
-     * @brief Unregisters the event, sets its state to INACTIVE, and re-registers it.
-     * It may be seen as a blocking version of \c cancel_timer
+     * @brief Blocking version of \c cancel_timer. If the callback of the event is being called, waits for it to finish.
+     * It doesn't wait for the callbacks of other events, so it can be called with a mutex that those callbacks take.
      */
     void recreate_timer();
 

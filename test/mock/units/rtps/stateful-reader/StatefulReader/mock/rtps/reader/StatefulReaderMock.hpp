@@ -68,6 +68,9 @@ public:
 
     //! Called when an ACKNACK with a sequence number set is sent to a writer.
     MOCK_METHOD1(simp_send_acknack, void(const SequenceNumberSet_t& sns));
+
+    //! Called when the response to a heartbeat is sent to a writer.
+    MOCK_METHOD0(send_heartbeat_response, void());
     // *INDENT-ON*
 
 private:

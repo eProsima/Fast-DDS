@@ -12,6 +12,12 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+#include <atomic>
+#include <condition_variable>
+#include <chrono>
+#include <future>
+#include <memory>
+#include <mutex>
 #include <random>
 #include <thread>
 
@@ -148,6 +154,121 @@ TEST(TimedEvent, Event_RecreateEvents)
     int successed = event.successed_.load(std::memory_order_relaxed);
 
     ASSERT_EQ(successed, 10);
+}
+
+/**
+ * @test A callback that returns true asks for its event to be scheduled again. If the event is recreated while that
+ * callback is running, recreate_timer() must wait for the callback to finish and then cancel that new scheduling, so
+ * the callback is not called again.
+ */
+TEST(TimedEvent, RecreateCancelsAutomaticRestart)
+{
+    using eprosima::fastdds::rtps::TimedEvent;
+    using namespace std::chrono;
+    std::promise<void> entered;
+    std::promise<void> release;
+    std::promise<void> repeated;
+    auto gate = release.get_future();
+    bool first = true;
+    TimedEvent event(*env->service_, [&]()
+            {
+                if (!first)
+                {
+                    repeated.set_value();
+                    return false;
+                }
+                first = false;
+                entered.set_value();
+                EXPECT_EQ(std::future_status::ready, gate.wait_for(seconds(5)));
+                return true;
+            }, 100.0);
+
+    event.restart_timer();
+    ASSERT_EQ(std::future_status::ready, entered.get_future().wait_for(seconds(5)));
+    std::promise<void> cancelled;
+    auto cancelled_future = cancelled.get_future();
+    std::thread canceller([&]()
+            {
+                event.recreate_timer();
+                cancelled.set_value();
+            });
+    EXPECT_EQ(std::future_status::timeout, cancelled_future.wait_for(milliseconds(20)));
+    release.set_value();
+    canceller.join();
+    EXPECT_EQ(std::future_status::timeout, repeated.get_future().wait_for(milliseconds(300)));
+}
+
+/**
+ * @test An event can be recreated from its own callback without deadlocking. A restart requested earlier in that
+ * callback is cancelled, so the callback must be called only once.
+ */
+TEST(TimedEvent, RecreateWithinCallback)
+{
+    using eprosima::fastdds::rtps::TimedEvent;
+    std::promise<void> finished;
+    std::atomic<unsigned> calls {0};
+    // Declared before the callback: MSVC doesn't find a variable used in a lambda of its own initializer.
+    std::unique_ptr<TimedEvent> event;
+    event.reset(new TimedEvent(*env->service_, [&]()
+            {
+                if (++calls == 1)
+                {
+                    event->restart_timer();
+                    event->recreate_timer();
+                    finished.set_value();
+                }
+                return false;
+            }, 10.0));
+
+    event->restart_timer();
+    ASSERT_EQ(std::future_status::ready, finished.get_future().wait_for(std::chrono::seconds(5)));
+    std::promise<void> elapsed;
+    TimedEvent barrier(*env->service_, [&]()
+            {
+                elapsed.set_value();
+                return false;
+            }, 100.0);
+    barrier.restart_timer();
+    ASSERT_EQ(std::future_status::ready, elapsed.get_future().wait_for(std::chrono::seconds(5)));
+    EXPECT_EQ(1u, calls.load());
+}
+
+/**
+ * @test Check that recreating an event doesn't wait for the callback of another one.
+ * The callback of the other event waits for a mutex taken by the thread that recreates the event, so waiting for it
+ * would be a deadlock.
+ */
+TEST(TimedEvent, Event_RecreateDoesNotWaitForOtherEvents)
+{
+    std::mutex mutex;
+    std::promise<void> callback_called;
+
+    MockEvent blocked_event(*env->service_, 1, false, [&]()
+            {
+                callback_called.set_value();
+                std::lock_guard<std::mutex> guard(mutex);
+            });
+    MockEvent event(*env->service_, 100000, false);
+
+    std::unique_lock<std::mutex> lock(mutex);
+    event.event().restart_timer();
+    blocked_event.event().restart_timer();
+    callback_called.get_future().wait();
+
+    // On another thread, so the test fails instead of blocking.
+    std::promise<void> recreated;
+    std::thread recreator([&]()
+            {
+                event.event().recreate_timer();
+                recreated.set_value();
+            });
+    std::future_status status = recreated.get_future().wait_for(std::chrono::seconds(5));
+    lock.unlock();
+    recreator.join();
+    blocked_event.wait();
+
+    ASSERT_EQ(std::future_status::ready, status);
+    ASSERT_EQ(0, event.successed_.load());
 }
 
 /*!

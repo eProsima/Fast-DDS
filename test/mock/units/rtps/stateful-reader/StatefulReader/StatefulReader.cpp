@@ -215,6 +215,7 @@ void StatefulReader::send_acknack(
         RTPSMessageSenderInterface*,
         bool)
 {
+    Companion::get(this).send_heartbeat_response();
 }
 
 bool StatefulReader::send_sync_nts(
