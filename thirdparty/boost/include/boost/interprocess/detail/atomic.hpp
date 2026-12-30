@@ -62,9 +62,17 @@ inline boost::uint32_t atomic_cas32
 #include <boost/interprocess/detail/win32_api.hpp>
 
 #if defined( _MSC_VER )
-   extern "C" void _ReadWriteBarrier(void);
-   #pragma intrinsic(_ReadWriteBarrier)
-   #define BOOST_INTERPROCESS_READ_WRITE_BARRIER _ReadWriteBarrier()
+   #if defined(_M_ARM64) || defined(_M_ARM64EC)
+      #include <intrin.h>
+      #define BOOST_INTERPROCESS_READ_WRITE_BARRIER __dmb(_ARM64_BARRIER_ISHLD)
+   #elif defined(_M_ARM)
+      #include <intrin.h>
+      #define BOOST_INTERPROCESS_READ_WRITE_BARRIER __dmb(_ARM_BARRIER_ISH)
+   #else
+      extern "C" void _ReadWriteBarrier(void);
+      #pragma intrinsic(_ReadWriteBarrier)
+      #define BOOST_INTERPROCESS_READ_WRITE_BARRIER _ReadWriteBarrier()
+   #endif
 #elif defined(__GNUC__)
    #if (__GNUC__ * 10000 + __GNUC_MINOR__ * 100 + __GNUC_PATCHLEVEL__) > 40100
       #define BOOST_INTERPROCESS_READ_WRITE_BARRIER __sync_synchronize()
@@ -218,11 +226,13 @@ inline boost::uint32_t atomic_add32(volatile boost::uint32_t *mem, boost::uint32
 {
    boost::uint32_t prev, temp;
 
-   asm volatile ("1:\n\t"
+   asm volatile ("sync\n\t"
+                 "1:\n\t"
                  "lwarx  %0,0,%2\n\t"
                  "add    %1,%0,%3\n\t"
                  "stwcx. %1,0,%2\n\t"
-                 "bne-   1b"
+                 "bne-   1b\n\t"
+                 "lwsync"
                  : "=&r" (prev), "=&r" (temp)
                  : "b" (mem), "r" (val)
                  : "cc", "memory");
@@ -240,13 +250,15 @@ inline boost::uint32_t atomic_cas32
 {
    boost::uint32_t prev;
 
-   asm volatile ("1:\n\t"
+   asm volatile ("sync\n\t"
+                 "1:\n\t"
                  "lwarx  %0,0,%1\n\t"
                  "cmpw   %0,%3\n\t"
                  "bne-   2f\n\t"
                  "stwcx. %2,0,%1\n\t"
                  "bne-   1b\n\t"
-                 "2:"
+                 "2:\n\t"
+                 "lwsync"
                  : "=&r"(prev)
                  : "b" (mem), "r" (with), "r" (cmp)
                  : "cc", "memory");
@@ -269,7 +281,7 @@ inline boost::uint32_t atomic_dec32(volatile boost::uint32_t *mem)
 inline boost::uint32_t atomic_read32(volatile boost::uint32_t *mem)
 {
    const boost::uint32_t val = *mem;
-   __asm__ __volatile__ ( "" ::: "memory" );
+   __asm__ __volatile__ ( "lwsync" ::: "memory" );
    return val;
 }
 
@@ -277,7 +289,10 @@ inline boost::uint32_t atomic_read32(volatile boost::uint32_t *mem)
 //! "mem": pointer to the object
 //! "param": val value that the object will assume
 inline void atomic_write32(volatile boost::uint32_t *mem, boost::uint32_t val)
-{  *mem = val; }
+{
+   __asm__ __volatile__ ( "sync" ::: "memory" );
+   *mem = val;
+}
 
 }  //namespace ipcdetail{
 }  //namespace interprocess{
