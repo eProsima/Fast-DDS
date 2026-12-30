@@ -41,6 +41,7 @@ public:
             const BasicPoolConfig& config)
         : topic_name_(topic_name)
         , policy_(config.memory_policy)
+        , payload_size_(config.payload_initial_size)
         , inner_pool_(TopicPayloadPool::get(config))
     {
     }
@@ -53,6 +54,14 @@ public:
     MemoryManagementPolicy_t memory_policy() const
     {
         return policy_;
+    }
+
+    /**
+     * @return payload size the inner pool was created with.
+     */
+    uint32_t payload_size() const
+    {
+        return payload_size_;
     }
 
     bool get_payload(
@@ -103,6 +112,7 @@ private:
 
     std::string topic_name_;
     MemoryManagementPolicy_t policy_;
+    uint32_t payload_size_;
     std::unique_ptr<ITopicPayloadPool> inner_pool_;
 
 };
