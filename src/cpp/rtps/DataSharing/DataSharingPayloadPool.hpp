@@ -26,6 +26,9 @@
 #include <utils/shared_memory/SharedDir.hpp>
 #include <utils/shared_memory/SharedMemSegment.hpp>
 
+#include <atomic>
+#include <cstddef>
+#include <cstdint>
 #include <memory>
 
 namespace eprosima {
@@ -340,12 +343,34 @@ protected:
 
     struct alignas (8) PoolDescriptor
     {
-        uint32_t history_size;          //< Number of payloads in the history
-        uint64_t notified_begin;        //< The index of the oldest history entry already notified (ready to read)
-        uint64_t notified_end;          //< The index of the history entry that will be notified next
-        uint32_t liveliness_sequence;   //< The ID of the last liveliness assertion sent by the writer
+        //! Number of payloads in the history
+        std::uint32_t history_size;
+        //! The index of the oldest history entry that has not been removed yet (ready to read).
+        //! Written by the writer with release semantics, read by the readers with acquire semantics.
+        std::atomic<std::uint64_t> notified_begin;
+        //! The index of the history entry that will be notified next.
+        //! Written by the writer with release semantics, read by the readers with acquire semantics.
+        std::atomic<std::uint64_t> notified_end;
+        //! The ID of the last liveliness assertion sent by the writer.
+        //! It carries no other data, so it is accessed relaxed.
+        std::atomic<std::uint32_t> liveliness_sequence;
     };
 #pragma warning(pop)
+
+    // PoolDescriptor lives in shared memory: its layout must not depend on the platform, and its atomics must work
+    // across processes, which only lock-free atomics do.
+    static_assert(ATOMIC_LLONG_LOCK_FREE == 2, "Data-sharing needs lock-free 64-bit atomics");
+    static_assert(ATOMIC_INT_LOCK_FREE == 2, "Data-sharing needs lock-free 32-bit atomics");
+    static_assert(sizeof(std::atomic<std::uint64_t>) == sizeof(std::uint64_t),
+            "Unexpected size of 64-bit atomics");
+    static_assert(sizeof(std::atomic<std::uint32_t>) == sizeof(std::uint32_t),
+            "Unexpected size of 32-bit atomics");
+    static_assert(offsetof(PoolDescriptor, notified_begin) == 8,
+            "Unexpected offset of PoolDescriptor::notified_begin");
+    static_assert(offsetof(PoolDescriptor, notified_end) == 16, "Unexpected offset of PoolDescriptor::notified_end");
+    static_assert(offsetof(PoolDescriptor, liveliness_sequence) == 24,
+            "Unexpected offset of PoolDescriptor::liveliness_sequence");
+    static_assert(sizeof(PoolDescriptor) == 32, "Unexpected size of PoolDescriptor");
 
     static std::string generate_segment_name(
             const std::string& shared_dir,

@@ -12,12 +12,18 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+#include <atomic>
 #include <chrono>
+#include <condition_variable>
 #include <cstdlib>
 #include <fstream>
 #include <future>
+#include <map>
+#include <memory>
+#include <mutex>
 #include <sstream>
 #include <thread>
+#include <vector>
 
 #include <gtest/gtest.h>
 
@@ -1200,6 +1206,505 @@ TEST(DDSDataSharing, SpoofedNetworkDataFragIsNotTreatedAsDataSharing)
                 eprosima::fastdds::dds::BEST_EFFORT_RELIABILITY_QOS));
     ASSERT_NO_FATAL_FAILURE(check_spoofed_network_data_is_not_treated_as_datasharing<SpoofedDataFragSubMsg>(
                 eprosima::fastdds::dds::RELIABLE_RELIABILITY_QOS));
+}
+
+namespace {
+
+/**
+ * Data-sharing participant for the regression tests of #25913.
+ *
+ * Built on the DDS API directly, so the reader can hold its data-sharing listener thread.
+ */
+class DataSharingParticipant
+{
+public:
+
+    explicit DataSharingParticipant(
+            const std::string& topic_name)
+    {
+        using namespace eprosima::fastdds::dds;
+
+        // Data only goes through data-sharing
+        auto transport = std::make_shared<test_UDPv4TransportDescriptor>();
+        transport->dropDataMessagesPercentage = 100;
+        transport->dropDataFragMessagesPercentage = 100;
+
+        DomainParticipantQos participant_qos;
+        participant_qos.transport().use_builtin_transports = false;
+        participant_qos.transport().user_transports.push_back(transport);
+
+        participant_ = DomainParticipantFactory::get_instance()->create_participant(
+            static_cast<DomainId_t>(GET_PID() % 230), participant_qos);
+        if (nullptr != participant_)
+        {
+            publisher_ = participant_->create_publisher(PUBLISHER_QOS_DEFAULT);
+            subscriber_ = participant_->create_subscriber(SUBSCRIBER_QOS_DEFAULT);
+        }
+        if (nullptr != participant_ && nullptr != publisher_ && nullptr != subscriber_)
+        {
+            TypeSupport type(new FixedSizedPubSubType());
+            if (RETCODE_OK == type.register_type(participant_))
+            {
+                topic_ = participant_->create_topic(topic_name, type.get_type_name(), TOPIC_QOS_DEFAULT);
+            }
+        }
+    }
+
+    ~DataSharingParticipant()
+    {
+        if (nullptr != participant_)
+        {
+            participant_->delete_contained_entities();
+            eprosima::fastdds::dds::DomainParticipantFactory::get_instance()->delete_participant(participant_);
+        }
+    }
+
+    bool is_valid() const
+    {
+        return nullptr != topic_;
+    }
+
+    eprosima::fastdds::dds::DataWriter* create_writer(
+            eprosima::fastdds::dds::ReliabilityQosPolicyKind reliability,
+            int32_t depth)
+    {
+        using namespace eprosima::fastdds::dds;
+
+        if (nullptr == publisher_)
+        {
+            return nullptr;
+        }
+
+        DataWriterQos qos;
+        publisher_->get_default_datawriter_qos(qos);
+        qos.reliability().kind = reliability;
+        qos.durability().kind = VOLATILE_DURABILITY_QOS;
+        qos.history().kind = KEEP_LAST_HISTORY_QOS;
+        qos.history().depth = depth;
+        qos.data_sharing().automatic();
+        return publisher_->create_datawriter(topic_, qos);
+    }
+
+    eprosima::fastdds::dds::DataReader* create_reader(
+            eprosima::fastdds::dds::ReliabilityQosPolicyKind reliability,
+            int32_t depth,
+            eprosima::fastdds::dds::DataReaderListener* listener)
+    {
+        using namespace eprosima::fastdds::dds;
+
+        if (nullptr == subscriber_)
+        {
+            return nullptr;
+        }
+
+        DataReaderQos qos;
+        subscriber_->get_default_datareader_qos(qos);
+        qos.reliability().kind = reliability;
+        qos.durability().kind = VOLATILE_DURABILITY_QOS;
+        qos.history().kind = KEEP_LAST_HISTORY_QOS;
+        qos.history().depth = depth;
+        qos.data_sharing().automatic();
+        return subscriber_->create_datareader(topic_, qos, listener);
+    }
+
+private:
+
+    eprosima::fastdds::dds::DomainParticipant* participant_ = nullptr;
+    eprosima::fastdds::dds::Publisher* publisher_ = nullptr;
+    eprosima::fastdds::dds::Subscriber* subscriber_ = nullptr;
+    eprosima::fastdds::dds::Topic* topic_ = nullptr;
+};
+
+/**
+ * Reader listener that records the last sequence number received from each writer.
+ *
+ * It can also hold the data-sharing listener thread (which calls on_data_available) on the next sample, to let the
+ * writers run ahead of the reader.
+ */
+class SampleTracker : public eprosima::fastdds::dds::DataReaderListener
+{
+public:
+
+    /**
+     * Takes all the samples available in @c reader, and records them.
+     *
+     * Called on the reader's data-sharing listener thread. If @ref hold_next was called, it first holds that thread
+     * until @ref release is called, or for 10 seconds at most.
+     *
+     * For each valid sample it updates the last sequence number received from its writer, and counts it as received,
+     * and as out of order if its sequence number is not greater than the last one received from that writer.
+     *
+     * @param reader The reader with new data.
+     */
+    void on_data_available(
+            eprosima::fastdds::dds::DataReader* reader) override
+    {
+        {
+            std::unique_lock<std::mutex> lock(mutex_);
+            if (hold_)
+            {
+                held_ = true;
+                cv_.notify_all();
+                // Bounded, so a failed test does not hang when deleting the reader
+                cv_.wait_for(lock, std::chrono::seconds(10), [this]()
+                        {
+                            return !hold_;
+                        });
+                hold_ = false;
+                held_ = false;
+            }
+        }
+
+        // Take loaned batches, so the reader keeps up with the writers as much as possible
+        eprosima::fastdds::dds::LoanableSequence<FixedSized> data;
+        eprosima::fastdds::dds::SampleInfoSeq infos;
+        while (eprosima::fastdds::dds::RETCODE_OK == reader->take(data, infos))
+        {
+            {
+                std::lock_guard<std::mutex> lock(mutex_);
+                for (eprosima::fastdds::dds::LoanableCollection::size_type i = 0; i < infos.length(); ++i)
+                {
+                    const eprosima::fastdds::dds::SampleInfo& info = infos[i];
+                    if (!info.valid_data)
+                    {
+                        continue;
+                    }
+
+                    const SequenceNumber_t sn = info.sample_identity.sequence_number();
+                    SequenceNumber_t& last = last_sn_[info.sample_identity.writer_guid()];
+                    if (sn <= last)
+                    {
+                        ++out_of_order_;
+                    }
+                    last = sn;
+                    ++received_;
+                }
+            }
+            cv_.notify_all();
+            reader->return_loan(data, infos);
+        }
+    }
+
+    /**
+     * Makes the next call to @ref on_data_available hold the listener thread, before taking any sample,
+     * until @ref release is called (10 seconds at most).
+     *
+     * While held, the reader does not read the writers' rings, so the writers can run ahead of it.
+     * Use @ref wait_held to know when the thread is held.
+     */
+    void hold_next()
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        hold_ = true;
+    }
+
+    /**
+     * Waits until the listener thread is held, after a call to @ref hold_next.
+     *
+     * @param timeout Maximum time to wait.
+     *
+     * @return true if the listener thread is held, false if @c timeout expired first.
+     */
+    bool wait_held(
+            std::chrono::milliseconds timeout)
+    {
+        std::unique_lock<std::mutex> lock(mutex_);
+        return cv_.wait_for(lock, timeout, [this]()
+                       {
+                           return held_;
+                       });
+    }
+
+    /**
+     * Lets the listener thread go on, if it is held, and cancels a pending @ref hold_next otherwise.
+     */
+    void release()
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        hold_ = false;
+        cv_.notify_all();
+    }
+
+    /**
+     * Waits until a sample with sequence number @c sn, or a later one, has been received from @c writer.
+     *
+     * @param writer GUID of the writer that sent the sample.
+     * @param sn     Sequence number of the sample.
+     * @param timeout Maximum time to wait.
+     *
+     * @return true if the sample, or a later one, was received, false if @c timeout expired first.
+     */
+    bool wait_for_sample(
+            const GUID_t& writer,
+            const SequenceNumber_t& sn,
+            std::chrono::milliseconds timeout)
+    {
+        std::unique_lock<std::mutex> lock(mutex_);
+        return cv_.wait_for(lock, timeout, [&]()
+                       {
+                           return last_sn_[writer] >= sn;
+                       });
+    }
+
+    /**
+     * Gets the sequence number of the last sample received from @c writer.
+     *
+     * @param writer GUID of the writer.
+     *
+     * @return The sequence number of the last sample received from @c writer,
+     *         or a zero sequence number if none was received.
+     */
+    SequenceNumber_t last_received(
+            const GUID_t& writer)
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        return last_sn_[writer];
+    }
+
+    /**
+     * Gets the number of valid samples received, from all writers.
+     *
+     * @return The number of valid samples received.
+     */
+    uint64_t received()
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        return received_;
+    }
+
+    /**
+     * Gets the number of samples received with a sequence number not greater than the last one received
+     * from the same writer.
+     *
+     * @return The number of samples received out of order. It should always be 0.
+     */
+    uint64_t out_of_order()
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        return out_of_order_;
+    }
+
+private:
+
+    std::mutex mutex_;
+    std::condition_variable cv_;
+    bool hold_ = false;
+    bool held_ = false;
+    std::map<GUID_t, SequenceNumber_t> last_sn_;
+    uint64_t received_ = 0;
+    uint64_t out_of_order_ = 0;
+};
+
+//! Writes @c count samples, updating @c last_written with the sequence number of the last one.
+void write_samples(
+        eprosima::fastdds::dds::DataWriter* writer,
+        uint32_t count,
+        SequenceNumber_t& last_written)
+{
+    FixedSized data;
+    for (uint32_t i = 0; i < count; ++i)
+    {
+        data.index(static_cast<uint16_t>(last_written.to64long() + 1));
+        if (eprosima::fastdds::dds::RETCODE_OK == writer->write(&data))
+        {
+            ++last_written;
+        }
+    }
+}
+
+//! Waits until @c reader matches @c writers writers, and each of them matches it.
+bool wait_matched(
+        eprosima::fastdds::dds::DataReader* reader,
+        const std::vector<eprosima::fastdds::dds::DataWriter*>& writers)
+{
+    using namespace eprosima::fastdds::dds;
+
+    for (int i = 0; i < 1000; ++i)
+    {
+        SubscriptionMatchedStatus reader_status;
+        bool matched = RETCODE_OK == reader->get_subscription_matched_status(reader_status) &&
+                reader_status.current_count == static_cast<int32_t>(writers.size());
+        for (DataWriter* writer : writers)
+        {
+            PublicationMatchedStatus writer_status;
+            matched = matched && RETCODE_OK == writer->get_publication_matched_status(writer_status) &&
+                    writer_status.current_count == 1;
+        }
+        if (matched)
+        {
+            return true;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
+    return false;
+}
+
+// Depth of the writers' history. The data-sharing ring holds a few more slots than this.
+constexpr int32_t ds_writer_depth = 10;
+// Samples a writer sends in one go. Several times the ring size, so it laps the reader.
+constexpr uint32_t ds_burst = 10 * ds_writer_depth;
+// Number of times each scenario is repeated, as the race it checks is not deterministic.
+constexpr int ds_rounds = 20;
+// How long the reader may take to receive the writer's last sample.
+// Much longer than the reader's 10 ms timeout on stale slots, so only a real stall fails the test.
+constexpr std::chrono::milliseconds ds_last_sample_timeout{5000};
+
+/**
+ * Sends bursts that lap the reader from @c writer, and checks that the last sample of each burst arrives.
+ *
+ * Even rounds hold the reader in the middle of the burst, so the writer laps it for sure.
+ * Odd rounds let the reader run free, so the writer laps it while it is reading.
+ */
+void check_last_sample_of_each_burst_arrives(
+        eprosima::fastdds::dds::DataWriter* writer,
+        SampleTracker& tracker)
+{
+    SequenceNumber_t last_written;
+    for (int round = 0; round < ds_rounds; ++round)
+    {
+        if (0 == round % 2)
+        {
+            tracker.hold_next();
+            write_samples(writer, 1, last_written);
+            ASSERT_TRUE(tracker.wait_held(std::chrono::seconds(5))) << "round " << round;
+            write_samples(writer, ds_burst / 2, last_written);
+            tracker.release();
+            write_samples(writer, ds_burst / 2, last_written);
+        }
+        else
+        {
+            write_samples(writer, ds_burst, last_written);
+        }
+
+        // The writer stopped right after lapping the reader. Its last sample must arrive anyway.
+        ASSERT_TRUE(tracker.wait_for_sample(writer->guid(), last_written, ds_last_sample_timeout))
+            << "round " << round << ": last sample written " << last_written
+            << ", last sample received " << tracker.last_received(writer->guid());
+    }
+}
+
+} // namespace
+
+/*!
+ * Regression test for #25913.
+ *
+ * A writer stops right after lapping a reliable reader. The reader may have stopped on a stale slot of the writer's
+ * ring (one holding a sample older than the last it read), waiting for the writer to refill it. As the writer
+ * stops, that never happens, and the reader must skip the slot by itself to receive the last sample.
+ */
+TEST(DDSDataSharing, ReliableReaderLappedByWriterThatStops)
+{
+    using namespace eprosima::fastdds::dds;
+
+    // Declared first, so it outlives the reader using it as listener
+    SampleTracker tracker;
+    DataSharingParticipant reader_participant(TEST_TOPIC_NAME);
+    DataSharingParticipant writer_participant(TEST_TOPIC_NAME);
+    ASSERT_TRUE(reader_participant.is_valid());
+    ASSERT_TRUE(writer_participant.is_valid());
+
+    DataReader* reader = reader_participant.create_reader(RELIABLE_RELIABILITY_QOS, 1000, &tracker);
+    DataWriter* writer = writer_participant.create_writer(RELIABLE_RELIABILITY_QOS, ds_writer_depth);
+    ASSERT_NE(nullptr, reader);
+    ASSERT_NE(nullptr, writer);
+
+    ASSERT_TRUE(wait_matched(reader, {writer}));
+
+    check_last_sample_of_each_burst_arrives(writer, tracker);
+    EXPECT_EQ(0u, tracker.out_of_order());
+}
+
+/*!
+ * Regression test for #25913.
+ *
+ * Same as ReliableReaderLappedByWriterThatStops, while a second writer keeps publishing to the same reader.
+ * The second writer's samples keep waking up the reader, and must not prevent it from skipping the stale slot of
+ * the writer that stopped.
+ */
+TEST(DDSDataSharing, ReliableReaderLappedByWriterThatStopsWithAnotherWriterPublishing)
+{
+    using namespace eprosima::fastdds::dds;
+
+    // Declared first, so it outlives the reader using it as listener
+    SampleTracker tracker;
+    DataSharingParticipant reader_participant(TEST_TOPIC_NAME);
+    DataSharingParticipant writer_participant(TEST_TOPIC_NAME);
+    ASSERT_TRUE(reader_participant.is_valid());
+    ASSERT_TRUE(writer_participant.is_valid());
+
+    DataReader* reader = reader_participant.create_reader(RELIABLE_RELIABILITY_QOS, 1000, &tracker);
+    DataWriter* writer = writer_participant.create_writer(RELIABLE_RELIABILITY_QOS, ds_writer_depth);
+    DataWriter* other_writer = writer_participant.create_writer(RELIABLE_RELIABILITY_QOS, ds_writer_depth);
+    ASSERT_NE(nullptr, reader);
+    ASSERT_NE(nullptr, writer);
+    ASSERT_NE(nullptr, other_writer);
+
+    ASSERT_TRUE(wait_matched(reader, {writer, other_writer}));
+
+    // The other writer publishes all along, as fast as it can
+    std::atomic<bool> stop_other_writer{false};
+    SequenceNumber_t other_last_written;
+    std::thread other_writer_thread([&]()
+            {
+                while (!stop_other_writer.load())
+                {
+                    write_samples(other_writer, 1, other_last_written);
+                    std::this_thread::yield();
+                }
+            });
+
+    check_last_sample_of_each_burst_arrives(writer, tracker);
+
+    stop_other_writer.store(true);
+    other_writer_thread.join();
+
+    EXPECT_TRUE(tracker.wait_for_sample(other_writer->guid(), other_last_written, ds_last_sample_timeout))
+        << "other writer: last sample written " << other_last_written
+        << ", last sample received " << tracker.last_received(other_writer->guid());
+    EXPECT_EQ(0u, tracker.out_of_order());
+}
+
+/*!
+ * Regression test for #25913.
+ *
+ * A best-effort reader is held while the writer fills its ring several times, and then stops. When the reader
+ * wakes up, it is far behind the writer: it must catch up, and receive the writer's last sample, in order.
+ */
+TEST(DDSDataSharing, BestEffortReaderWakesUpAfterWriterFilledTheRing)
+{
+    using namespace eprosima::fastdds::dds;
+
+    // Declared first, so it outlives the reader using it as listener
+    SampleTracker tracker;
+    DataSharingParticipant reader_participant(TEST_TOPIC_NAME);
+    DataSharingParticipant writer_participant(TEST_TOPIC_NAME);
+    ASSERT_TRUE(reader_participant.is_valid());
+    ASSERT_TRUE(writer_participant.is_valid());
+
+    DataReader* reader = reader_participant.create_reader(BEST_EFFORT_RELIABILITY_QOS, 1000, &tracker);
+    DataWriter* writer = writer_participant.create_writer(BEST_EFFORT_RELIABILITY_QOS, ds_writer_depth);
+    ASSERT_NE(nullptr, reader);
+    ASSERT_NE(nullptr, writer);
+
+    ASSERT_TRUE(wait_matched(reader, {writer}));
+
+    SequenceNumber_t last_written;
+    for (int round = 0; round < ds_rounds; ++round)
+    {
+        tracker.hold_next();
+        write_samples(writer, 1, last_written);
+        ASSERT_TRUE(tracker.wait_held(std::chrono::seconds(5))) << "round " << round;
+
+        // Fill the ring several times while the reader is held, then stop
+        write_samples(writer, ds_burst, last_written);
+        tracker.release();
+
+        ASSERT_TRUE(tracker.wait_for_sample(writer->guid(), last_written, ds_last_sample_timeout))
+            << "round " << round << ": last sample written " << last_written
+            << ", last sample received " << tracker.last_received(writer->guid());
+    }
+
+    EXPECT_EQ(0u, tracker.out_of_order());
 }
 
 #ifdef INSTANTIATE_TEST_SUITE_P
