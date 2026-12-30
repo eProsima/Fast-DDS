@@ -15,10 +15,12 @@
 #include <array>
 #include <cassert>
 #include <chrono>
+#include <condition_variable>
 #include <cstdint>
 #include <forward_list>
 #include <iostream>
 #include <memory>
+#include <mutex>
 #include <sstream>
 #include <thread>
 #include <type_traits>
@@ -2424,6 +2426,97 @@ class CustomListener : public DataReaderListener
 
 };
 
+/**
+ * Listener that takes every available sample from inside on_data_available.
+ */
+class TakingDataReaderListener : public DataReaderListener
+{
+public:
+
+    void on_data_available(
+            DataReader* reader) override
+    {
+        FooSeq data;
+        SampleInfoSeq infos;
+        bool saw_valid_data = false;
+        bool saw_no_writers = false;
+
+        while (RETCODE_OK == reader->take(data, infos, LENGTH_UNLIMITED, ANY_SAMPLE_STATE,
+                ANY_VIEW_STATE, ANY_INSTANCE_STATE))
+        {
+            for (LoanableCollection::size_type i = 0; i < infos.length(); ++i)
+            {
+                if (infos[i].valid_data)
+                {
+                    saw_valid_data = true;
+                }
+                else if (NOT_ALIVE_NO_WRITERS_INSTANCE_STATE == infos[i].instance_state)
+                {
+                    saw_no_writers = true;
+                }
+            }
+            reader->return_loan(data, infos);
+            data.length(0);
+            infos.length(0);
+        }
+
+        std::lock_guard<std::mutex> lock(mutex_);
+        saw_valid_data_ = saw_valid_data_ || saw_valid_data;
+        saw_no_writers_ = saw_no_writers_ || saw_no_writers;
+        cv_.notify_all();
+    }
+
+    void on_subscription_matched(
+            DataReader*,
+            const SubscriptionMatchedStatus& info) override
+    {
+        if (info.current_count_change > 0)
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            matched_ = true;
+            cv_.notify_all();
+        }
+    }
+
+    bool wait_matched(
+            std::chrono::milliseconds timeout)
+    {
+        std::unique_lock<std::mutex> lock(mutex_);
+        return cv_.wait_for(lock, timeout, [this]()
+                       {
+                           return matched_;
+                       });
+    }
+
+    bool wait_valid_data(
+            std::chrono::milliseconds timeout)
+    {
+        std::unique_lock<std::mutex> lock(mutex_);
+        return cv_.wait_for(lock, timeout, [this]()
+                       {
+                           return saw_valid_data_;
+                       });
+    }
+
+    bool wait_no_writers(
+            std::chrono::milliseconds timeout)
+    {
+        std::unique_lock<std::mutex> lock(mutex_);
+        return cv_.wait_for(lock, timeout, [this]()
+                       {
+                           return saw_no_writers_;
+                       });
+    }
+
+private:
+
+    std::mutex mutex_;
+    std::condition_variable cv_;
+    bool matched_ = false;
+    bool saw_valid_data_ = false;
+    bool saw_no_writers_ = false;
+};
+
 /*
  * This test checks the calls to set_listener and get_status_mask
  */
@@ -3929,6 +4022,33 @@ TEST_F(DataReaderTests, set_type_support_context)
     // Reader is enabled: must return RETCODE_ILLEGAL_OPERATION
     EXPECT_EQ(RETCODE_ILLEGAL_OPERATION, data_reader_->set_type_support_context(ctx));
     EXPECT_EQ(RETCODE_ILLEGAL_OPERATION, data_reader_->set_type_support_context(nullptr));
+}
+
+/**
+ * @test Regression for https://github.com/eProsima/Fast-DDS/issues/6685
+ *       When the listener consumes the NOT_ALIVE_NO_WRITERS notification sample, the
+ *       DATA_AVAILABLE status must not be left set on an empty reader.
+ */
+TEST_F(DataReaderTests, data_available_status_cleared_after_notification_taken_by_listener)
+{
+    TakingDataReaderListener listener;
+    create_entities(&listener);
+
+    ASSERT_TRUE(listener.wait_matched(std::chrono::seconds(5)));
+
+    FooType sample;
+    sample.index(1);
+    ASSERT_EQ(RETCODE_OK, data_writer_->write(&sample));
+    ASSERT_TRUE(listener.wait_valid_data(std::chrono::seconds(5)));
+
+    // Removing the only writer makes the reader add a NOT_ALIVE_NO_WRITERS state
+    // notification sample, which the listener takes inside on_data_available.
+    ASSERT_EQ(RETCODE_OK, publisher_->delete_datawriter(data_writer_));
+    data_writer_ = nullptr;
+    ASSERT_TRUE(listener.wait_no_writers(std::chrono::seconds(5)));
+
+    EXPECT_EQ(0u, data_reader_->get_unread_count());
+    EXPECT_FALSE((data_reader_->get_status_changes() & StatusMask::data_available()).any());
 }
 
 int main(
