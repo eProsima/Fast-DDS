@@ -44,11 +44,11 @@ DDSFilterPredicate::DDSFilterPredicate(
 
     if (OperationKind::LIKE == op_)
     {
-        right_->as_regular_expression(true);
+        valid_ = right_->as_regular_expression(true);
     }
     else if (OperationKind::MATCH == op_)
     {
-        right_->as_regular_expression(false);
+        valid_ = right_->as_regular_expression(false);
     }
 }
 
