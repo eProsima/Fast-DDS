@@ -12,7 +12,9 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+#include <chrono>
 #include <future>
+#include <thread>
 
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
@@ -28,99 +30,98 @@
 #include <rtps/resources/ResourceEvent.h>
 #include <rtps/resources/TimedEvent.h>
 
-namespace testing {
-namespace internal {
-using namespace eprosima::fastdds::rtps;
-using namespace eprosima::fastdds;
-
-class WriterProxyTest : public WriterProxy
-{
-public:
-
-    WriterProxyTest(
-            StatefulReader* reader,
-            const RemoteLocatorsAllocationAttributes& loc_alloc,
-            const ResourceLimitedContainerConfig& changes_allocation,
-            eprosima::fastdds::rtps::ResourceEvent& service,
-            std::promise<void>& promise)
-        : WriterProxy(reader, loc_alloc, changes_allocation)
-        , reader_(reader)
-    {
-        auto acknack_lambda_test = [this, &promise]() -> bool
-                {
-                    promise.set_value();
-                    perform_initial_ack_nack();
-                    return false;
-                };
-
-        initial_acknack_test_ = new TimedEvent(service, acknack_lambda_test, 0);
-    }
-
-    ~WriterProxyTest()
-    {
-        delete(initial_acknack_test_);
-    }
-
-    void start(
-            const WriterProxyData& attributes,
-            const SequenceNumber_t& initial_sequence)
-    {
-        WriterProxy::start(attributes, initial_sequence);
-        initial_acknack_test_->update_interval(reader_->getTimes().initial_acknack_delay);
-        initial_acknack_test_->restart_timer();
-    }
-
-    void stop()
-    {
-        initial_acknack_test_->cancel_timer();
-        WriterProxy::stop();
-    }
-
-private:
-
-    StatefulReader* reader_;
-    TimedEvent* initial_acknack_test_;
-};
-
-} // namespace internal
-} // namespace testing
-
 namespace eprosima {
 namespace fastdds {
 namespace rtps {
 
+// Hold the selected callback inside send_acknack until the test releases it.
+static void check_writer_proxy_stop(
+        bool heartbeat)
+{
+    using namespace std::chrono;
+    const auto timeout = seconds(5);
+    ResourceEvent service;
+    service.init_thread();
+    WriterProxyData attributes(4u, 1u);
+    TestStatefulReader reader;
+    auto& reader_mock = mock::mock_of(&reader);
+    ON_CALL(reader_mock, getEventResource()).WillByDefault(::testing::ReturnRef(service));
+
+    std::promise<void> entered;
+    std::promise<void> release;
+    std::promise<void> reused;
+    auto gate = release.get_future();
+    auto block_callback = [&]()
+            {
+                entered.set_value();
+                EXPECT_EQ(std::future_status::ready, gate.wait_for(timeout));
+            };
+
+    ::testing::InSequence sequence;
+    if (heartbeat)
+    {
+        reader.getTimes().initial_acknack_delay = dds::Duration_t(30, 0);
+        EXPECT_CALL(reader_mock, send_heartbeat_response()).WillOnce(::testing::InvokeWithoutArgs(block_callback));
+    }
+    else
+    {
+        EXPECT_CALL(reader_mock, simp_send_acknack(::testing::_))
+                .WillOnce(::testing::InvokeWithoutArgs(block_callback));
+    }
+    EXPECT_CALL(reader_mock, simp_send_acknack(::testing::_)).WillOnce(::testing::InvokeWithoutArgs([&]()
+            {
+                reused.set_value();
+            }));
+
+    WriterProxy proxy(&reader, RemoteLocatorsAllocationAttributes(), ResourceLimitedContainerConfig());
+    proxy.start(attributes, SequenceNumber_t());
+    if (heartbeat)
+    {
+        bool liveliness = false;
+        int32_t lost = 0;
+        ASSERT_TRUE(proxy.process_heartbeat(1, SequenceNumber_t(1), SequenceNumber_t(1),
+                false, false, false, liveliness, lost));
+    }
+
+    ASSERT_EQ(std::future_status::ready, entered.get_future().wait_for(timeout));
+    std::promise<void> stopping;
+    std::promise<void> stopped;
+    auto stopped_future = stopped.get_future();
+    std::thread stopper([&]()
+            {
+                stopping.set_value();
+                proxy.stop();
+                stopped.set_value();
+            });
+    EXPECT_EQ(std::future_status::ready, stopping.get_future().wait_for(timeout));
+    EXPECT_EQ(std::future_status::timeout, stopped_future.wait_for(milliseconds(50)));
+    release.set_value();
+    stopper.join();
+
+    // Reuse the same proxy immediately. The old ACKNACK callback requested an automatic restart.
+    reader.getTimes().initial_acknack_delay = dds::Duration_t(0, 100000000);
+    attributes.guid.entityId.value[0] = 1;
+    proxy.start(attributes, SequenceNumber_t());
+    EXPECT_EQ(std::future_status::ready, reused.get_future().wait_for(timeout));
+    proxy.stop();
+}
+
 /**
- * This test checks that stopping a WriterProxy while one of its TimedEvents is being executed is thread safe.
- * In other words, no data races should be reported when running this test with a thread sanitizer.
+ * @test Stopping a WriterProxy while its initial acknack callback is running waits for the callback to finish.
+ * The proxy can then be started again and sends its initial acknack.
  */
 TEST(WriterProxyTests, WriterProxyStop)
 {
-    // Create actual events service
-    eprosima::fastdds::rtps::ResourceEvent* service;
-    service = new eprosima::fastdds::rtps::ResourceEvent();
-    service->init_thread();
+    check_writer_proxy_stop(false);
+}
 
-    // Synchronization primitives
-    std::promise<void> promise;
-    std::future<void> future = promise.get_future();
-
-    // Create and initialize WriterProxyTest
-    WriterProxyData wattr(4u, 1u);
-    TestStatefulReader readerMock;
-
-    ON_CALL(mock::mock_of(&readerMock), getEventResource())
-            .WillByDefault(::testing::ReturnRef(*service));
-    EXPECT_CALL(mock::mock_of(&readerMock), getEventResource()).Times(1u);
-    testing::internal::WriterProxyTest* wproxy = new testing::internal::WriterProxyTest(&readerMock,
-                    RemoteLocatorsAllocationAttributes(), ResourceLimitedContainerConfig(), *service, promise);
-    wproxy->start(wattr, SequenceNumber_t());
-
-    // Stopping a proxy in the middle of a TimedEvent execution is thread safe
-    future.wait();
-    wproxy->stop();
-
-    delete wproxy;
-    delete service;
+/**
+ * @test Stopping a WriterProxy while its heartbeat response callback is running waits for the callback to finish.
+ * The proxy can then be started again and sends its initial acknack.
+ */
+TEST(WriterProxyTests, WriterProxyStopDuringHeartbeatResponse)
+{
+    check_writer_proxy_stop(true);
 }
 
 } // namespace rtps

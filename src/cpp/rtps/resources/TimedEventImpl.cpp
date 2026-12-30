@@ -63,6 +63,13 @@ bool TimedEventImpl::go_cancel()
     return returned_value;
 }
 
+bool TimedEventImpl::wait_and_cancel()
+{
+    // Cancelled once the callback has finished, because an event is scheduled again when its callback returns true.
+    std::lock_guard<std::recursive_mutex> guard(trigger_mutex_);
+    return go_cancel();
+}
+
 bool TimedEventImpl::update(
         std::chrono::steady_clock::time_point current_time,
         std::chrono::steady_clock::time_point cancel_time)
@@ -88,6 +95,8 @@ void TimedEventImpl::trigger(
 {
     if (callback_)
     {
+        std::lock_guard<std::recursive_mutex> guard(trigger_mutex_);
+
         StateCode expected = StateCode::WAITING;
         if (state_.compare_exchange_strong(expected, StateCode::INACTIVE))
         {

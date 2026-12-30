@@ -27,7 +27,8 @@
     FRIEND_TEST(WriterProxyTests, IrrelevantChangeSet); \
     FRIEND_TEST(WriterProxyTests, GapIgnoredUntilHeartbeat); \
     FRIEND_TEST(WriterProxyTests, MaliciousHeartbeatHighSN); \
-    FRIEND_TEST(WriterProxyTests, HugeNumberOfMissingChanges);
+    FRIEND_TEST(WriterProxyTests, HugeNumberOfMissingChanges); \
+    FRIEND_TEST(WriterProxyTests, StopWaitsForEventsWhenIdle);
 
 #include <fastdds/rtps/reader/RTPSReader.hpp>
 
@@ -923,6 +924,22 @@ TEST(WriterProxyTests, HugeNumberOfMissingChanges)
     // 3. The number of changes from the writer is a multiple of 2^32
     ASSERT_TRUE(wproxy.received_change_set(SequenceNumber_t(1, 1)));
     EXPECT_EQ(expected(0x100000000ull), wproxy.number_of_changes_from_writer());
+}
+
+/**
+ * @test Stopping a WriterProxy waits for its events even when no callback is marked as running. The initial acknack
+ * event is scheduled again after its callback has set the proxy as idle, and just cancelling it could be too early.
+ */
+TEST(WriterProxyTests, StopWaitsForEventsWhenIdle)
+{
+    WriterProxyData wattr(4u, 1u);
+    TestStatefulReader readerMock;
+    WriterProxy wproxy(&readerMock, RemoteLocatorsAllocationAttributes(), ResourceLimitedContainerConfig());
+    wproxy.start(wattr, SequenceNumber_t());
+
+    EXPECT_CALL(mock_of(wproxy.initial_acknack_), recreate_timer()).Times(1u);
+    EXPECT_CALL(mock_of(wproxy.heartbeat_response_), recreate_timer()).Times(1u);
+    wproxy.stop();
 }
 
 } // namespace rtps
