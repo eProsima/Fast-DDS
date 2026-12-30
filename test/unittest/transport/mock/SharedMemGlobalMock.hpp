@@ -61,6 +61,12 @@ public:
         return port.node_->empty_cv_mutex.try_lock();
     }
 
+    static void unlock_empty_cv_mutex(
+            SharedMemGlobal::Port& port)
+    {
+        port.node_->empty_cv_mutex.unlock();
+    }
+
     /**
      * Simulates a deadlocked wait_pop.
      * Deadlock until is_listener_closed is true
