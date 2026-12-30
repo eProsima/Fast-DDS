@@ -1347,6 +1347,81 @@ TEST_F(DDSSQLFilterValueTests, key_only_payload)
     EXPECT_EQ(RETCODE_OK, ret);
 }
 
+// Regression test for #6677.
+// Check that the whole value of a string field is evaluated, even when it is longer than 255 characters
+TEST_F(DDSSQLFilterValueTests, long_string_field)
+{
+    // Both values share their first 255 characters
+    const std::string common_prefix = std::string(253, 'B') + "AA";
+    // First 255 characters end with 'AA', but the whole value does not
+    const std::string value_a = common_prefix + std::string(47, 'C');
+    // Differs from value_a only after the first 255 characters
+    const std::string value_a_alt = common_prefix + std::string(47, 'D');
+    // Whole value ends with 'AA', but the first 255 characters do not
+    const std::string value_b = std::string(300, 'B') + "AA";
+
+    ASSERT_EQ(255u, common_prefix.size());
+
+    std::array<ContentFilterTestType, 2> data;
+    data[0].string_field(value_a);
+    data[0].struct_field().string_field(value_a_alt);
+    data[1].string_field(value_b);
+    data[1].struct_field().string_field(value_b);
+
+    std::vector<std::unique_ptr<IContentFilter::SerializedPayload>> values;
+    for (ContentFilterTestType& d : data)
+    {
+        auto data_size = type_support.calculate_serialized_size(&d, fastdds::dds::DEFAULT_DATA_REPRESENTATION);
+        auto payload = new IContentFilter::SerializedPayload(data_size);
+        values.emplace_back(payload);
+        ASSERT_TRUE(type_support.serialize(&d, *payload, fastdds::dds::DEFAULT_DATA_REPRESENTATION));
+    }
+
+    struct LongStringTestCase
+    {
+        std::string expression;
+        std::vector<std::string> params;
+        std::array<bool, 2> results;
+    };
+
+    const std::vector<LongStringTestCase> test_cases
+    {
+        // Regular expressions should be matched against the whole value
+        {"string_field LIKE %0", {"'%AA'"}, {false, true}},
+        {"string_field LIKE %0", {"'%CC'"}, {true, false}},
+        {"string_field MATCH %0", {"'.*AA'"}, {false, true}},
+        {"string_field MATCH %0", {"'B{253}AAC{47}'"}, {true, false}},
+        // Comparisons against a parameter should use the whole value
+        {"string_field = %0", {"'" + common_prefix + "'"}, {false, false}},
+        {"string_field <> %0", {"'" + common_prefix + "'"}, {true, true}},
+        {"string_field > %0", {"'" + common_prefix + "'"}, {true, true}},
+        // Comparisons against another field should use the whole value
+        {"string_field = struct_field.string_field", {}, {false, true}},
+        {"string_field <> struct_field.string_field", {}, {true, false}},
+        {"string_field < struct_field.string_field", {}, {true, false}},
+        {"string_field >= struct_field.string_field", {}, {false, true}}
+    };
+
+    for (const LongStringTestCase& test_case : test_cases)
+    {
+        IContentFilter* filter = nullptr;
+        auto ret = create_content_filter(uut, test_case.expression, test_case.params, &type_support, filter);
+        EXPECT_EQ(RETCODE_OK, ret) << "with expression \"" << test_case.expression << "\"";
+        ASSERT_NE(nullptr, filter);
+
+        for (size_t i = 0; i < values.size(); ++i)
+        {
+            IContentFilter::FilterSampleInfo info;
+            IContentFilter::GUID_t guid;
+            EXPECT_EQ(test_case.results[i], filter->evaluate(*values[i], info, guid))
+                << "with expression \"" << test_case.expression << "\" and i = " << i;
+        }
+
+        ret = uut.delete_content_filter("DDSSQL", filter);
+        EXPECT_EQ(RETCODE_OK, ret);
+    }
+}
+
 static void add_test_filtered_value_inputs(
         const std::string& test_prefix,
         const std::string& field_name,

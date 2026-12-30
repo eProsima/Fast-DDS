@@ -19,11 +19,11 @@
 #ifndef _FASTDDS_TOPIC_DDSSQLFILTER_DDSFILTERVALUE_HPP_
 #define _FASTDDS_TOPIC_DDSSQLFILTER_DDSFILTERVALUE_HPP_
 
-#include <fastcdr/cdr/fixed_size_string.hpp>
-
+#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <regex>
+#include <string>
 
 namespace eprosima {
 namespace fastdds {
@@ -61,6 +61,9 @@ public:
         STRING              ///< Value is a string
     };
 
+    /// Maximum number of characters allowed on the string constants and parameters of a filter expression
+    static constexpr size_t max_string_literal_size = 255;
+
     /// The kind of value held by this DDSFilterValue
     ValueKind kind;
 
@@ -71,8 +74,13 @@ public:
         int64_t signed_integer_value;                  ///< Value when kind == SIGNED_INTEGER / ENUM
         uint64_t unsigned_integer_value;               ///< Value when kind == UNSIGNED_INTEGER
         long double float_value;                       ///< Value when kind == FLOAT
-        eprosima::fastcdr::string_255 string_value;   ///< Value when kind == STRING
     };
+
+    /**
+     * Value when kind == STRING.
+     * It is not limited in size, as it should be able to hold the whole value of a string field.
+     */
+    std::string string_value;
 
     /**
      * Default constructor.
@@ -80,6 +88,7 @@ public:
      */
     DDSFilterValue() noexcept
         : kind(ValueKind::STRING)
+        , float_value(0.0L) // Largest member of the union, so all of them are zero-valued
         , string_value()
     {
     }
@@ -93,6 +102,7 @@ public:
     explicit DDSFilterValue(
             ValueKind data_kind) noexcept
         : kind(data_kind)
+        , float_value(0.0L) // Largest member of the union, so all of them are zero-valued
         , string_value()
     {
     }
