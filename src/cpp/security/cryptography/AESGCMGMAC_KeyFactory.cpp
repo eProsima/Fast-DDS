@@ -27,10 +27,11 @@
 #include <openssl/conf.h>
 #include <openssl/evp.h>
 #include <openssl/err.h>
-#include <openssl/rand.h>
 #include <fastdds/dds/log/Log.hpp>
 
+#include <algorithm>
 #include <cassert>
+#include <deque>
 #include <string.h>
 
 #include <security/cryptography/AESGCMGMAC_KeyFactory.h>
@@ -145,7 +146,7 @@ std::shared_ptr<ParticipantCryptoHandle> AESGCMGMAC_KeyFactory::register_local_p
         const PermissionsHandle& /*participant_permissions*/,
         const PropertySeq& participant_properties,
         const ParticipantSecurityAttributes& participant_security_attributes,
-        SecurityException& /*exception*/)
+        SecurityException& exception)
 {
     // Create ParticipantCryptoHandle, fill deleter and Participant KeyMaterial and return it
     std::shared_ptr<AESGCMGMAC_ParticipantCryptoHandle> PCrypto;
@@ -194,13 +195,16 @@ std::shared_ptr<ParticipantCryptoHandle> AESGCMGMAC_KeyFactory::register_local_p
         }//endfor
     }//endif
 
-    create_key((*PCrypto)->ParticipantKeyMaterial, is_rtps_encrypted, use_256_bits);
+    if (!generate_random_bytes(reinterpret_cast<uint8_t*>(&(*PCrypto)->Session.session_id), sizeof(uint32_t),
+            exception) ||
+            !create_key((*PCrypto)->ParticipantKeyMaterial, is_rtps_encrypted, use_256_bits, exception))
+    {
+        return nullptr;
+    }
 
     //Set values related to key update policy
     (*PCrypto)->max_blocks_per_session = maxblockspersession;
     (*PCrypto)->Session.session_block_counter = maxblockspersession + 1; //Set to update upon first usage
-
-    RAND_bytes((unsigned char*)( &((*PCrypto)->Session.session_id )), sizeof(uint32_t));
 
     // Fill data to use with ourselves.
     KeyMaterial_AES_GCM_GMAC buffer;  //Buffer = Participant2ParticipantKeyMaterial
@@ -290,10 +294,9 @@ std::shared_ptr<ParticipantCryptoHandle> AESGCMGMAC_KeyFactory::register_matched
         //Generation of remainder values (Remote specific key)
         buffer.master_receiver_specific_key.fill(0);
         buffer.receiver_specific_key_id = c_transformKeyIdZero;
-        if (is_origin_auth)
+        if (is_origin_auth && !create_receiver_specific_key(buffer, 32, exception))
         {
-            buffer.receiver_specific_key_id = make_unique_KeyId();
-            RAND_bytes(buffer.master_receiver_specific_key.data(), 32);
+            return nullptr;
         }
         //Attach to both local and remote CryptoHandles
         (*RPCrypto)->Participant2ParticipantKeyMaterial.push_back(buffer);
@@ -369,7 +372,7 @@ DatawriterCryptoHandle* AESGCMGMAC_KeyFactory::register_local_datawriter(
         ParticipantCryptoHandle& participant_crypto,
         const PropertySeq& datawriter_prop,
         const EndpointSecurityAttributes& datawriter_security_properties,
-        SecurityException& /*exception*/)
+        SecurityException& exception)
 {
     AESGCMGMAC_ParticipantCryptoHandle& participant_handle =
             AESGCMGMAC_ParticipantCryptoHandle::narrow(participant_crypto);
@@ -435,10 +438,13 @@ DatawriterCryptoHandle* AESGCMGMAC_KeyFactory::register_local_datawriter(
     if (datawriter_security_properties.is_submessage_protected)
     {
         KeyMaterial_AES_GCM_GMAC buffer;
-        create_key(buffer, is_sub_encrypted, use_256_bits);
+        if (!generate_random_bytes(reinterpret_cast<uint8_t*>(&session->session_id), sizeof(uint32_t), exception) ||
+                !create_key(buffer, is_sub_encrypted, use_256_bits, exception))
+        {
+            return nullptr;
+        }
         (*WCrypto)->EntityKeyMaterial.push_back(buffer);
         session->session_block_counter = maxblockspersession + 1; //Set to update upon first usage
-        RAND_bytes((unsigned char*)(&(session->session_id)), sizeof(uint32_t));
         session++;
     }
 
@@ -449,10 +455,17 @@ DatawriterCryptoHandle* AESGCMGMAC_KeyFactory::register_local_datawriter(
                 (is_payload_encrypted != is_sub_encrypted))
         {
             KeyMaterial_AES_GCM_GMAC buffer;
-            create_key(buffer, is_payload_encrypted, use_256_bits);
+            if (!generate_random_bytes(reinterpret_cast<uint8_t*>(&session->session_id), sizeof(uint32_t), exception) ||
+                    !create_key(buffer, is_payload_encrypted, use_256_bits, exception))
+            {
+                for (const KeyMaterial_AES_GCM_GMAC& key : (*WCrypto)->EntityKeyMaterial)
+                {
+                    release_key_id(key.sender_key_id);
+                }
+                return nullptr;
+            }
             (*WCrypto)->EntityKeyMaterial.push_back(buffer);
             session->session_block_counter = maxblockspersession + 1; //Set to update upon first usage
-            RAND_bytes((unsigned char*)(&(session->session_id)), sizeof(uint32_t));
         }
     }
 
@@ -476,7 +489,7 @@ DatareaderCryptoHandle* AESGCMGMAC_KeyFactory::register_matched_remote_datareade
         ParticipantCryptoHandle& remote_participant_crypto,
         const SecretHandle& /*shared_secret*/,
         const bool relay_only,
-        SecurityException& /*exception*/)
+        SecurityException& exception)
 {
     //Create Participant2ParticipantKeyMaterial (Based on local ParticipantKeyMaterial) and
     //ParticipantKxKeyMaterial (based on the SharedSecret)
@@ -525,10 +538,9 @@ DatareaderCryptoHandle* AESGCMGMAC_KeyFactory::register_matched_remote_datareade
         //Generation of remainder values (Remote specific key)
         buffer.master_receiver_specific_key.fill(0);
         buffer.receiver_specific_key_id = c_transformKeyIdZero;
-        if (is_origin_auth)
+        if (is_origin_auth && !create_receiver_specific_key(buffer, 16, exception))
         {
-            buffer.receiver_specific_key_id = make_unique_KeyId();
-            RAND_bytes(buffer.master_receiver_specific_key.data(), 16);
+            return nullptr;
         }
 
         //Attach to both local and remote CryptoHandles
@@ -592,7 +604,7 @@ DatareaderCryptoHandle* AESGCMGMAC_KeyFactory::register_local_datareader(
         ParticipantCryptoHandle& participant_crypto,
         const PropertySeq& datareader_properties,
         const EndpointSecurityAttributes& datareder_security_attributes,
-        SecurityException& /*exception*/)
+        SecurityException& exception)
 {
     AESGCMGMAC_ParticipantCryptoHandle& participant_handle =
             AESGCMGMAC_ParticipantCryptoHandle::narrow(participant_crypto);
@@ -655,13 +667,17 @@ DatareaderCryptoHandle* AESGCMGMAC_KeyFactory::register_local_datareader(
     {
         //Fill ParticipantKeyMaterial - This will be used to cipher full rpts messages
         KeyMaterial_AES_GCM_GMAC buffer;
-        create_key(buffer, is_sub_encrypted, use_256_bits);
+        if (!generate_random_bytes(reinterpret_cast<uint8_t*>(&(*RCrypto)->Sessions[0].session_id), sizeof(uint32_t),
+                exception) ||
+                !create_key(buffer, is_sub_encrypted, use_256_bits, exception))
+        {
+            return nullptr;
+        }
         (*RCrypto)->EntityKeyMaterial.push_back(buffer);
     }
 
     (*RCrypto)->max_blocks_per_session = maxblockspersession;
     (*RCrypto)->Sessions[0].session_block_counter = maxblockspersession + 1;
-    RAND_bytes((unsigned char*)( &((*RCrypto)->Sessions[0].session_id )), sizeof(uint32_t));
 
     std::unique_lock<std::mutex> lock(participant_handle->mutex_);
 
@@ -679,7 +695,7 @@ DatawriterCryptoHandle* AESGCMGMAC_KeyFactory::register_matched_remote_datawrite
         DatareaderCryptoHandle& local_datareader_crypto_handle,
         ParticipantCryptoHandle& remote_participant_crypt,
         const SecretHandle& /*shared_secret*/,
-        SecurityException& /*exception*/)
+        SecurityException& exception)
 {
     //Create Participant2ParticipantKeyMaterial (Based on local ParticipantKeyMaterial) and
     //ParticipantKxKeyMaterial (based on the SharedSecret)
@@ -727,10 +743,9 @@ DatawriterCryptoHandle* AESGCMGMAC_KeyFactory::register_matched_remote_datawrite
         //Generation of remainder values (Remote specific key)
         buffer.master_receiver_specific_key.fill(0);
         buffer.receiver_specific_key_id = c_transformKeyIdZero;
-        if (is_origin_auth)
+        if (is_origin_auth && !create_receiver_specific_key(buffer, 16, exception))
         {
-            buffer.receiver_specific_key_id = make_unique_KeyId();
-            RAND_bytes(buffer.master_receiver_specific_key.data(), 16);
+            return nullptr;
         }
 
         //Attach to both local and remote CryptoHandles
@@ -967,10 +982,11 @@ bool AESGCMGMAC_KeyFactory::unregister_datareader(
     return true;
 }
 
-void AESGCMGMAC_KeyFactory::create_key(
+bool AESGCMGMAC_KeyFactory::create_key(
         KeyMaterial_AES_GCM_GMAC& key,
         bool encrypt_then_sign,
-        bool use_256_bits)
+        bool use_256_bits,
+        SecurityException& exception)
 {
     std::array<uint8_t, 4> transformationtype = encrypt_then_sign
             ? (use_256_bits
@@ -985,19 +1001,28 @@ void AESGCMGMAC_KeyFactory::create_key(
     key.transformation_kind = transformationtype;
 
     key.master_salt.fill(0);
-    RAND_bytes(key.master_salt.data(), nBytes);
-
-    key.sender_key_id = make_unique_KeyId();
     key.master_sender_key.fill(0);
-    RAND_bytes(key.master_sender_key.data(), nBytes);
-
     key.receiver_specific_key_id = c_transformKeyIdZero;
     key.master_receiver_specific_key.fill(0);
+
+    // The id is the last one, as it has to be released if anything fails after it
+    return generate_random_bytes(key.master_salt.data(), nBytes, exception) &&
+           generate_random_bytes(key.master_sender_key.data(), nBytes, exception) &&
+           make_unique_KeyId(key.sender_key_id, exception);
+}
+
+bool AESGCMGMAC_KeyFactory::create_receiver_specific_key(
+        KeyMaterial_AES_GCM_GMAC& key,
+        int key_size,
+        SecurityException& exception)
+{
+    return generate_random_bytes(key.master_receiver_specific_key.data(), key_size, exception) &&
+           make_unique_KeyId(key.receiver_specific_key_id, exception);
 }
 
 bool AESGCMGMAC_KeyFactory::regenerate_local_participant_key(
         ParticipantCryptoHandle& participant_crypto,
-        SecurityException& /*exception*/)
+        SecurityException& exception)
 {
     AESGCMGMAC_ParticipantCryptoHandle& local_participant =
             AESGCMGMAC_ParticipantCryptoHandle::narrow(participant_crypto);
@@ -1007,16 +1032,58 @@ bool AESGCMGMAC_KeyFactory::regenerate_local_participant_key(
         return false;
     }
 
+    // Create all the new keys before replacing any of them. If that fails, the current ones remain in use.
+    std::deque<KeyMaterial_AES_GCM_GMAC> new_keys;
+    auto create_new_key = [this, &new_keys, &exception](
+        const KeyMaterial_AES_GCM_GMAC& current)
+            {
+                new_keys.emplace_back();
+                return create_key(new_keys.back(),
+                               current.transformation_kind == c_transfrom_kind_aes128_gcm ||
+                               current.transformation_kind == c_transfrom_kind_aes256_gcm,
+                               current.transformation_kind == c_transfrom_kind_aes256_gcm ||
+                               current.transformation_kind == c_transfrom_kind_aes256_gmac,
+                               exception);
+            };
+    auto create_new_entity_keys = [&create_new_key](
+        AESGCMGMAC_EntityCryptoHandle& entity)
+            {
+                std::unique_lock<std::mutex> entity_lock(entity->mutex_);
+                return std::all_of(entity->EntityKeyMaterial.begin(), entity->EntityKeyMaterial.end(), create_new_key);
+            };
+
     std::unique_lock<std::mutex> lock(local_participant->mutex_);
 
-    KeyMaterial_AES_GCM_GMAC& live = local_participant->ParticipantKeyMaterial;
+    uint32_t new_session_id = 0;
+    bool created = generate_random_bytes(reinterpret_cast<uint8_t*>(&new_session_id), sizeof(uint32_t), exception) &&
+            create_new_key(local_participant->ParticipantKeyMaterial);
 
-    const bool use_256_bits =
-            (live.transformation_kind == c_transfrom_kind_aes256_gcm ||
-            live.transformation_kind == c_transfrom_kind_aes256_gmac);
-    const bool is_encrypted =
-            (live.transformation_kind == c_transfrom_kind_aes128_gcm ||
-            live.transformation_kind == c_transfrom_kind_aes256_gcm);
+    auto writers = local_participant->Writers;
+    auto readers = local_participant->Readers;
+    lock.unlock();
+
+    for (auto it = writers.begin(); created && it != writers.end(); ++it)
+    {
+        created = create_new_entity_keys(AESGCMGMAC_WriterCryptoHandle::narrow(**it));
+    }
+
+    for (auto it = readers.begin(); created && it != readers.end(); ++it)
+    {
+        created = create_new_entity_keys(AESGCMGMAC_ReaderCryptoHandle::narrow(**it));
+    }
+
+    if (!created)
+    {
+        for (const KeyMaterial_AES_GCM_GMAC& key : new_keys)
+        {
+            release_key_id(key.sender_key_id);
+        }
+        return false;
+    }
+
+    lock.lock();
+
+    KeyMaterial_AES_GCM_GMAC& live = local_participant->ParticipantKeyMaterial;
 
     local_participant->retired_sender_key_ids.push_back(live.sender_key_id);
     if (local_participant->retired_sender_key_ids.size() > KEY_MATERIAL_RING_SIZE)
@@ -1025,7 +1092,8 @@ bool AESGCMGMAC_KeyFactory::regenerate_local_participant_key(
         local_participant->retired_sender_key_ids.pop_front();
     }
 
-    create_key(live, is_encrypted, use_256_bits);
+    live = new_keys.front();
+    new_keys.pop_front();
 
     const bool is_origin_auth =
             (local_participant->ParticipantPluginAttributes &
@@ -1046,14 +1114,10 @@ bool AESGCMGMAC_KeyFactory::regenerate_local_participant_key(
 
     local_participant->Session.session_block_counter =
             local_participant->max_blocks_per_session + 1;
-    RAND_bytes(reinterpret_cast<unsigned char*>(&local_participant->Session.session_id),
-            sizeof(uint32_t));
-
-    auto writers = local_participant->Writers;
-    auto readers = local_participant->Readers;
+    local_participant->Session.session_id = new_session_id;
     lock.unlock();
 
-    auto revise_entity = [this](AESGCMGMAC_EntityCryptoHandle& entity)
+    auto revise_entity = [this, &new_keys](AESGCMGMAC_EntityCryptoHandle& entity)
             {
                 std::unique_lock<std::mutex> entity_lock(entity->mutex_);
                 for (size_t i = 0; i < entity->EntityKeyMaterial.size(); ++i)
@@ -1061,11 +1125,8 @@ bool AESGCMGMAC_KeyFactory::regenerate_local_participant_key(
                     KeyMaterial_AES_GCM_GMAC& key = entity->EntityKeyMaterial[i];
                     const CryptoTransformKeyId previous_key_id = key.sender_key_id;
                     entity->retired_sender_key_ids.push_back(previous_key_id);
-                    create_key(key,
-                            key.transformation_kind == c_transfrom_kind_aes128_gcm ||
-                            key.transformation_kind == c_transfrom_kind_aes256_gcm,
-                            key.transformation_kind == c_transfrom_kind_aes256_gcm ||
-                            key.transformation_kind == c_transfrom_kind_aes256_gmac);
+                    key = new_keys.front();
+                    new_keys.pop_front();
 
                     for (KeyMaterial_AES_GCM_GMAC& copy : entity->Entity2RemoteKeyMaterial)
                     {
@@ -1102,7 +1163,9 @@ bool AESGCMGMAC_KeyFactory::regenerate_local_participant_key(
     return true;
 }
 
-CryptoTransformKeyId AESGCMGMAC_KeyFactory::make_unique_KeyId()
+bool AESGCMGMAC_KeyFactory::make_unique_KeyId(
+        CryptoTransformKeyId& id,
+        SecurityException& exception)
 {
     CryptoTransformKeyId buffer{{0, 0, 0, 0}};
     bool unique = false;
@@ -1110,15 +1173,19 @@ CryptoTransformKeyId AESGCMGMAC_KeyFactory::make_unique_KeyId()
     std::lock_guard<std::mutex> _(m_CryptoTransformKeyIds_mutex);
     while (!unique)
     {
-        RAND_bytes(buffer.data(), 4);
+        if (!generate_random_bytes(buffer.data(), 4, exception))
+        {
+            return false;
+        }
         unique =
                 std::find(m_CryptoTransformKeyIds.begin(), m_CryptoTransformKeyIds.end(),
                         buffer) == m_CryptoTransformKeyIds.end();
     }
 
     m_CryptoTransformKeyIds.push_back(buffer);
+    id = buffer;
 
-    return buffer;
+    return true;
 }
 
 void AESGCMGMAC_KeyFactory::release_key_id(

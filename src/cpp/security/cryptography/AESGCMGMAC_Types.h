@@ -96,6 +96,20 @@ struct KeyMaterial_AES_GCM_GMAC
 
 typedef std::vector<KeyMaterial_AES_GCM_GMAC> KeyMaterial_AES_GCM_GMAC_Seq;
 
+/**
+ * Fill a buffer with random bytes.
+ *
+ * @param [out] buffer     Buffer to fill. Its contents must not be used when this function returns false.
+ * @param [in]  size       Size of the buffer.
+ * @param [out] exception  Filled in when the random bytes could not be generated.
+ *
+ * @return false when the random number generator failed.
+ */
+bool generate_random_bytes(
+        uint8_t* buffer,
+        int size,
+        SecurityException& exception);
+
 /* SecureSubMessageElements
  * ------------------------
  */

@@ -24,7 +24,6 @@
 
 #include <openssl/aes.h>
 #include <openssl/evp.h>
-#include <openssl/rand.h>
 #include <chrono>
 #include <cstring>
 
@@ -80,7 +79,7 @@ bool AESGCMGMAC_Transform::encode_serialized_payload(
         std::vector<uint8_t>& /*extra_inline_qos*/,
         const SerializedPayload_t& payload,
         DatawriterCryptoHandle& sending_datawriter_crypto,
-        SecurityException& /*exception*/)
+        SecurityException& exception)
 {
     AESGCMGMAC_WriterCryptoHandle& local_writer = AESGCMGMAC_WriterCryptoHandle::narrow(sending_datawriter_crypto);
     if (local_writer.nil())
@@ -98,6 +97,13 @@ bool AESGCMGMAC_Transform::encode_serialized_payload(
 
     eprosima::fastcdr::FastBuffer output_buffer((char*)output_payload.data, output_payload.max_size);
     eprosima::fastcdr::Cdr serializer(output_buffer);
+
+    // Done before the session is updated, as it can fail
+    std::array<uint8_t, initialization_vector_suffix_length> initialization_vector_suffix;  //iv suffix changes with every operation
+    if (!generate_random_bytes(initialization_vector_suffix.data(), initialization_vector_suffix_length, exception))
+    {
+        return false;
+    }
 
     std::unique_lock<std::mutex> lock(local_writer->mutex_);
 
@@ -120,8 +126,6 @@ bool AESGCMGMAC_Transform::encode_serialized_payload(
     session->session_block_counter += 1;
 
     //Build NONCE elements (Build once, use once)
-    std::array<uint8_t, initialization_vector_suffix_length> initialization_vector_suffix;  //iv suffix changes with every operation
-    RAND_bytes(initialization_vector_suffix.data(), initialization_vector_suffix_length);
     std::array<uint8_t, 12> initialization_vector; //96 bytes, session_id + suffix
     memcpy(initialization_vector.data(), &(session->session_id), 4);
     memcpy(initialization_vector.data() + 4, initialization_vector_suffix.data(), initialization_vector_suffix_length);
@@ -198,7 +202,7 @@ bool AESGCMGMAC_Transform::encode_datawriter_submessage(
         const CDRMessage_t& plain_rtps_submessage,
         DatawriterCryptoHandle& sending_datawriter_crypto,
         std::vector<std::shared_ptr<DatareaderCryptoHandle>>& receiving_datareader_crypto_list,
-        SecurityException& /*exception*/)
+        SecurityException& exception)
 {
     AESGCMGMAC_WriterCryptoHandle& local_writer = AESGCMGMAC_WriterCryptoHandle::narrow(sending_datawriter_crypto);
 
@@ -218,6 +222,13 @@ bool AESGCMGMAC_Transform::encode_datawriter_submessage(
     eprosima::fastcdr::FastBuffer output_buffer((char*)&encoded_rtps_submessage.buffer[encoded_rtps_submessage.pos],
             encoded_rtps_submessage.max_size - encoded_rtps_submessage.pos);
     eprosima::fastcdr::Cdr serializer(output_buffer);
+
+    // Done before the session is updated, as it can fail
+    std::array<uint8_t, initialization_vector_suffix_length> initialization_vector_suffix;  //iv suffix changes with every operation
+    if (!generate_random_bytes(initialization_vector_suffix.data(), initialization_vector_suffix_length, exception))
+    {
+        return false;
+    }
 
     std::unique_lock<std::mutex> lock(local_writer->mutex_);
 
@@ -240,8 +251,6 @@ bool AESGCMGMAC_Transform::encode_datawriter_submessage(
     session->session_block_counter += 1;
 
     //Build remaining NONCE elements
-    std::array<uint8_t, initialization_vector_suffix_length> initialization_vector_suffix;  //iv suffix changes with every operation
-    RAND_bytes(initialization_vector_suffix.data(), initialization_vector_suffix_length);
     std::array<uint8_t, 12> initialization_vector; //96 bytes, session_id + suffix
     memcpy(initialization_vector.data(), &(session->session_id), 4);
     memcpy(initialization_vector.data() + 4, initialization_vector_suffix.data(), 8);
@@ -355,7 +364,7 @@ bool AESGCMGMAC_Transform::encode_datareader_submessage(
         const CDRMessage_t& plain_rtps_submessage,
         DatareaderCryptoHandle& sending_datareader_crypto,
         std::vector<std::shared_ptr<DatawriterCryptoHandle>>& receiving_datawriter_crypto_list,
-        SecurityException& /*exception*/)
+        SecurityException& exception)
 {
     AESGCMGMAC_ReaderCryptoHandle& local_reader = AESGCMGMAC_ReaderCryptoHandle::narrow(sending_datareader_crypto);
 
@@ -376,6 +385,13 @@ bool AESGCMGMAC_Transform::encode_datareader_submessage(
             encoded_rtps_submessage.max_size - encoded_rtps_submessage.pos);
     eprosima::fastcdr::Cdr serializer(output_buffer);
 
+    // Done before the session is updated, as it can fail
+    std::array<uint8_t, initialization_vector_suffix_length> initialization_vector_suffix;  //iv suffix changes with every operation
+    if (!generate_random_bytes(initialization_vector_suffix.data(), initialization_vector_suffix_length, exception))
+    {
+        return false;
+    }
+
     std::unique_lock<std::mutex> lock(local_reader->mutex_);
 
     //Step 2 - If the maximum number of blocks have been processed, generate a new SessionKey
@@ -395,8 +411,6 @@ bool AESGCMGMAC_Transform::encode_datareader_submessage(
     session->session_block_counter += 1;
 
     //Build remaining NONCE elements
-    std::array<uint8_t, initialization_vector_suffix_length> initialization_vector_suffix;  //iv suffix changes with every operation
-    RAND_bytes(initialization_vector_suffix.data(), initialization_vector_suffix_length);
     std::array<uint8_t, 12> initialization_vector; //96 bytes, session_id + suffix
     memcpy(initialization_vector.data(), &(session->session_id), 4);
     memcpy(initialization_vector.data() + 4, initialization_vector_suffix.data(), 8);
@@ -512,7 +526,7 @@ bool AESGCMGMAC_Transform::encode_rtps_message(
         const CDRMessage_t& plain_rtps_message,
         ParticipantCryptoHandle& sending_crypto,
         std::vector<std::shared_ptr<ParticipantCryptoHandle>>& receiving_crypto_list,
-        SecurityException& /*exception*/)
+        SecurityException& exception)
 {
     AESGCMGMAC_ParticipantCryptoHandle& local_participant = AESGCMGMAC_ParticipantCryptoHandle::narrow(sending_crypto);
 
@@ -531,6 +545,13 @@ bool AESGCMGMAC_Transform::encode_rtps_message(
     eprosima::fastcdr::FastBuffer output_buffer((char*)&encoded_rtps_message.buffer[encoded_rtps_message.pos],
             encoded_rtps_message.max_size - encoded_rtps_message.pos);
     eprosima::fastcdr::Cdr serializer(output_buffer);
+
+    // Done before the session is updated, as it can fail
+    std::array<uint8_t, initialization_vector_suffix_length> initialization_vector_suffix;  //iv suffix changes with every operation
+    if (!generate_random_bytes(initialization_vector_suffix.data(), initialization_vector_suffix_length, exception))
+    {
+        return false;
+    }
 
     std::unique_lock<std::mutex> lock(local_participant->mutex_);
 
@@ -551,8 +572,6 @@ bool AESGCMGMAC_Transform::encode_rtps_message(
     local_participant->Session.session_block_counter += 1;
 
     //Build remaining NONCE elements
-    std::array<uint8_t, initialization_vector_suffix_length> initialization_vector_suffix;  //iv suffix changes with every operation
-    RAND_bytes(initialization_vector_suffix.data(), initialization_vector_suffix_length);
     std::array<uint8_t, 12> initialization_vector; //96 bytes, session_id + suffix
     memcpy(initialization_vector.data(), &(local_participant->Session.session_id), 4);
     memcpy(initialization_vector.data() + 4, initialization_vector_suffix.data(), 8);
