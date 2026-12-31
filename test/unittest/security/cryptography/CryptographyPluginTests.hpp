@@ -15,6 +15,10 @@
 #ifndef _UNITTEST_SECURITY_CRYPTOGRAPHY_CRYPTOGRAPHYPLUGINTESTS_HPP_
 #define _UNITTEST_SECURITY_CRYPTOGRAPHY_CRYPTOGRAPHYPLUGINTESTS_HPP_
 
+// RAND_set_rand_method() is deprecated since OpenSSL 3.0
+#define OPENSSL_SUPPRESS_DEPRECATED
+
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cstdlib>
@@ -3621,5 +3625,268 @@ TEST_F(CryptographyPluginKeyRevisionTest, participant_key_material_concurrent_ac
     matcher.join();
 }
 #endif // defined(__SANITIZE_THREAD__)
+
+/**
+ * Lets the random number generator of OpenSSL fail after a number of successful requests, until it is destroyed.
+ */
+class RandomFailure
+{
+public:
+
+    explicit RandomFailure(
+            unsigned int successful_requests)
+    {
+        remaining() = successful_requests;
+        failed() = 0;
+        static RAND_METHOD method;
+        method.bytes = random_bytes;
+        method.pseudorand = random_bytes;
+        method.status = []()
+                {
+                    return 1;
+                };
+        RAND_set_rand_method(&method);
+    }
+
+    ~RandomFailure()
+    {
+        RAND_set_rand_method(nullptr);
+    }
+
+    unsigned int failed_requests() const
+    {
+        return failed();
+    }
+
+private:
+
+    static unsigned int& remaining()
+    {
+        static unsigned int value = 0;
+        return value;
+    }
+
+    static unsigned int& failed()
+    {
+        static unsigned int value = 0;
+        return value;
+    }
+
+    static int random_bytes(
+            unsigned char* buffer,
+            int size)
+    {
+        if (0 == remaining())
+        {
+            ++failed();
+            return 0;
+        }
+
+        // Not random, but never the same twice, as the factory asks again when an id is already in use
+        static uint32_t counter = 0;
+        --remaining();
+        ++counter;
+        memset(buffer, 0, size);
+        memcpy(buffer, &counter, (std::min)(static_cast<size_t>(size), sizeof(counter)));
+        return 1;
+    }
+
+};
+
+class CryptographyPluginRandomFailureTest : public CryptographyPluginKeyRevisionTest
+{
+protected:
+
+    using ParticipantSecurityAttributes = eprosima::fastdds::rtps::security::ParticipantSecurityAttributes;
+    using EndpointSecurityAttributes = eprosima::fastdds::rtps::security::EndpointSecurityAttributes;
+
+    void SetUp() override
+    {
+        using namespace eprosima::fastdds::rtps::security;
+
+        CryptographyPluginKeyRevisionTest::SetUp();
+
+        match_participants(PLUGIN_PARTICIPANT_SECURITY_ATTRIBUTES_FLAG_IS_RTPS_ENCRYPTED |
+                PLUGIN_PARTICIPANT_SECURITY_ATTRIBUTES_FLAG_IS_RTPS_ORIGIN_AUTHENTICATED);
+        // The submessages and the payload do not share their key when only one of them is encrypted
+        match_endpoints(PLUGIN_ENDPOINT_SECURITY_ATTRIBUTES_FLAG_IS_SUBMESSAGE_ENCRYPTED |
+                PLUGIN_ENDPOINT_SECURITY_ATTRIBUTES_FLAG_IS_SUBMESSAGE_ORIGIN_AUTHENTICATED);
+        ASSERT_TRUE(send_participant_A_tokens() && send_writer_tokens() && send_reader_tokens());
+    }
+
+    /**
+     * Lets each request for random bytes fail in turn, until the operation needs no more of them.
+     *
+     * @return number of requests the operation needs
+     */
+    template<typename Operation>
+    unsigned int fail_each_request(
+            Operation operation)
+    {
+        for (unsigned int requests = 0; requests < 100; ++requests)
+        {
+            SecurityException exception;
+            RandomFailure random_failure(requests);
+            const bool result = operation(exception);
+            if (0 == random_failure.failed_requests())
+            {
+                EXPECT_TRUE(result);
+                return requests;
+            }
+
+            EXPECT_EQ(random_failure.failed_requests(), 1u);
+            EXPECT_FALSE(result) << "after " << requests << " successful requests";
+            EXPECT_STREQ(exception.what(), "Unable to generate random bytes");
+        }
+
+        ADD_FAILURE() << "The operation never ends";
+        return 0;
+    }
+
+};
+
+/**
+ * @test Nothing is registered when its keys cannot be generated.
+ */
+TEST_F(CryptographyPluginRandomFailureTest, factory_register)
+{
+    using namespace eprosima::fastdds::rtps::security;
+
+    auto factory = CryptoPlugin->keyfactory();
+
+    ParticipantSecurityAttributes participant_attributes;
+    participant_attributes.is_rtps_protected = true;
+    participant_attributes.plugin_participant_attributes =
+            PLUGIN_PARTICIPANT_SECURITY_ATTRIBUTES_FLAG_IS_RTPS_ENCRYPTED |
+            PLUGIN_PARTICIPANT_SECURITY_ATTRIBUTES_FLAG_IS_RTPS_ORIGIN_AUTHENTICATED;
+
+    EndpointSecurityAttributes endpoint_attributes;
+    endpoint_attributes.is_submessage_protected = true;
+    endpoint_attributes.is_payload_protected = true;
+    endpoint_attributes.plugin_endpoint_attributes = PLUGIN_ENDPOINT_SECURITY_ATTRIBUTES_FLAG_IS_SUBMESSAGE_ENCRYPTED;
+
+    // Id of the session, salt, key and id of the key
+    EXPECT_EQ(4u, fail_each_request([&](SecurityException& exception)
+            {
+                return nullptr != factory->register_local_participant(*identity_, *permissions_, properties_,
+                       participant_attributes, exception);
+            }));
+
+    // Receiver specific key and its id
+    EXPECT_EQ(2u, fail_each_request([&](SecurityException& exception)
+            {
+                return nullptr != factory->register_matched_remote_participant(*participant_A_, *identity_,
+                       *permissions_, *secret_, exception);
+            }));
+
+    // The same as for a participant, twice
+    EXPECT_EQ(8u, fail_each_request([&](SecurityException& exception)
+            {
+                return nullptr != factory->register_local_datawriter(*participant_A_, properties_,
+                       endpoint_attributes, exception);
+            }));
+    EXPECT_EQ(4u, fail_each_request([&](SecurityException& exception)
+            {
+                return nullptr != factory->register_local_datareader(*participant_B_, properties_,
+                       endpoint_attributes, exception);
+            }));
+
+    // Receiver specific key and its id
+    EXPECT_EQ(2u, fail_each_request([&](SecurityException& exception)
+            {
+                return nullptr != factory->register_matched_remote_datareader(*writer_, *participant_A_remote_,
+                       *secret_, false, exception);
+            }));
+    EXPECT_EQ(2u, fail_each_request([&](SecurityException& exception)
+            {
+                return nullptr != factory->register_matched_remote_datawriter(*reader_, *participant_B_remote_,
+                       *secret_, exception);
+            }));
+}
+
+/**
+ * @test Nothing is encoded without a new initialization vector, and what is encoded afterwards can be decoded.
+ */
+TEST_F(CryptographyPluginRandomFailureTest, transform_encode)
+{
+    auto transform = CryptoPlugin->cryptotransform();
+    std::vector<std::shared_ptr<CryptoHandle>> participants{participant_A_remote_};
+    std::vector<std::shared_ptr<CryptoHandle>> readers{remote_reader_->shared_from_this()};
+    std::vector<std::shared_ptr<CryptoHandle>> writers{remote_writer_->shared_from_this()};
+    std::vector<uint8_t> inline_qos;
+
+    // More times than a session key is used
+    for (int i = 0; i < 40; ++i)
+    {
+        ProtectedData data;
+        EXPECT_EQ(1u, fail_each_request([&](SecurityException& exception)
+                {
+                    return transform->encode_rtps_message(data.rtps_message, plain_message_, *participant_A_,
+                           participants, exception);
+                }));
+        EXPECT_EQ(1u, fail_each_request([&](SecurityException& exception)
+                {
+                    return transform->encode_datawriter_submessage(data.writer_submessage, plain_message_, *writer_,
+                           readers, exception);
+                }));
+        EXPECT_EQ(1u, fail_each_request([&](SecurityException& exception)
+                {
+                    return transform->encode_datareader_submessage(data.reader_submessage, plain_message_, *reader_,
+                           writers, exception);
+                }));
+        EXPECT_EQ(1u, fail_each_request([&](SecurityException& exception)
+                {
+                    return transform->encode_serialized_payload(data.payload, inline_qos, plain_payload_, *writer_,
+                           exception);
+                }));
+
+        ASSERT_TRUE(decode_rtps_message(data));
+        ASSERT_TRUE(decode_writer_submessage(data));
+        ASSERT_TRUE(decode_reader_submessage(data));
+        ASSERT_TRUE(decode_payload(data));
+    }
+}
+
+/**
+ * @test All the current keys remain in use when the new ones cannot be generated.
+ */
+TEST_F(CryptographyPluginRandomFailureTest, factory_regenerate)
+{
+    auto factory = CryptoPlugin->keyfactory();
+
+    for (unsigned int requests = 0; requests < 10; ++requests)
+    {
+        {
+            SecurityException exception;
+            RandomFailure random_failure(requests);
+            ASSERT_FALSE(factory->regenerate_local_participant_key(*participant_A_, exception));
+            ASSERT_EQ(random_failure.failed_requests(), 1u);
+            ASSERT_STREQ(exception.what(), "Unable to generate random bytes");
+        }
+
+        // B has not received any new key
+        ProtectedData data;
+        encode(data);
+        ASSERT_TRUE(decode_rtps_message(data)) << requests;
+        ASSERT_TRUE(decode_writer_submessage(data)) << requests;
+        ASSERT_TRUE(decode_reader_submessage(data)) << requests;
+        ASSERT_TRUE(decode_payload(data)) << requests;
+    }
+
+    // Id of the session, and salt, key and id of the keys of the participant and the writer (two)
+    {
+        RandomFailure random_failure(10);
+        ASSERT_TRUE(factory->regenerate_local_participant_key(*participant_A_, exception_));
+        ASSERT_EQ(random_failure.failed_requests(), 0u);
+    }
+
+    ASSERT_TRUE(send_participant_A_tokens() && send_writer_tokens());
+
+    ProtectedData data;
+    encode(data);
+    EXPECT_TRUE(decode_rtps_message(data));
+    EXPECT_TRUE(decode_writer_submessage(data));
+    EXPECT_TRUE(decode_payload(data));
+}
 
 #endif // ifndef _UNITTEST_SECURITY_CRYPTOGRAPHY_CRYPTOGRAPHYPLUGINTESTS_HPP_

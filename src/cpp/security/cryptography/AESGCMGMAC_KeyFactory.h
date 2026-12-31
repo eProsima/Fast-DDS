@@ -127,20 +127,36 @@ public:
 
 private:
 
-    /*
-     * Create a new key material without receiver specific key
+    /**
+     * Create a new key material without receiver specific key.
+     *
+     * @return false if the random number generator failed.
      */
-    void create_key(
+    bool create_key(
             KeyMaterial_AES_GCM_GMAC& key,
             bool encrypt_then_sign,
-            bool use_256_bits);
+            bool use_256_bits,
+            SecurityException& exception);
 
-    /*
-     *  make_unique_KeyId();
-     *  Generates an unique, unused CryptoTransformKeyId within the cryptographic domain
-     *  Use this method to generate KeyIds
+    /**
+     * Fill the id and the value of the receiver specific key of a key material.
+     *
+     * @return false if the random number generator failed.
      */
-    CryptoTransformKeyId make_unique_KeyId();
+    bool create_receiver_specific_key(
+            KeyMaterial_AES_GCM_GMAC& key,
+            int key_size,
+            SecurityException& exception);
+
+    /**
+     * Generates an unique, unused CryptoTransformKeyId within the cryptographic domain.
+     * Use this method to generate KeyIds.
+     *
+     * @return false if the random number generator failed.
+     */
+    bool make_unique_KeyId(
+            CryptoTransformKeyId& id,
+            SecurityException& exception);
 
     void release_key_id(
             CryptoTransformKeyId id);
