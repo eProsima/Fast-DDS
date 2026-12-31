@@ -18,6 +18,7 @@
 
 #include <rtps/resources/ResourceEvent.h>
 
+#include <algorithm>
 #include <cassert>
 
 #include <fastdds/dds/log/Log.hpp>

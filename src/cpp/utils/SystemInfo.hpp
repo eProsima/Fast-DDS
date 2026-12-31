@@ -22,6 +22,7 @@
 #endif // if defined(_WIN32)
 
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <mutex>
 #include <string>

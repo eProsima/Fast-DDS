@@ -35,7 +35,7 @@ extern int clock_gettime(
         struct timespec* tv);
 #endif // if defined(_MSC_FULL_VER) && _MSC_FULL_VER >= 193632528
 
-#elif _GTHREAD_USE_MUTEX_TIMEDLOCK
+#elif _GTHREAD_USE_MUTEX_TIMEDLOCK || !defined(__unix__)
 #include <mutex>
 #else
 #include <pthread.h>
