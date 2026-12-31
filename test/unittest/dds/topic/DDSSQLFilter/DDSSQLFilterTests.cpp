@@ -1344,6 +1344,29 @@ TEST_F(DDSSQLFilterValueTests, test_update_params_type_mismatch)
 
     ret = uut.delete_content_filter("DDSSQL", filter);
     EXPECT_EQ(RETCODE_OK, ret);
+
+    // Unused trailing parameter slots remain null and must be skipped on rollback
+    filter = nullptr;
+    ret = create_content_filter(uut, expression, { "'ZZZ'", "'UNUSED'" }, &type_support, filter);
+    EXPECT_EQ(RETCODE_OK, ret);
+    ASSERT_NE(nullptr, filter);
+    perform_basic_check(filter, results, values);
+
+    StackAllocatedSequence<const char*, 2> params_with_unused;
+    params_with_unused.length(2);
+    params_with_unused[0] = "123";
+    params_with_unused[1] = "'STILL_UNUSED'";
+
+    ret = uut.create_content_filter(
+        "DDSSQL", "ContentFilterTestType", &type_support, nullptr, params_with_unused, filter);
+    EXPECT_EQ(RETCODE_BAD_PARAMETER, ret);
+    if (RETCODE_BAD_PARAMETER == ret)
+    {
+        perform_basic_check(filter, results, values);
+    }
+
+    ret = uut.delete_content_filter("DDSSQL", filter);
+    EXPECT_EQ(RETCODE_OK, ret);
 }
 
 // Check that key-only payloads always pass the filter

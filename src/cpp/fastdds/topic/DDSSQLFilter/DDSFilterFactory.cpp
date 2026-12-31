@@ -537,7 +537,10 @@ ReturnCode_t DDSFilterFactory::create_content_filter(
                     {
                         while (n < n_params)
                         {
-                            expr->parameters[n]->copy_from(old_values[n], true);
+                            if (expr->parameters[n])
+                            {
+                                expr->parameters[n]->copy_from(old_values[n], true);
+                            }
                             ++n;
                         }
                     }
