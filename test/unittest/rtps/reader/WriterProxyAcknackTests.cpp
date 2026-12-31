@@ -19,7 +19,8 @@
 #include <gtest/gtest.h>
 
 #define TEST_FRIENDS \
-    FRIEND_TEST(WriterProxyAcknackTests, AcknackBackoff);
+    FRIEND_TEST(WriterProxyAcknackTests, AcknackBackoff); \
+    FRIEND_TEST(WriterProxyAcknackTests, NoInitialAcknackAfterWrapToZero);
 
 #include <fastdds/rtps/reader/RTPSReader.hpp>
 
@@ -80,6 +81,33 @@ TEST(WriterProxyAcknackTests, AcknackBackoff)
     EXPECT_EQ ( wproxy.initial_acknack_->getIntervalMilliSec(),
             readerMock.getTimes().initial_acknack_delay.to_ns() * 4 / 1000000);
 
+}
+
+TEST(WriterProxyAcknackTests, NoInitialAcknackAfterWrapToZero)
+{
+    WriterProxyData wattr(4u, 1u);
+    TestStatefulReader readerMock;
+
+    EXPECT_CALL(mock::mock_of(&readerMock), getEventResource()).Times(1u);
+    WriterProxy wproxy(&readerMock, RemoteLocatorsAllocationAttributes(), ResourceLimitedContainerConfig());
+    wproxy.start(wattr, SequenceNumber_t());
+
+    // Only one initial ACKNACK before any heartbeat is received
+    SequenceNumberSet_t t1(SequenceNumber_t(0, 0));
+    EXPECT_CALL(mock::mock_of(&readerMock), simp_send_acknack(t1)).Times(1u);
+    EXPECT_TRUE(wproxy.perform_initial_ack_nack());
+
+    bool assert_liveliness = false;
+    int32_t current_sample_lost = 0;
+
+    // Receive heartbeat at 0xFFFFFFFF then wrap to 0
+    EXPECT_TRUE(wproxy.process_heartbeat(0xFFFFFFFFu, SequenceNumber_t(0, 1), SequenceNumber_t(0, 1),
+            false, false, false, assert_liveliness, current_sample_lost));
+    EXPECT_TRUE(wproxy.process_heartbeat(0u, SequenceNumber_t(0, 1), SequenceNumber_t(0, 2),
+            false, false, false, assert_liveliness, current_sample_lost));
+
+    // Even though last_heartbeat_count_ == 0 after wrapping, initial ACKNACK must NOT fire again
+    EXPECT_FALSE(wproxy.perform_initial_ack_nack());
 }
 
 } // namespace rtps

@@ -27,7 +27,10 @@
     FRIEND_TEST(WriterProxyTests, IrrelevantChangeSet); \
     FRIEND_TEST(WriterProxyTests, GapIgnoredUntilHeartbeat); \
     FRIEND_TEST(WriterProxyTests, MaliciousHeartbeatHighSN); \
-    FRIEND_TEST(WriterProxyTests, HugeNumberOfMissingChanges);
+    FRIEND_TEST(WriterProxyTests, HugeNumberOfMissingChanges); \
+    FRIEND_TEST(WriterProxyTests, HeartbeatCountWrapAround); \
+    FRIEND_TEST(WriterProxyTests, HeartbeatCountInitialValuesAndHalfRange); \
+    FRIEND_TEST(WriterProxyTests, HeartbeatCountRolloverScheduleMatrix);
 
 #include <fastdds/rtps/reader/RTPSReader.hpp>
 
@@ -923,6 +926,125 @@ TEST(WriterProxyTests, HugeNumberOfMissingChanges)
     // 3. The number of changes from the writer is a multiple of 2^32
     ASSERT_TRUE(wproxy.received_change_set(SequenceNumber_t(1, 1)));
     EXPECT_EQ(expected(0x100000000ull), wproxy.number_of_changes_from_writer());
+}
+
+TEST(WriterProxyTests, HeartbeatCountWrapAround)
+{
+    WriterProxyData wattr(4u, 1u);
+    TestStatefulReader readerMock;
+    EXPECT_CALL(mock::mock_of(&readerMock), getEventResource()).Times(1u);
+    WriterProxy wproxy(&readerMock, RemoteLocatorsAllocationAttributes(), ResourceLimitedContainerConfig());
+    EXPECT_CALL(mock_of(wproxy.initial_acknack_),
+            update_interval(readerMock.getTimes().initial_acknack_delay)).Times(1u);
+    EXPECT_CALL(mock_of(wproxy.heartbeat_response_),
+            update_interval(readerMock.getTimes().heartbeat_response_delay)).Times(1u);
+    EXPECT_CALL(mock_of(wproxy.initial_acknack_), restart_timer()).Times(1u);
+    wproxy.start(wattr, SequenceNumber_t());
+
+    bool assert_liveliness = false;
+    int32_t current_sample_lost = 0;
+
+    // 1. Start near uint32_t maximum: 0xFFFFFFFE -> 0xFFFFFFFF
+    EXPECT_CALL(mock_of(wproxy.heartbeat_response_), restart_timer()).Times(4u);
+    EXPECT_TRUE(wproxy.process_heartbeat(0xFFFFFFFEu, SequenceNumber_t(0, 1), SequenceNumber_t(0, 1),
+            false, false, false, assert_liveliness, current_sample_lost));
+    EXPECT_TRUE(wproxy.process_heartbeat(0xFFFFFFFFu, SequenceNumber_t(0, 1), SequenceNumber_t(0, 2),
+            false, false, false, assert_liveliness, current_sample_lost));
+
+    // 2. Wrap around to 0 and 1: both must be accepted and restart heartbeat_response_
+    EXPECT_TRUE(wproxy.process_heartbeat(0u, SequenceNumber_t(0, 1), SequenceNumber_t(0, 3),
+            false, false, false, assert_liveliness, current_sample_lost));
+    EXPECT_TRUE(wproxy.process_heartbeat(1u, SequenceNumber_t(0, 1), SequenceNumber_t(0, 4),
+            false, false, false, assert_liveliness, current_sample_lost));
+
+    // 3. Duplicate (1) and late pre-wrap (0, 0xFFFFFFFF, 0xFFFFFFFE) must be rejected without timer restart
+    EXPECT_FALSE(wproxy.process_heartbeat(1u, SequenceNumber_t(0, 1), SequenceNumber_t(0, 5),
+            false, false, false, assert_liveliness, current_sample_lost));
+    EXPECT_FALSE(wproxy.process_heartbeat(0u, SequenceNumber_t(0, 1), SequenceNumber_t(0, 5),
+            false, false, false, assert_liveliness, current_sample_lost));
+    EXPECT_FALSE(wproxy.process_heartbeat(0xFFFFFFFFu, SequenceNumber_t(0, 1), SequenceNumber_t(0, 5),
+            false, false, false, assert_liveliness, current_sample_lost));
+    EXPECT_FALSE(wproxy.process_heartbeat(0xFFFFFFFEu, SequenceNumber_t(0, 1), SequenceNumber_t(0, 5),
+            false, false, false, assert_liveliness, current_sample_lost));
+
+    EXPECT_EQ(wproxy.unknown_missing_changes_up_to(SequenceNumber_t(0, 5)), 4u);
+}
+
+TEST(WriterProxyTests, HeartbeatCountInitialValuesAndHalfRange)
+{
+    const uint32_t initial_counts[] = {0u, 1u, 0xFFFFFFFFu};
+    for (uint32_t initial : initial_counts)
+    {
+        WriterProxyData wattr(4u, 1u);
+        TestStatefulReader readerMock;
+        EXPECT_CALL(mock::mock_of(&readerMock), getEventResource()).Times(1u);
+        WriterProxy wproxy(&readerMock, RemoteLocatorsAllocationAttributes(), ResourceLimitedContainerConfig());
+        EXPECT_CALL(mock_of(wproxy.initial_acknack_),
+                update_interval(readerMock.getTimes().initial_acknack_delay)).Times(2u);
+        EXPECT_CALL(mock_of(wproxy.heartbeat_response_),
+                update_interval(readerMock.getTimes().heartbeat_response_delay)).Times(2u);
+        EXPECT_CALL(mock_of(wproxy.initial_acknack_), restart_timer()).Times(2u);
+        EXPECT_CALL(mock_of(wproxy.heartbeat_response_), restart_timer()).Times(3u);
+
+        wproxy.start(wattr, SequenceNumber_t());
+
+        bool assert_liveliness = false;
+        int32_t current_sample_lost = 0;
+
+        // First heartbeat is accepted regardless of initial count (including 0 and 0xFFFFFFFF)
+        EXPECT_TRUE(wproxy.process_heartbeat(initial, SequenceNumber_t(0, 1), SequenceNumber_t(0, 1),
+                false, false, false, assert_liveliness, current_sample_lost));
+
+        // Duplicate of initial count is rejected
+        EXPECT_FALSE(wproxy.process_heartbeat(initial, SequenceNumber_t(0, 1), SequenceNumber_t(0, 2),
+                false, false, false, assert_liveliness, current_sample_lost));
+
+        // Exact half-range tie (diff == 0x80000000) is rejected
+        EXPECT_FALSE(wproxy.process_heartbeat(initial + 0x80000000u, SequenceNumber_t(0, 1), SequenceNumber_t(0, 2),
+                false, false, false, assert_liveliness, current_sample_lost));
+
+        // Max forward distance (diff == 0x7FFFFFFF) is accepted
+        EXPECT_TRUE(wproxy.process_heartbeat(initial + 0x7FFFFFFFu, SequenceNumber_t(0, 1), SequenceNumber_t(0, 2),
+                false, false, false, assert_liveliness, current_sample_lost));
+
+        // Rematch (stop + start) resets initialization so even a lower count like 0 is accepted again
+        wproxy.stop();
+        wproxy.start(wattr, SequenceNumber_t());
+        EXPECT_TRUE(wproxy.process_heartbeat(0u, SequenceNumber_t(0, 1), SequenceNumber_t(0, 1),
+                false, false, false, assert_liveliness, current_sample_lost));
+    }
+}
+
+TEST(WriterProxyTests, HeartbeatCountRolloverScheduleMatrix)
+{
+    WriterProxyData wattr(4u, 1u);
+    TestStatefulReader readerMock;
+    EXPECT_CALL(mock::mock_of(&readerMock), getEventResource()).Times(1u);
+    WriterProxy wproxy(&readerMock, RemoteLocatorsAllocationAttributes(), ResourceLimitedContainerConfig());
+    EXPECT_CALL(mock_of(wproxy.initial_acknack_),
+            update_interval(readerMock.getTimes().initial_acknack_delay)).Times(1u);
+    EXPECT_CALL(mock_of(wproxy.heartbeat_response_),
+            update_interval(readerMock.getTimes().heartbeat_response_delay)).Times(1u);
+    EXPECT_CALL(mock_of(wproxy.initial_acknack_), restart_timer()).Times(1u);
+    EXPECT_CALL(mock_of(wproxy.heartbeat_response_), restart_timer()).Times(1000u);
+    wproxy.start(wattr, SequenceNumber_t());
+
+    bool assert_liveliness = false;
+    int32_t current_sample_lost = 0;
+
+    // 1,000 forward steps straddling the uint32_t rollover, interleaved with duplicates and stale packets
+    uint32_t current = 0xFFFFFE00u;
+    for (uint32_t step = 0; step < 1000u; ++step)
+    {
+        EXPECT_TRUE(wproxy.process_heartbeat(current, SequenceNumber_t(0, 1), SequenceNumber_t(0, step + 1),
+                false, false, false, assert_liveliness, current_sample_lost));
+        // Duplicate and stale packets must never trigger extra timer restarts
+        EXPECT_FALSE(wproxy.process_heartbeat(current, SequenceNumber_t(0, 1), SequenceNumber_t(0, step + 1),
+                false, false, false, assert_liveliness, current_sample_lost));
+        EXPECT_FALSE(wproxy.process_heartbeat(current - 1u, SequenceNumber_t(0, 1), SequenceNumber_t(0, step + 1),
+                false, false, false, assert_liveliness, current_sample_lost));
+        ++current;
+    }
 }
 
 } // namespace rtps
