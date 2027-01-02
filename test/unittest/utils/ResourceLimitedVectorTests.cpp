@@ -270,6 +270,48 @@ TEST_F(ResourceLimitedVectorTests, remove_if)
     ASSERT_EQ(uut.capacity(), NUM_ITEMS);
 }
 
+TEST_F(ResourceLimitedVectorTests, assign_range_respects_maximum)
+{
+    ResourceLimitedVector<int> uut(ResourceLimitedContainerConfig::fixed_size_configuration(2));
+
+    uut.assign(testbed, testbed + 3);
+    ASSERT_EQ(uut.size(), 2u);
+    EXPECT_EQ(uut[0], 1);
+    EXPECT_EQ(uut[1], 2);
+
+    uut.assign(testbed, testbed);
+    EXPECT_TRUE(uut.empty());
+}
+
+TEST_F(ResourceLimitedVectorTests, assign_count_respects_maximum)
+{
+    ResourceLimitedVector<int> uut(ResourceLimitedContainerConfig::fixed_size_configuration(2));
+
+    uut.assign(size_t{3}, 7);
+    ASSERT_EQ(uut.size(), 2u);
+    EXPECT_EQ(uut[0], 7);
+    EXPECT_EQ(uut[1], 7);
+
+    uut.assign(size_t{1}, 9);
+    ASSERT_EQ(uut.size(), 1u);
+    EXPECT_EQ(uut[0], 9);
+}
+
+TEST_F(ResourceLimitedVectorTests, assign_initializer_list_respects_maximum)
+{
+    ResourceLimitedVector<int> uut(ResourceLimitedContainerConfig::fixed_size_configuration(2));
+
+    uut.assign({10, 20});
+    ASSERT_EQ(uut.size(), 2u);
+    EXPECT_EQ(uut[0], 10);
+    EXPECT_EQ(uut[1], 20);
+
+    uut.assign({30, 40, 50});
+    ASSERT_EQ(uut.size(), 2u);
+    EXPECT_EQ(uut[0], 30);
+    EXPECT_EQ(uut[1], 40);
+}
+
 
 int main(
         int argc,
