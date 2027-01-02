@@ -20,11 +20,15 @@
 
 #include <algorithm>
 #include <cassert>
+#include <cerrno>
 #include <cstdint>
+#include <cstdlib>
+#include <limits>
 #include <mutex>
 
 #include <fastdds/dds/log/Log.hpp>
 #include <fastdds/rtps/Endpoint.hpp>
+#include <fastdds/rtps/attributes/PropertyPolicy.hpp>
 #include <fastdds/rtps/builtin/data/PublicationBuiltinTopicData.hpp>
 #include <fastdds/rtps/common/CacheChange.hpp>
 #include <fastdds/rtps/common/EntityId_t.hpp>
@@ -49,6 +53,40 @@
 namespace eprosima {
 namespace fastdds {
 namespace rtps {
+
+namespace {
+
+//! Default maximum size of a sample declared through DATA_FRAG submessages.
+//! It can be overridden through the fastdds.max_fragmented_sample_size property
+//! (0 disables the limit).
+constexpr uint32_t DEFAULT_MAX_FRAGMENTED_SAMPLE_SIZE = 64u * 1024u * 1024u;
+
+uint32_t get_max_fragmented_sample_size(
+        const PropertyPolicy& properties)
+{
+    const std::string* value = PropertyPolicyHelper::find_property(properties, "fastdds.max_fragmented_sample_size");
+    if (value == nullptr)
+    {
+        return DEFAULT_MAX_FRAGMENTED_SAMPLE_SIZE;
+    }
+
+    char* end = nullptr;
+    errno = 0;
+    unsigned long parsed = std::strtoul(value->c_str(), &end, 10);
+    if (errno != 0 || end == value->c_str() || *end != '\0' ||
+            parsed > static_cast<unsigned long>((std::numeric_limits<uint32_t>::max)()))
+    {
+        EPROSIMA_LOG_WARNING(RTPS_READER,
+                "Invalid value '" << *value
+                                  << "' for property fastdds.max_fragmented_sample_size. Using default "
+                                  << DEFAULT_MAX_FRAGMENTED_SAMPLE_SIZE);
+        return DEFAULT_MAX_FRAGMENTED_SAMPLE_SIZE;
+    }
+
+    return static_cast<uint32_t>(parsed);
+}
+
+} // namespace
 
 BaseReader::BaseReader(
         fastdds::rtps::RTPSParticipantImpl* pimpl,
@@ -283,6 +321,17 @@ bool BaseReader::reserve_cache(
         uint16_t fragment_size,
         fastdds::rtps::CacheChange_t*& change)
 {
+    const uint32_t max_fragmented_sample_size = get_max_fragmented_sample_size(getAttributes().properties);
+    if (max_fragmented_sample_size != 0 && cdr_payload_size > max_fragmented_sample_size)
+    {
+        EPROSIMA_LOG_WARNING(RTPS_READER,
+                "Rejecting fragmented sample of size " << cdr_payload_size
+                                                       << " bytes: exceeds the maximum fragmented sample size "
+                                                       << max_fragmented_sample_size);
+        change = nullptr;
+        return false;
+    }
+
     std::lock_guard<decltype(mp_mutex)> guard(mp_mutex);
 
     change = nullptr;

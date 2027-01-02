@@ -765,6 +765,122 @@ TEST(StatefulReaderTests, MaliciousHeartbeatHighSN)
     RTPSDomain::removeRTPSReader(reader);
 }
 
+/* Regression test for https://github.com/eProsima/Fast-DDS/issues/6694
+   A single DATA_FRAG must not be able to make the reader allocate an arbitrarily large
+   payload buffer based only on the declared sampleSize.
+ */
+TEST(StatefulReaderTests, OversizedDataFragIsRejected)
+{
+    RTPSParticipantAttributes part_attrs;
+    RTPSParticipant* part = RTPSDomain::createParticipant(0, false, part_attrs, nullptr);
+
+    HistoryAttributes hatt{};
+    ReaderHistory reader_history(hatt);
+    WriterHistory writer_history(hatt);
+
+    ReaderAttributes reader_att{};
+    reader_att.endpoint.endpointKind = READER;
+    reader_att.endpoint.reliabilityKind = RELIABLE;
+    reader_att.endpoint.durabilityKind = TRANSIENT_LOCAL;
+
+    RTPSReader* reader = RTPSDomain::createRTPSReader(part, reader_att, &reader_history, nullptr);
+    StatefulReader* uut = dynamic_cast<StatefulReader*>(reader);
+    ASSERT_NE(uut, nullptr);
+
+    WriterAttributes writer_att{};
+    writer_att.endpoint.endpointKind = WRITER;
+    writer_att.endpoint.reliabilityKind = RELIABLE;
+    writer_att.endpoint.durabilityKind = TRANSIENT_LOCAL;
+
+    RTPSWriter* writer = RTPSDomain::createRTPSWriter(part, writer_att, &writer_history, nullptr);
+    ASSERT_NE(writer, nullptr);
+
+    TopicDescription topic_desc;
+    topic_desc.type_name = "string";
+    topic_desc.topic_name = "topic";
+    part->register_reader(reader, topic_desc, fastdds::dds::ReaderQos());
+    part->register_writer(writer, topic_desc, fastdds::dds::WriterQos());
+
+    auto writer_guid = writer->getGuid();
+    ASSERT_TRUE(uut->matched_writer_is_matched(writer_guid));
+
+    CacheChange_t fragment;
+    fragment.writerGUID = writer_guid;
+    fragment.sequenceNumber = {0, 1};
+    fragment.kind = ChangeKind_t::ALIVE;
+    fragment.serializedPayload.reserve(16);
+    fragment.serializedPayload.length = 16;
+    fragment.setFragmentSize(16);
+
+    // The default limit is 64 MiB.
+    ASSERT_TRUE(uut->process_data_frag_msg(&fragment, 64u * 1024u * 1024u + 1u, 1, 1));
+    EXPECT_EQ(0u, uut->get_history()->getHistorySize());
+
+    RTPSDomain::removeRTPSWriter(writer);
+    RTPSDomain::removeRTPSReader(reader);
+}
+
+/* Regression test for https://github.com/eProsima/Fast-DDS/issues/6694
+   The maximum fragmented sample size can be configured through the
+   fastdds.max_fragmented_sample_size property.
+ */
+TEST(StatefulReaderTests, DataFragLimitIsConfigurable)
+{
+    RTPSParticipantAttributes part_attrs;
+    RTPSParticipant* part = RTPSDomain::createParticipant(0, false, part_attrs, nullptr);
+
+    HistoryAttributes hatt{};
+    ReaderHistory reader_history(hatt);
+    WriterHistory writer_history(hatt);
+
+    ReaderAttributes reader_att{};
+    reader_att.endpoint.endpointKind = READER;
+    reader_att.endpoint.reliabilityKind = RELIABLE;
+    reader_att.endpoint.durabilityKind = TRANSIENT_LOCAL;
+    reader_att.endpoint.properties.properties().push_back(
+        Property("fastdds.max_fragmented_sample_size", "1000"));
+
+    RTPSReader* reader = RTPSDomain::createRTPSReader(part, reader_att, &reader_history, nullptr);
+    StatefulReader* uut = dynamic_cast<StatefulReader*>(reader);
+    ASSERT_NE(uut, nullptr);
+
+    WriterAttributes writer_att{};
+    writer_att.endpoint.endpointKind = WRITER;
+    writer_att.endpoint.reliabilityKind = RELIABLE;
+    writer_att.endpoint.durabilityKind = TRANSIENT_LOCAL;
+
+    RTPSWriter* writer = RTPSDomain::createRTPSWriter(part, writer_att, &writer_history, nullptr);
+    ASSERT_NE(writer, nullptr);
+
+    TopicDescription topic_desc;
+    topic_desc.type_name = "string";
+    topic_desc.topic_name = "topic";
+    part->register_reader(reader, topic_desc, fastdds::dds::ReaderQos());
+    part->register_writer(writer, topic_desc, fastdds::dds::WriterQos());
+
+    auto writer_guid = writer->getGuid();
+    ASSERT_TRUE(uut->matched_writer_is_matched(writer_guid));
+
+    CacheChange_t fragment;
+    fragment.writerGUID = writer_guid;
+    fragment.sequenceNumber = {0, 1};
+    fragment.kind = ChangeKind_t::ALIVE;
+    fragment.serializedPayload.reserve(16);
+    fragment.serializedPayload.length = 16;
+    fragment.setFragmentSize(16);
+
+    // One byte over the configured limit is rejected.
+    ASSERT_TRUE(uut->process_data_frag_msg(&fragment, 1001u, 1, 1));
+    EXPECT_EQ(0u, uut->get_history()->getHistorySize());
+
+    // A sample exactly at the configured limit is accepted.
+    ASSERT_TRUE(uut->process_data_frag_msg(&fragment, 1000u, 1, 1));
+    EXPECT_EQ(1u, uut->get_history()->getHistorySize());
+
+    RTPSDomain::removeRTPSWriter(writer);
+    RTPSDomain::removeRTPSReader(reader);
+}
+
 } // namespace rtps
 } // namespace fastdds
 } // namespace eprosima
