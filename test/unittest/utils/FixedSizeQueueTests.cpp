@@ -194,6 +194,91 @@ TEST_F(FixedSizeQueueTests, initializer_constructor)
     test_limits(uut);
 }
 
+TEST_F(FixedSizeQueueTests, zero_capacity)
+{
+    FixedSizeQueue<int> uut(0);
+
+    ASSERT_TRUE(uut.empty());
+    ASSERT_TRUE(uut.full());
+    ASSERT_EQ(uut.size(), 0u);
+    ASSERT_EQ(uut.capacity(), 0u);
+
+    // Insertion should fail at both ends.
+    EXPECT_FALSE(uut.emplace_front(1));
+    EXPECT_FALSE(uut.emplace_back(2));
+
+    // Removal should fail at both ends.
+    EXPECT_FALSE(uut.pop_front());
+    EXPECT_FALSE(uut.pop_back());
+
+    EXPECT_TRUE(uut.empty());
+    EXPECT_EQ(uut.size(), 0u);
+    EXPECT_EQ(uut.begin(), uut.end());
+}
+
+TEST_F(FixedSizeQueueTests, single_element_capacity)
+{
+    FixedSizeQueue<int> uut(1);
+
+    ASSERT_TRUE(uut.empty());
+    ASSERT_FALSE(uut.full());
+
+    ASSERT_TRUE(uut.emplace_back(10));
+
+    EXPECT_TRUE(uut.full());
+    EXPECT_FALSE(uut.empty());
+    ASSERT_EQ(uut.size(), 1u);
+
+    EXPECT_EQ(uut.front(), 10);
+    EXPECT_EQ(uut.back(), 10);
+
+    // Failed insertions must preserve the existing element.
+    EXPECT_FALSE(uut.emplace_front(20));
+    EXPECT_FALSE(uut.emplace_back(30));
+
+    ASSERT_EQ(uut.size(), 1u);
+    EXPECT_EQ(uut.front(), 10);
+    EXPECT_EQ(uut.back(), 10);
+
+    ASSERT_TRUE(uut.pop_front());
+
+    EXPECT_TRUE(uut.empty());
+    EXPECT_FALSE(uut.full());
+    EXPECT_EQ(uut.size(), 0u);
+}
+
+TEST_F(FixedSizeQueueTests, single_element_queue_reuse)
+{
+    FixedSizeQueue<int> uut(1);
+
+    for (int i = 0; i < 10; ++i)
+    {
+        ASSERT_TRUE(uut.emplace_back(i));
+        ASSERT_TRUE(uut.full());
+        ASSERT_EQ(uut.size(), 1u);
+
+        EXPECT_EQ(uut.front(), i);
+        EXPECT_EQ(uut.back(), i);
+
+        ASSERT_TRUE(uut.pop_front());
+        ASSERT_TRUE(uut.empty());
+
+        ASSERT_TRUE(uut.emplace_front(-i));
+        ASSERT_TRUE(uut.full());
+        ASSERT_EQ(uut.size(), 1u);
+
+        EXPECT_EQ(uut.front(), -i);
+        EXPECT_EQ(uut.back(), -i);
+
+        ASSERT_TRUE(uut.pop_back());
+        ASSERT_TRUE(uut.empty());
+    }
+
+    EXPECT_EQ(uut.size(), 0u);
+    EXPECT_EQ(uut.capacity(), 1u);
+    EXPECT_EQ(uut.begin(), uut.end());
+}
+
 int main(
         int argc,
         char** argv)
