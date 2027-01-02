@@ -480,6 +480,80 @@ TEST_F(EdpTests, CheckDataRepresentationCompatibility)
     }
 }
 
+TEST_F(EdpTests, CheckPresentationCompatibility)
+{
+    struct PresentationCase
+    {
+        fastdds::dds::PresentationQosPolicyAccessScopeKind offered_scope;
+        bool offered_coherent;
+        bool offered_ordered;
+        fastdds::dds::PresentationQosPolicyAccessScopeKind requested_scope;
+        bool requested_coherent;
+        bool requested_ordered;
+        bool compatible;
+    };
+
+    std::vector<PresentationCase> testing_cases{
+        { fastdds::dds::INSTANCE_PRESENTATION_QOS, false, false,
+          fastdds::dds::INSTANCE_PRESENTATION_QOS, false, false, true },
+        { fastdds::dds::INSTANCE_PRESENTATION_QOS, false, false,
+          fastdds::dds::TOPIC_PRESENTATION_QOS, false, false, false },
+        { fastdds::dds::TOPIC_PRESENTATION_QOS, false, false,
+          fastdds::dds::INSTANCE_PRESENTATION_QOS, false, false, true },
+        { fastdds::dds::GROUP_PRESENTATION_QOS, true, true,
+          fastdds::dds::GROUP_PRESENTATION_QOS, true, true, true },
+        { fastdds::dds::GROUP_PRESENTATION_QOS, false, true,
+          fastdds::dds::GROUP_PRESENTATION_QOS, true, true, false },
+        { fastdds::dds::GROUP_PRESENTATION_QOS, true, false,
+          fastdds::dds::GROUP_PRESENTATION_QOS, true, true, false },
+        { fastdds::dds::GROUP_PRESENTATION_QOS, false, false,
+          fastdds::dds::GROUP_PRESENTATION_QOS, false, false, true }
+    };
+
+    for (auto testing_case : testing_cases)
+    {
+        wdata->presentation.access_scope = testing_case.offered_scope;
+        wdata->presentation.coherent_access = testing_case.offered_coherent;
+        wdata->presentation.ordered_access = testing_case.offered_ordered;
+        rdata->presentation.access_scope = testing_case.requested_scope;
+        rdata->presentation.coherent_access = testing_case.requested_coherent;
+        rdata->presentation.ordered_access = testing_case.requested_ordered;
+        if (testing_case.compatible)
+        {
+            check_expectations(true);
+        }
+        else
+        {
+            check_expectations(false, fastdds::dds::PRESENTATION_QOS_POLICY_ID);
+        }
+    }
+}
+
+TEST_F(EdpTests, CheckDestinationOrderCompatibility)
+{
+    std::vector<QosTestingCase<fastdds::dds::DestinationOrderQosPolicyKind>> testing_cases{
+        { fastdds::dds::BY_RECEPTION_TIMESTAMP_DESTINATIONORDER_QOS,
+          fastdds::dds::BY_RECEPTION_TIMESTAMP_DESTINATIONORDER_QOS,
+          fastdds::dds::INVALID_QOS_POLICY_ID },
+        { fastdds::dds::BY_RECEPTION_TIMESTAMP_DESTINATIONORDER_QOS,
+          fastdds::dds::BY_SOURCE_TIMESTAMP_DESTINATIONORDER_QOS,
+          fastdds::dds::DESTINATIONORDER_QOS_POLICY_ID },
+        { fastdds::dds::BY_SOURCE_TIMESTAMP_DESTINATIONORDER_QOS,
+          fastdds::dds::BY_RECEPTION_TIMESTAMP_DESTINATIONORDER_QOS,
+          fastdds::dds::INVALID_QOS_POLICY_ID },
+        { fastdds::dds::BY_SOURCE_TIMESTAMP_DESTINATIONORDER_QOS,
+          fastdds::dds::BY_SOURCE_TIMESTAMP_DESTINATIONORDER_QOS,
+          fastdds::dds::INVALID_QOS_POLICY_ID }
+    };
+
+    for (auto testing_case : testing_cases)
+    {
+        wdata->destination_order.kind = testing_case.offered_qos;
+        rdata->destination_order.kind = testing_case.requested_qos;
+        check_expectations(testing_case.failed_qos);
+    }
+}
+
 TEST(MatchingFailureMask, matching_failure_mask_overflow)
 {
     EDP::MatchingFailureMask mask;
