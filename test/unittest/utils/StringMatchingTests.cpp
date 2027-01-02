@@ -69,7 +69,37 @@ TEST_F(StringMatchingTests, empty_string)
     ASSERT_FALSE(StringMatching::matchString("", "?"));
     ASSERT_FALSE(StringMatching::matchString("", "a"));
 }
+TEST_F(StringMatchingTests, match_pattern_with_wildcards)
+{
+    EXPECT_TRUE(StringMatching::matchPattern(
+            "camera*", "camera_front"));
 
+    EXPECT_TRUE(StringMatching::matchPattern(
+            "camera?", "camera1"));
+
+    EXPECT_FALSE(StringMatching::matchPattern(
+            "camera?", "camera12"));
+
+    EXPECT_TRUE(StringMatching::matchPattern(
+            "camera", "camera"));
+}
+
+TEST_F(StringMatchingTests, match_pattern_empty_string)
+{
+    EXPECT_TRUE(StringMatching::matchPattern("", ""));
+    EXPECT_TRUE(StringMatching::matchPattern("*", ""));
+    EXPECT_FALSE(StringMatching::matchPattern("?", ""));
+    EXPECT_FALSE(StringMatching::matchPattern("", "camera"));
+}
+
+TEST_F(StringMatchingTests, match_pattern_is_directional)
+{
+    EXPECT_TRUE(StringMatching::matchPattern(
+            "camera*", "camera_front"));
+
+    EXPECT_FALSE(StringMatching::matchPattern(
+            "camera_front", "camera*"));
+}
 
 int main(
         int argc,
